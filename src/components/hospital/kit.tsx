@@ -10,6 +10,7 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
@@ -21,8 +22,10 @@ import {
 } from "@/components/ui/select";
 import { DEPT_GROUPS, deptColor, findDepartment } from "@/lib/hospital/constants";
 import { int, monthName } from "@/lib/hospital/format";
+import { dayPages, PAGE_SIZE, pageCount, pageSlice } from "@/lib/hospital/paging";
 import { exportOfficialPdf } from "@/lib/hospital/pdf";
 import { useHospitalDB } from "@/lib/hospital/store";
+import { setPrintDocumentOpen } from "@/components/hospital/OfficialDocument";
 import { cn } from "@/lib/utils";
 
 export const YEARS = Array.from({ length: 11 }, (_, i) => 2020 + i);
@@ -32,10 +35,13 @@ export function usePdfExport() {
   const ref = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   async function run(filename: string, success: string) {
-    if (!ref.current) return;
+    if (busy) return;
     setBusy(true);
     try {
-      await exportOfficialPdf(ref.current, filename);
+      await withPrintDocument(async () => {
+        if (!ref.current) throw new Error("document not mounted");
+        await exportOfficialPdf(ref.current, filename);
+      }, () => !!ref.current);
       toast.success(success);
     } catch (e) {
       console.error(e);
@@ -311,6 +317,91 @@ export function Td({
     <td colSpan={colSpan} className={cn("px-3 py-3", num && "num text-left", className)}>
       {children}
     </td>
+  );
+}
+
+/** Rows per page. Long lists must never render unbounded: a year of receipts is ~20k rows. */
+export { PAGE_SIZE } from "@/lib/hospital/paging";
+
+/** Mounts the off-screen print document, runs `capture`, then unmounts it again. */
+export async function withPrintDocument<T>(
+  capture: () => Promise<T>,
+  isReady: () => boolean = () => !!document.querySelector("[data-pdf-root]"),
+): Promise<T> {
+  setPrintDocumentOpen(true);
+  try {
+    // Let React mount the document and the browser lay it out before html2canvas measures it.
+    for (let i = 0; i < 60 && !isReady(); i++) await new Promise((r) => requestAnimationFrame(r));
+    return await capture();
+  } finally {
+    setPrintDocumentOpen(false);
+  }
+}
+
+/** Cuts a list into pages; a change of `filterKey` (period, search, tab) starts at page one. */
+export function usePaged<T>(rows: T[], filterKey: unknown = null, perPage = PAGE_SIZE) {
+  const [page, setPage] = useState(0);
+  const lastKey = useRef(filterKey);
+  if (lastKey.current !== filterKey) {
+    lastKey.current = filterKey;
+    if (page !== 0) setPage(0);
+  }
+  const pages = pageCount(rows.length, perPage);
+  const current = Math.min(page, pages - 1);
+  return {
+    rows: pageSlice(rows, current, perPage),
+    page: current,
+    pages,
+    total: rows.length,
+    setPage,
+  };
+}
+
+/** Cuts a day-grouped list into pages without splitting a day (a day is the smallest unit). */
+export function usePagedDays<D extends { items: readonly unknown[] }>(
+  days: D[],
+  filterKey: unknown = null,
+  perPage = PAGE_SIZE,
+) {
+  const [page, setPage] = useState(0);
+  const lastKey = useRef(filterKey);
+  if (lastKey.current !== filterKey) {
+    lastKey.current = filterKey;
+    if (page !== 0) setPage(0);
+  }
+  const pageList = dayPages(days, perPage);
+  const pages = Math.max(1, pageList.length);
+  const index = Math.min(page, pages - 1);
+  return { rows: pageList[index] ?? [], page: index, pages, total: days.reduce((n, d) => n + d.items.length, 0), setPage };
+}
+
+export function Pager({
+  page,
+  pages,
+  total,
+  setPage,
+}: {
+  page: number;
+  pages: number;
+  total: number;
+  setPage: (p: number) => void;
+}) {
+  if (pages <= 1) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2 text-xs">
+      <span className="num text-muted-foreground">{int(total)} صف</span>
+      <div className="flex items-center gap-1">
+        <Button size="sm" variant="outline" disabled={page <= 0} onClick={() => setPage(page - 1)}>
+          السابق
+        </Button>
+        <span className="px-2 text-muted-foreground">
+          صفحة {int(page + 1)} من {int(pages)}
+        </span>
+        <Button size="sm" variant="outline" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>
+          التالي
+        </Button>
+      </div>
+    </div>
   );
 }
 

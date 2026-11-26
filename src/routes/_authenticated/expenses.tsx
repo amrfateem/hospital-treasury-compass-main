@@ -31,10 +31,12 @@ import {
   matches,
   MethodSelect,
   MonthYearPicker,
+  Pager,
   SearchBox,
   TableCard,
   Td,
   Th,
+  usePaged,
   usePdfExport,
 } from "@/components/hospital/kit";
 import { OfficialDocument, SignatureBlock } from "@/components/hospital/OfficialDocument";
@@ -110,6 +112,7 @@ function ExpensesPage() {
     [inPeriod, dept, cat, box, query],
   );
   const total = rows.reduce((s, t) => s + t.amount, 0);
+  const paged = usePaged(rows, `${period}|${dept}|${cat}|${box}|${query}`);
   const byCat = useMemo(() => groupTotals(rows, (t) => t.cat), [rows]);
   const byDept = useMemo(
     () =>
@@ -214,7 +217,7 @@ function ExpensesPage() {
           </HeadRow>
         </thead>
         <tbody>
-          {rows.map((t) => (
+          {paged.rows.map((t) => (
             <tr key={t.id} className="border-b last:border-0 hover:bg-muted/50">
               <Td num className="text-right">
                 {dateLabel(t.date)}
@@ -259,6 +262,7 @@ function ExpensesPage() {
           {!rows.length && <EmptyRow cols={8} text="لا توجد مصروفات في هذه الفترة." />}
         </tbody>
       </TableCard>
+      <Pager page={paged.page} pages={paged.pages} total={paged.total} setPage={paged.setPage} />
 
       <ExpenseDialog open={open} onOpenChange={setOpen} />
 

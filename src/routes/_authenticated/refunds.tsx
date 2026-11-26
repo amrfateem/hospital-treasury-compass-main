@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DeptBadge, PageHeader, StatCard } from "@/components/hospital/ui";
-import { EmptyRow, HeadRow, matches, MonthYearPicker, SearchBox, TableCard, Td, Th } from "@/components/hospital/kit";
+import { EmptyRow, HeadRow, matches, MonthYearPicker, Pager, SearchBox, TableCard, Td, Th, usePaged } from "@/components/hospital/kit";
 import { StatusBadge } from "@/components/hospital/orders/StatusBadge";
 import { PayMoneyDialog } from "@/components/hospital/refunds/PayMoneyDialog";
 import { dateLabel, int, money, periodOf } from "@/lib/hospital/format";
@@ -54,6 +54,7 @@ function RefundsPage() {
     .filter((r) => (show === "all" || r.status === show) && matches(query, r.patientName, r.number, r.invoiceNumber, r.reason))
     .sort((a, b) => b.createdAt - a.createdAt);
   const sum = (st: Refund["status"]) => inPeriod.filter((r) => r.status === st).reduce((s, r) => s + r.amount, 0);
+  const paged = usePaged(rows, `${period}|${show}|${query}`);
   const count = (st: Refund["status"]) => inPeriod.filter((r) => r.status === st).length;
 
   function decide(r: Refund, approve: boolean) {
@@ -109,7 +110,7 @@ function RefundsPage() {
           </HeadRow>
         </thead>
         <tbody>
-          {rows.map((r) => {
+          {paged.rows.map((r) => {
             const mine = r.requestedById === me?.id;
             const manager = !!me && canSpendDirectly(me);
             return (
@@ -173,6 +174,7 @@ function RefundsPage() {
           {!rows.length && <EmptyRow cols={6} text="لا توجد مرتجعات في هذه الفترة. يبدأ المرتجع من قائمة خيارات الإيصال في صفحة الإيصالات." />}
         </tbody>
       </TableCard>
+      <Pager page={paged.page} pages={paged.pages} total={paged.total} setPage={paged.setPage} />
 
       <PayMoneyDialog
         open={!!paying}

@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { DeptBadge, PageHeader, StatCard } from "@/components/hospital/ui";
-import { EmptyRow, FieldRow, HeadRow, matches, SearchBox, TableCard, Td, Th } from "@/components/hospital/kit";
+import { EmptyRow, FieldRow, HeadRow, matches, Pager, SearchBox, TableCard, Td, Th, usePaged } from "@/components/hospital/kit";
 import { StatusBadge } from "@/components/hospital/orders/StatusBadge";
 import { PayMoneyDialog } from "@/components/hospital/refunds/PayMoneyDialog";
 import { deductedOf, dueFor, installmentOf, remainingOf } from "@/lib/hospital/advances";
@@ -67,6 +67,7 @@ function AdvancesPage() {
     [db.advances, show, query],
   );
   const outstanding = db.advances.filter((a) => a.status === "paid").reduce((s, a) => s + remainingOf(a), 0);
+  const paged = usePaged(rows, `${show}|${query}`);
   const dueNow = db.advances.reduce((s, a) => s + dueFor(a, period), 0);
   const pending = db.advances.filter((a) => a.status === "pending");
   const approved = db.advances.filter((a) => a.status === "approved");
@@ -130,7 +131,7 @@ function AdvancesPage() {
           </HeadRow>
         </thead>
         <tbody>
-          {rows.map((a) => {
+          {paged.rows.map((a) => {
             const mine = a.requestedById === me?.id;
             return (
               <tr key={a.id} className="border-b last:border-0 hover:bg-muted/50">
@@ -195,6 +196,7 @@ function AdvancesPage() {
           {!rows.length && <EmptyRow cols={8} text="لا توجد سلف في هذا العرض." />}
         </tbody>
       </TableCard>
+      <Pager page={paged.page} pages={paged.pages} total={paged.total} setPage={paged.setPage} />
 
       <NewAdvanceDialog open={newOpen} onOpenChange={setNewOpen} />
       <PayMoneyDialog

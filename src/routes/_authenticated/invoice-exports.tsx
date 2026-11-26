@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DeptBadge, PageHeader, StatCard } from "@/components/hospital/ui";
-import { EmptyRow, HeadRow, SearchBox, TableCard, Td, Th, usePdfExport } from "@/components/hospital/kit";
+import { EmptyRow, HeadRow, Pager, SearchBox, TableCard, Td, Th, usePaged, usePdfExport } from "@/components/hospital/kit";
 import { InvoiceReportDocument } from "@/components/hospital/billing/InvoiceReportDocument";
 import { ReceiptDocument } from "@/components/hospital/billing/ReceiptDocument";
 import { DESK_ICONS } from "@/components/hospital/billing/desks";
@@ -94,6 +94,7 @@ function ExportsPage() {
 
   const exported = useMemo(() => exportedIds(db.invoiceExports), [db.invoiceExports]);
   const rows = useMemo(() => filterInvoices(db.patientInvoices, f, exported), [db.patientInvoices, f, exported]);
+  const paged = usePaged(rows, f);
   const selection = picked.size ? rows.filter((r) => picked.has(r.id)) : rows;
   const totals = deskTotals(selection);
   const periodLabel = `${f.from ? dateLabel(f.from) : "البداية"} — ${f.to ? dateLabel(f.to) : "اليوم"}`;
@@ -390,7 +391,7 @@ function ExportsPage() {
               </HeadRow>
             </thead>
             <tbody>
-              {rows.map((inv) => {
+              {paged.rows.map((inv) => {
                 const a = invoiceAmounts(inv);
                 const c = invoiceContext(db, inv);
                 const on = picked.has(inv.id);
@@ -437,6 +438,7 @@ function ExportsPage() {
               {!rows.length && <EmptyRow cols={9} text="لا توجد فواتير مطابقة للفلاتر." />}
             </tbody>
           </TableCard>
+          <Pager page={paged.page} pages={paged.pages} total={paged.total} setPage={paged.setPage} />
         </TabsContent>
 
         <TabsContent value="log">
@@ -484,7 +486,9 @@ function ExportLog({
   invoicesOf: (e: InvoiceExport) => PatientInvoice[];
 }) {
   const sorted = [...exports].sort((a, b) => b.at - a.at);
+  const pagedExports = usePaged(sorted);
   return (
+    <>
     <TableCard minWidth={880}>
       <thead>
         <HeadRow>
@@ -499,7 +503,7 @@ function ExportLog({
         </HeadRow>
       </thead>
       <tbody>
-        {sorted.map((e) => {
+        {pagedExports.rows.map((e) => {
           const invs = invoicesOf(e);
           return (
             <tr key={e.id} className="border-b last:border-0 hover:bg-muted/50">
@@ -535,5 +539,7 @@ function ExportLog({
         {!sorted.length && <EmptyRow cols={8} text="لم تُصدَّر أي فواتير بعد." />}
       </tbody>
     </TableCard>
+    <Pager page={pagedExports.page} pages={pagedExports.pages} total={pagedExports.total} setPage={pagedExports.setPage} />
+    </>
   );
 }

@@ -23,7 +23,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PageHeader, StatCard } from "@/components/hospital/ui";
-import { DeptSelect, EmptyRow, FieldRow, FilterBar, HeadRow, MonthYearPicker, TableCard, Td, Th } from "@/components/hospital/kit";
+import { DeptSelect, EmptyRow, FieldRow, FilterBar, HeadRow, MonthYearPicker, Pager, TableCard, Td, Th, usePaged } from "@/components/hospital/kit";
 import { HOSPITAL } from "@/lib/hospital/constants";
 import {
   DEFAULT_ETA_SETTINGS,
@@ -94,6 +94,7 @@ function EInvoicingPage() {
   const rows = db.eInvoices
     .filter((e) => (period === "all" || e.date.startsWith(period)) && (status === "all" || e.status === status))
     .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
+  const paged = usePaged(rows, `${period}|${status}`);
   const pos = useMemo(
     () =>
       vatPosition(
@@ -183,7 +184,7 @@ function EInvoicingPage() {
           </HeadRow>
         </thead>
         <tbody>
-          {rows.map((e) => {
+          {paged.rows.map((e) => {
             const t = eInvoiceTotals(e);
             const issues = validateEInvoice(e, issuer, eta);
             return (
@@ -239,6 +240,7 @@ function EInvoicingPage() {
           {!rows.length && <EmptyRow cols={9} text={`لا توجد فواتير إلكترونية ${period === "all" ? "" : `في ${monthLabel(period)}`}.`} />}
         </tbody>
       </TableCard>
+      <Pager page={paged.page} pages={paged.pages} total={paged.total} setPage={paged.setPage} />
 
       {editing && <EInvoiceDialog key={editing.inv?.id ?? editing.mode} inv={editing.inv} mode={editing.mode} onClose={() => setEditing(null)} />}
       {settingsOpen && <EtaSettingsDialog onClose={() => setSettingsOpen(false)} />}

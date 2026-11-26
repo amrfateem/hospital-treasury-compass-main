@@ -16,10 +16,12 @@ import {
   HeadRow,
   matches,
   MonthYearPicker,
+  Pager,
   SearchBox,
   TableCard,
   Td,
   Th,
+  usePagedDays,
   usePdfExport,
 } from "@/components/hospital/kit";
 import { InvoiceDialog } from "@/components/hospital/billing/InvoiceDialog";
@@ -158,6 +160,7 @@ function BillingPage() {
     }
     return out;
   }, [rows]);
+  const paged = usePagedDays(days, `${period}|${desk}|${query}|${show}`);
   const total = rows.reduce((s, r) => s + r.a.total, 0);
   const collected = rows.reduce((s, r) => s + r.a.paidNow, 0);
   const discounts = rows.reduce((s, r) => s + r.a.discount, 0);
@@ -375,7 +378,7 @@ function BillingPage() {
           </HeadRow>
         </thead>
         <tbody>
-          {days.map((day) => (
+          {paged.rows.map((day) => (
             <DayRows key={day.date} date={day.date} today={today} count={day.items.length} total={day.total}>
               {day.items.map(({ inv, a, c, rest }) => {
                 const fromStay = !!inv.admissionId;
@@ -510,6 +513,7 @@ function BillingPage() {
           )}
         </tbody>
       </TableCard>
+      <Pager page={paged.page} pages={paged.pages} total={paged.total} setPage={paged.setPage} />
 
       <InvoiceDialog
         open={open}

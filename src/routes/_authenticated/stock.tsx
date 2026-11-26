@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DeptBadge, PageHeader, StatCard } from "@/components/hospital/ui";
-import { DeptSelect, EmptyRow, FieldRow, FilterBar, HeadRow, matches, MonthYearPicker, SearchBox, TableCard, Td, Th } from "@/components/hospital/kit";
+import { DeptSelect, EmptyRow, FieldRow, FilterBar, HeadRow, matches, MonthYearPicker, Pager, SearchBox, TableCard, Td, Th, usePaged } from "@/components/hospital/kit";
 import { DEPT_GROUPS, GENERAL_DEPT_ID, findDepartment, sortDepartments } from "@/lib/hospital/constants";
 import { stockStatus } from "@/lib/hospital/finance";
 import { dateLabel, int, isoDate, money, periodOf } from "@/lib/hospital/format";
@@ -94,6 +94,7 @@ function StockPage() {
         .sort((a, b) => a.item.name.localeCompare(b.item.name, "ar")),
     [db.stockItems, statuses, cat, dept, query, alertsOnly, inStockOnly],
   );
+  const pagedItems = usePaged(items, `${query}|${cat}|${dept}|${alertsOnly}|${inStockOnly}`);
   const all = [...statuses.values()];
   const toDeliver = db.issueOrders.filter((o) => o.status === "approved");
   const moves = useMemo(
@@ -243,7 +244,7 @@ function StockPage() {
               </HeadRow>
             </thead>
             <tbody>
-              {items.map(({ item, st }) => (
+              {pagedItems.rows.map(({ item, st }) => (
                 <tr key={item.id} className={cn("border-b last:border-0 hover:bg-muted/50", !item.active && "opacity-60")}>
                   <Td>
                     <p className="font-medium">{item.name}</p>
@@ -292,6 +293,7 @@ function StockPage() {
               {!items.length && <EmptyRow cols={7} text="لا توجد أصناف بهذه الفلاتر." />}
             </tbody>
           </TableCard>
+          <Pager page={pagedItems.page} pages={pagedItems.pages} total={pagedItems.total} setPage={pagedItems.setPage} />
         </TabsContent>
 
         <TabsContent value="depts">

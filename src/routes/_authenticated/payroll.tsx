@@ -35,7 +35,7 @@ import { DeptBadge, PageHeader, StatCard } from "@/components/hospital/ui";
 import { EmployeeDialog } from "@/components/hospital/payroll/EmployeeDialog";
 import { PayrollDocument, type PayrollRow } from "@/components/hospital/payroll/PayrollDocument";
 import { findDepartment, sortDepartments, type DepartmentId } from "@/lib/hospital/constants";
-import { DeptSelect, matches, SearchBox } from "@/components/hospital/kit";
+import { DeptSelect, matches, SearchBox, withPrintDocument } from "@/components/hospital/kit";
 import {
   dateLabel,
   egp,
@@ -158,13 +158,15 @@ function PayrollPage() {
       toast.error("لا يوجد موظفون في هذه الفترة لتصدير البيان.");
       return;
     }
-    if (!docRef.current) return;
     setExporting(true);
     try {
-      await exportOfficialPdf(
-        docRef.current,
-        `بيان-الأجور-${annual ? year : period}${dept === "all" ? "" : `-${dept}`}.pdf`,
-      );
+      await withPrintDocument(() => {
+        if (!docRef.current) throw new Error("document not mounted");
+        return exportOfficialPdf(
+          docRef.current,
+          `بيان-الأجور-${annual ? year : period}${dept === "all" ? "" : `-${dept}`}.pdf`,
+        );
+      }, () => !!docRef.current);
       toast.success("تم تصدير بيان الأجور بالترويسة الرسمية.");
     } catch (err) {
       console.error(err);

@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { PageHeader, StatCard } from "@/components/hospital/ui";
-import { BoxSelect, DeptSelect, EmptyRow, FieldRow, FilterBar, HeadRow, MethodSelect, SearchBox, TableCard, Td, Th, matches, usePdfExport } from "@/components/hospital/kit";
+import { BoxSelect, DeptSelect, EmptyRow, FieldRow, FilterBar, HeadRow, MethodSelect, Pager, SearchBox, TableCard, Td, Th, matches, usePaged, usePdfExport } from "@/components/hospital/kit";
 import { OfficialDocument, SignatureBlock } from "@/components/hospital/OfficialDocument";
 import { GENERAL_DEPT_ID } from "@/lib/hospital/constants";
 import { accountSummary, collectionsOf, creditStatement, dueSchedule, makeInstallments, type AccountSummary } from "@/lib/hospital/credit";
@@ -66,6 +66,7 @@ function ReceivablesPage() {
       (filter === "all" || (filter === "late" ? r.overdue > 0 : r.account.kind === filter)),
   );
   const month = today.slice(0, 7);
+  const paged = usePaged(shown, `${q}|${filter}`);
   const collectedMonth = db.transactions.filter((t) => t.source === "collection" && t.date.startsWith(month)).reduce((s, t) => s + t.amount, 0);
   const totalBal = rows.reduce((s, r) => s + r.balance, 0);
   const totalLate = rows.reduce((s, r) => s + r.overdue, 0);
@@ -119,7 +120,7 @@ function ReceivablesPage() {
           </HeadRow>
         </thead>
         <tbody>
-          {shown.map((r) => (
+          {paged.rows.map((r) => (
             <tr key={r.account.id} className={cn("border-b last:border-0 hover:bg-muted/40", !r.account.active && "opacity-60")}>
               <Td>
                 <button type="button" className="text-right" onClick={() => setOpenId(r.account.id)}>
@@ -161,6 +162,7 @@ function ReceivablesPage() {
           {!shown.length && <EmptyRow cols={8} text={rows.length ? "لا توجد حسابات بهذا البحث." : "لا توجد حسابات آجلة بعد — أضف مريضًا بالتقسيط أو شركة متعاقدة."} />}
         </tbody>
       </TableCard>
+      <Pager page={paged.page} pages={paged.pages} total={paged.total} setPage={paged.setPage} />
       <p className="mt-2 text-[11px] text-muted-foreground">
         من شاشة إيصال المريض اختار «جزء آجل» واختار الحساب وعدد الأقساط؛ الجزء ده مش بيدخل الخزينة دلوقتي، وبيتحصّل من هنا.
       </p>

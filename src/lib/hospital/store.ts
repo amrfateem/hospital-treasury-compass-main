@@ -286,6 +286,13 @@ export function clearHospital() {
 /* Keeps this device's copy up to date a moment after each confirmed change. */
 let cacheTimer: ReturnType<typeof setTimeout> | null = null;
 let cachedVersion = -1;
+/**
+ * A ledger this size is ~100MB in IndexedDB: writing and reading it back costs more than the
+ * change sync it saves, and it blocks the main thread for seconds on every save.
+ */
+const CACHE_MAX_ROWS = 20_000;
+const tooBigToCache = (db: HospitalDB) =>
+  db.patientInvoices.length + db.transactions.length > CACHE_MAX_ROWS;
 subscribe(() => {
   if (typeof window === "undefined") return;
   if (state.status !== "ready" || !state.me || state.version === cachedVersion || pending) return;
@@ -294,6 +301,7 @@ subscribe(() => {
     cacheTimer = null;
     const { db, version, me, status } = state;
     if (status !== "ready" || !me || pending || version === cachedVersion) return;
+    if (tooBigToCache(db)) return;
     cachedVersion = version;
     void writeCache({ userId: me.id, version, db, me, savedAt: Date.now() });
   }, 2500);

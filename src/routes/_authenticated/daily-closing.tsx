@@ -18,7 +18,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { PageHeader, StatCard } from "@/components/hospital/ui";
-import { BoxSelect, EmptyRow, FieldRow, HeadRow, TableCard, Td, Th, usePdfExport } from "@/components/hospital/kit";
+import { BoxSelect, EmptyRow, FieldRow, HeadRow, Pager, TableCard, Td, Th, usePaged, usePdfExport } from "@/components/hospital/kit";
 import { OfficialDocument, SignatureBlock } from "@/components/hospital/OfficialDocument";
 import {
   closeDayBlocker,
@@ -86,6 +86,7 @@ function DailyClosingPage() {
     [db.dailyClosings, boxId],
   );
   const pending = record?.reopen?.status === "pending" ? record : undefined;
+  const pagedHistory = usePaged(history, boxId);
   const mayDecide = !!pending && !!me && canApprove(me, pending.reopen!);
   const isLatest = !!record && record.date === through;
   const pdf = usePdfExport();
@@ -307,7 +308,7 @@ function DailyClosingPage() {
           </HeadRow>
         </thead>
         <tbody>
-          {history.map((c) => (
+          {pagedHistory.rows.map((c) => (
             <tr
               key={c.id}
               className={cn("cursor-pointer border-b last:border-0 hover:bg-muted/40", c.date === date && c.status === "closed" && "bg-primary/5")}
@@ -329,6 +330,7 @@ function DailyClosingPage() {
           {!history.length && <EmptyRow cols={9} text="لم يُقفل أي يوم بعد." />}
         </tbody>
       </TableCard>
+      <Pager page={pagedHistory.page} pages={pagedHistory.pages} total={pagedHistory.total} setPage={pagedHistory.setPage} />
 
       <CloseDialog open={closingOpen} date={date} boxId={boxId} report={report} onClose={() => setClosingOpen(false)} />
       <ReopenDialog open={reopenOpen} date={date} boxId={boxId} direct={me?.role === "admin"} onClose={() => setReopenOpen(false)} />

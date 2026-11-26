@@ -40,6 +40,8 @@ use the editor.
 - Expenses are derived (`kind: "out"` transactions with a `category`); money between boxes moves only as `transfers`.
 - Departments, price lists and editable lists live in the DB, never code constants (`findDepartment`, `<DeptSelect>`); catalog defaults merge once via settings versions. A fresh system starts empty.
 - App pages live under `src/routes/_authenticated/`; UI is RTL-only.
+- Long lists are paged (`Pager`, `usePaged`, `usePagedDays` in `kit.tsx`; pure helpers in `paging.ts`): a page renders about 50 rows, never a whole collection. A year of receipts is ~20k rows, and rendering them froze the browser (a month of 1,943 receipts took seconds per click). Day-bucketed lists page by whole days so each day keeps its own count and total. Devices cache the document in IndexedDB only below `CACHE_MAX_ROWS` money rows (`store.ts`), because writing 100MB per save costs more than the sync it saves.
+- `OfficialDocument` (the off-screen PDF) mounts only while an export runs (`usePdfExport` → `setPrintDocumentOpen`); an always-mounted print document once built 121k hidden rows and blocked the app for 88s.
 - PDFs (contracts, reports) render an off-screen document with html2canvas-pro + jsPDF so Arabic shapes correctly; mark rows `data-pdf-break`.
 - AI document reading runs only server-side and produces drafts a person must review.
 - Fiscal years are calendar years; closing one (`closeFiscalYear`, rules in `fiscal.ts`) freezes a summary and `runOp` refuses any op that adds/edits/removes a money record dated in a closed year (`lockedChange`), so archived statements never change while balances carry forward by derivation. Covered by `fiscal.test.ts`.

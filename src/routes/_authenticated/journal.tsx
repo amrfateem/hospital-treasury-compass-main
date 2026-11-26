@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader, StatCard } from "@/components/hospital/ui";
-import { DeptSelect, EmptyRow, FieldRow, FilterBar, HeadRow, TableCard, Td, Th } from "@/components/hospital/kit";
+import { DeptSelect, EmptyRow, FieldRow, FilterBar, HeadRow, Pager, TableCard, Td, Th, usePaged } from "@/components/hospital/kit";
 import { RangePicker, thisMonth, type Range } from "@/components/hospital/accounting/RangePicker";
 import { useJournal } from "@/components/hospital/accounting/drill";
 import { findDepartment } from "@/lib/hospital/constants";
@@ -59,6 +59,7 @@ function JournalPage() {
     [db.journalEntries, range],
   );
   const total = list.reduce((s, e) => s + e.lines.reduce((t, l) => t + l.debit, 0), 0);
+  const paged = usePaged(list, range);
   const accruals = list.filter((e) => e.reverseOn).length;
 
   return (
@@ -97,7 +98,7 @@ function JournalPage() {
               </HeadRow>
             </thead>
             <tbody>
-              {list.map((e) => (
+              {paged.rows.map((e) => (
                 <tr key={e.id} className="border-b align-top last:border-0 hover:bg-muted/40">
                   <Td className="font-mono text-xs"><span dir="ltr">{e.number}</span></Td>
                   <Td num className="text-right">{dateLabel(e.date)}</Td>
@@ -139,6 +140,7 @@ function JournalPage() {
               {!list.length && <EmptyRow cols={6} text="لا توجد قيود يدوية في هذه الفترة." />}
             </tbody>
           </TableCard>
+          <Pager page={paged.page} pages={paged.pages} total={paged.total} setPage={paged.setPage} />
           <p className="mt-2 text-[11px] text-muted-foreground">
             حسابات الخزائن والبنوك والتأمين والآجل والموردين لا تدخل في القيود اليدوية — بتتسجل من صفحاتها عشان الأرصدة تفضل متطابقة.
           </p>

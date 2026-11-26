@@ -29,10 +29,12 @@ import {
   HeadRow,
   matches,
   MonthYearPicker,
+  Pager,
   SearchBox,
   TableCard,
   Td,
   Th,
+  usePaged,
   usePdfExport,
 } from "@/components/hospital/kit";
 import { OfficialDocument, SignatureBlock } from "@/components/hospital/OfficialDocument";
@@ -103,6 +105,7 @@ function PettyCashPage() {
     };
   }, [all, period, query]);
   const waiting = db.pettyRequests.filter((r) => r.status === "pending" || r.status === "approved");
+  const paged = usePaged(rows, `${period}|${query}`);
   const byCat = useMemo(
     () =>
       groupTotals(rows, (r) => ({
@@ -168,7 +171,7 @@ function PettyCashPage() {
             </HeadRow>
           </thead>
           <tbody>
-            {rows.map((r) => (
+            {paged.rows.map((r) => (
               <tr key={r.id} className="border-b last:border-0 hover:bg-muted/50">
                 <Td num className="text-right">
                   {dateLabel(r.date)}
@@ -216,6 +219,7 @@ function PettyCashPage() {
             )}
           </tbody>
         </TableCard>
+        <Pager page={paged.page} pages={paged.pages} total={paged.total} setPage={paged.setPage} />
 
         <div className="grid h-fit gap-4">
           <TotalsCard title="المنصرف حسب البند" rows={byCat} />

@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ArrowDownLeft, ArrowUpRight, FileDown, HandCoins, Pencil, Plus, Scale, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
-import { BoxSelect, DeptSelect, matches, SearchBox } from "@/components/hospital/kit";
+import { BoxSelect, DeptSelect, matches, Pager, SearchBox, usePaged, withPrintDocument } from "@/components/hospital/kit";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -91,8 +91,7 @@ function TreasuryPage() {
     return [...set].sort().reverse();
   }, [db.transactions]);
 
-  const { rows, opening, totalIn, totalOut } = useMemo(() => {
-    // Transfers between the main treasury and the bank accounts: shown only when one box is picked
+  const { rows, opening, totalIn, totalOut } = useMemo(() => {    // Transfers between the main treasury and the bank accounts: shown only when one box is picked
     // (for the whole hospital they cancel out — money moving inside the hospital is not income).
     const boxes = scope === "all" ? null : new Set([scope]);
     const moves: LedgerRow[] =
@@ -133,16 +132,20 @@ function TreasuryPage() {
     return { rows, opening, totalIn, totalOut };
   }, [db.transactions, db.transfers, db.cashboxes, period, dept, kind, query, scope]);
 
+  const paged = usePaged(rows, `${period}|${dept}|${kind}|${query}|${scope}`);
+
   const closing = opening + totalIn - totalOut;
   const scopeName =
     scope === "all" ? "" : ` — ${boxName(scope)}`;
   const docScope = `${period === "all" ? "كل الفترات" : `شهر ${monthLabel(period)}`} — ${dept === "all" ? "جميع الأقسام" : findDepartment(db.departments, dept).name}${scopeName}`;
 
   async function handleExport() {
-    if (!docRef.current) return;
     setExporting(true);
     try {
-      await exportOfficialPdf(docRef.current, `حركة-الخزينة-${period}.pdf`);
+      await withPrintDocument(() => {
+        if (!docRef.current) throw new Error("document not mounted");
+        return exportOfficialPdf(docRef.current, `حركة-الخزينة-${period}.pdf`);
+      }, () => !!docRef.current);
       toast.success("تم تصدير دفتر الخزينة.");
     } catch (e) {
       console.error(e);
@@ -256,7 +259,7 @@ function TreasuryPage() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((t) => (
+              {paged.rows.map((t) => (
                 <tr key={t.id} className="border-b last:border-0 hover:bg-muted/50">
                   <td className="num px-3 py-3">{dateLabel(t.date)}</td>
                   <td className="px-3 py-3 font-mono text-xs" dir="ltr">
@@ -352,6 +355,7 @@ function TreasuryPage() {
             </tbody>
           </table>
         </div>
+        <Pager page={paged.page} pages={paged.pages} total={paged.total} setPage={paged.setPage} />
       </div>
 
       <TransactionDialog

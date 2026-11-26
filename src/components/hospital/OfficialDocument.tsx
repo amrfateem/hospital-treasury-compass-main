@@ -1,8 +1,24 @@
-import { forwardRef, type ReactNode } from "react";
+import { forwardRef, useSyncExternalStore, type ReactNode } from "react";
 import { HOSPITAL } from "@/lib/hospital/constants";
 import type { HospitalSettings } from "@/lib/hospital/store";
 
 const placeholder = "................................";
+
+/**
+ * The print document is off-screen work, not part of the page: it mounts only while a PDF is
+ * being made. Keeping it mounted meant a report over the whole ledger built 100k+ hidden rows.
+ */
+let printDocumentOpen = false;
+const printListeners = new Set<() => void>();
+export function setPrintDocumentOpen(open: boolean) {
+  if (printDocumentOpen === open) return;
+  printDocumentOpen = open;
+  printListeners.forEach((l) => l());
+}
+function subscribePrint(onChange: () => void) {
+  printListeners.add(onChange);
+  return () => printListeners.delete(onChange);
+}
 
 /**
  * Printable document with the mandatory hospital letterhead. Rendered off-screen and
@@ -25,6 +41,8 @@ export const OfficialDocument = forwardRef<
 ) {
   const compact = format === "a5";
   const width = compact ? 620 : orientation === "landscape" ? 1123 : 794;
+  const mounted = useSyncExternalStore(subscribePrint, () => printDocumentOpen, () => false);
+  if (!mounted) return null;
   return (
     <div
       ref={ref}
