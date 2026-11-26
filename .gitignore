@@ -19,6 +19,8 @@ dist-ssr
 .data-*
 portable
 release
+Backups
+data
 src-tauri/target
 signing/*.pfx
 .signing-*
