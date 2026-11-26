@@ -567,11 +567,6 @@ export function dispatch<K extends OpName>(name: K, args: OpArgs<K>): boolean {
     toast.error("انتهت الجلسة، سجّل الدخول مرة أخرى.");
     return false;
   }
-  // Before the full ledger arrives a local run would compute wrong balances, so saves wait.
-  if (!state.moneyReady) {
-    toast.info("جارٍ تحميل سجلات الخزينة، لحظة ثم أعد المحاولة.");
-    return false;
-  }
   // Unique per person and op, so the server can recognise a resent change.
   let now = Date.now();
   if (now <= lastNow) now = lastNow + 1;
@@ -579,6 +574,15 @@ export function dispatch<K extends OpName>(name: K, args: OpArgs<K>): boolean {
   const today = isoDate(new Date(now));
   try {
     const next = runOp(state.db, name, args, { now, today, actor: me });
+    // While the receipts/movements are still arriving, an op that touches them would compute wrong
+    // balances from empty arrays. Ops on settings, staff or patients are fine and go through.
+    if (
+      !state.moneyReady &&
+      (next.patientInvoices !== state.db.patientInvoices || next.transactions !== state.db.transactions)
+    ) {
+      toast.info("جارٍ تحميل سجلات الخزينة، لحظة ثم أعد المحاولة.");
+      return false;
+    }
     set({ db: next });
   } catch (e) {
     toast.error(e instanceof OpError ? e.message : "تعذّر تنفيذ العملية.");
