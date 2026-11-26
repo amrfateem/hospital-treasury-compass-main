@@ -114,6 +114,11 @@ function record(e: RecoveryEvent) {
 
 function putBack(snapshot: { path: string; dir: string }) {
   const target = dbFile();
+  // A write-ahead log left by the old file must not replay into the restored one.
+  for (const ext of ["-wal", "-shm"]) {
+    const side = target + ext;
+    if (existsSync(side)) renameSync(side, `${side}.orphan-${Date.now()}`);
+  }
   const tmp = `${target}.restoring`;
   copyFileSync(snapshot.path, tmp);
   renameSync(tmp, target);

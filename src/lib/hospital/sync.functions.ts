@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireAuth } from "./auth-middleware";
+import { isoDate } from "./format";
 import type { Me } from "./me";
 import type { HospitalDB } from "./model";
 import { OPS, OpError, runOp, type OpName } from "./ops";
@@ -15,10 +16,10 @@ async function afterOp(op: string, args: unknown, before: HospitalDB) {
   if (!a.approve) return;
   const req = before.patientDeleteRequests.find((r) => r.id === a.id);
   if (!req) return;
-  const [{ all, run, filesDir }, { unlinkSync }, { join }] = await Promise.all([
+  const [{ all, run }, { unlinkSync }, { safeFilePath }] = await Promise.all([
     import("@/lib/local/db.server"),
     import("node:fs"),
-    import("node:path"),
+    import("@/lib/hospital/files.server"),
   ]);
   const files = all<{ id: string; path: string }>(
     "SELECT id, path FROM stored_files WHERE owner_kind = 'patient' AND owner_id = ?",
@@ -26,7 +27,7 @@ async function afterOp(op: string, args: unknown, before: HospitalDB) {
   );
   for (const f of files) {
     try {
-      unlinkSync(join(filesDir(), f.path));
+      unlinkSync(safeFilePath(f.path));
     } catch {
       /* missing file is fine */
     }
@@ -55,6 +56,8 @@ export const applyHospitalOp = createServerFn({ method: "POST" })
   })
   .handler(async ({ data, context }) => {
     const me = context.me as Me;
+    // The server's own date decides fiscal and daily locks; a client clock must not.
+    const today = isoDate(new Date());
     const s = await state();
     // Same id runOp gives the op's audit entry: if it is already recorded, this is a resend
     // of a change that was saved (the device lost the answer) — never apply it twice.
@@ -67,7 +70,7 @@ export const applyHospitalOp = createServerFn({ method: "POST" })
       try {
         next = runOp(db, data.op as OpName, data.args as never, {
           now: data.now,
-          today: data.today,
+          today,
           actor: me,
         });
       } catch (e) {

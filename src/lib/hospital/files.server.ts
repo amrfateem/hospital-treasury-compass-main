@@ -1,5 +1,5 @@
 import { existsSync, statSync, unlinkSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { randomBytes, randomUUID } from "node:crypto";
 import { all, filesDir, get, run } from "@/lib/local/db.server";
 import { requireLevel } from "./access";
@@ -8,6 +8,17 @@ import type { Section } from "./permissions";
 
 type OwnerKind = "employee" | "patient";
 const SECTION: Record<OwnerKind, Section> = { employee: "hr", patient: "patients" };
+
+/**
+ * A file path must resolve inside the private files dir. Owner ids and upload paths come from the
+ * client, so `patient/../../Backups/...` would otherwise read or write any file the app can see.
+ */
+export function safeFilePath(path: string): string {
+  const root = resolve(filesDir());
+  const full = resolve(root, path);
+  if (full !== root && !full.startsWith(root + sep)) throw new Error("مسار ملف غير صحيح.");
+  return full;
+}
 
 export interface StoredFile {
   id: string;
@@ -22,8 +33,12 @@ export interface StoredFile {
   url: string | null;
 }
 
+const OWNER_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
 export function createUpload(me: Me, data: { ownerKind: OwnerKind; ownerId: string }) {
   requireLevel({ me }, SECTION[data.ownerKind], "add");
+  // The owner id builds the path, so it may not carry separators or "..".
+  if (!OWNER_ID.test(data.ownerId)) throw new Error("رقم الملف غير صحيح.");
   const path = `${data.ownerKind}/${data.ownerId}/${randomUUID()}`;
   const token = randomBytes(24).toString("base64url");
   run(
@@ -52,7 +67,7 @@ export function confirmUpload(
 ) {
   requireLevel({ me }, SECTION[data.ownerKind], "add");
   if (!data.path.startsWith(`${data.ownerKind}/${data.ownerId}/`)) throw new Error("مسار ملف غير صحيح.");
-  const full = join(filesDir(), data.path);
+  const full = safeFilePath(data.path);
   if (!existsSync(full) || statSync(full).size < 1) throw new Error("لم يكتمل رفع الملف.");
   if (data.replace) {
     const old = data.refId
@@ -71,7 +86,7 @@ export function confirmUpload(
         );
     for (const f of old) {
       try {
-        unlinkSync(join(filesDir(), f.path));
+        unlinkSync(safeFilePath(f.path));
       } catch {
         /* missing */
       }
@@ -136,7 +151,7 @@ export function remove(me: Me, id: string) {
   if (!row) return;
   requireLevel({ me }, SECTION[row.owner_kind], "edit");
   try {
-    unlinkSync(join(filesDir(), row.path));
+    unlinkSync(safeFilePath(row.path));
   } catch {
     /* missing */
   }

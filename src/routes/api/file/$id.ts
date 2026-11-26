@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { get, filesDir } from "@/lib/local/db.server";
+import { get } from "@/lib/local/db.server";
 import { SESSION_COOKIE, userForSession } from "@/lib/hospital/auth.server";
+import { safeFilePath } from "@/lib/hospital/files.server";
 import { can, type Section } from "@/lib/hospital/permissions";
 
 function cookieToken(request: Request): string | undefined {
@@ -28,7 +28,7 @@ export const Route = createFileRoute("/api/file/$id")({
         if (!can(me, section, "view")) return new Response("Forbidden", { status: 403 });
         let bytes: Buffer;
         try {
-          bytes = readFileSync(join(filesDir(), row.path));
+          bytes = readFileSync(safeFilePath(row.path));
         } catch {
           return new Response("Not found", { status: 404 });
         }
