@@ -64,11 +64,13 @@ async function compressState(request: Request, response: Response): Promise<Resp
   headers.delete("content-length");
   headers.set("content-encoding", "gzip");
   headers.append("vary", "Accept-Encoding");
-  return new Response(response.body.pipeThrough(new CompressionStream("gzip")), {
-    status: response.status,
-    statusText: response.statusText,
-    headers,
-  });
+  // Level 1: the 100MB snapshot compresses about twice as fast as the default level, and the
+  // difference in size is a few MB on a LAN. The server PC is the weak machine, not the network.
+  const { createGzip } = await import("node:zlib");
+  const { Readable } = await import("node:stream");
+  const gzip = createGzip({ level: 1 });
+  const body = Readable.toWeb(Readable.fromWeb(response.body as never).pipe(gzip)) as ReadableStream;
+  return new Response(body, { status: response.status, statusText: response.statusText, headers });
 }
 
 /** Basic browser hardening for every response (the LAN app has no CDN in front of it). */

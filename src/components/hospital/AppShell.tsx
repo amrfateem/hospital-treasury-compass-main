@@ -72,6 +72,7 @@ import {
   restoreBackup,
   ROLE_LABELS,
   useHospitalSession,
+  useMoneyReady,
   useSyncStatus,
 } from "@/lib/hospital/store";
 import { can, type PermActor, type Section } from "@/lib/hospital/permissions";
@@ -649,11 +650,16 @@ function ApprovalAlert({ onOpen }: { onOpen: () => void }) {
   );
 }
 
+/** Pages that read only the small document or SQL tables, so they open while receipts still load. */
+const NO_MONEY_PREFIXES = ["/patients", "/staff", "/settings", "/devices", "/appointments", "/services", "/permissions"];
+const needsMoney = (path: string) => !NO_MONEY_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`));
+
 export function AppShell({ children, onSignOut }: { children: ReactNode; onSignOut: () => void }) {
   const [open, setOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const openNotifications = useCallback(() => setNotifOpen(true), []);
   const { me } = useHospitalSession();
+  const moneyReady = useMoneyReady();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   if (!me) return null;
   const allowed = allowedItems(me);
@@ -722,7 +728,7 @@ export function AppShell({ children, onSignOut }: { children: ReactNode; onSignO
           </SheetContent>
         </Sheet>
 
-        <main key={pathname} className="fade-up flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
+        <main key={pathname} className="fade-up relative flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
           <LegacyImport />
           {pathname !== "/review" && <ApprovalAlert onOpen={openNotifications} />}
           {me.role === "admin" && pathname !== "/settings" && <BackupHealthAlert />}
@@ -739,6 +745,13 @@ export function AppShell({ children, onSignOut }: { children: ReactNode; onSignO
             </div>
           )}
           {children}
+          {!moneyReady && needsMoney(pathname) && (
+            <div className="absolute inset-0 z-10 grid place-items-center rounded-lg bg-background/85 backdrop-blur-[1px]">
+              <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Loader2 className="size-4 animate-spin" /> جارٍ تحميل سجلات الخزينة…
+              </p>
+            </div>
+          )}
         </main>
       </div>
     </div>

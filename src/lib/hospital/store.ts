@@ -46,7 +46,7 @@ import {
   type BankStatementInput,
 } from "./ops";
 import { applyHospitalOp, type Me } from "./sync.functions";
-import { getHospitalChanges, getHospitalState } from "./state-client";
+import { getHospitalChanges, getHospitalState, getMoneyState } from "./state-client";
 import { applyChunks } from "./chunks";
 import {
   clearCache,
@@ -107,9 +107,11 @@ interface State {
   version: number;
   me: Me | null;
   status: Status;
+  /** The two big money collections arrive in a second request; no save runs before they do. */
+  moneyReady: boolean;
 }
 
-const SERVER_SNAPSHOT: State = { db: emptyDB(), version: -1, me: null, status: "idle" };
+const SERVER_SNAPSHOT: State = { db: emptyDB(), version: -1, me: null, status: "idle", moneyReady: true };
 let state: State = SERVER_SNAPSHOT;
 const listeners = new Set<() => void>();
 const set = (patch: Partial<State>) => {
@@ -136,6 +138,16 @@ export function useHospitalSession() {
   );
 }
 export const currentMe = () => state.me;
+
+/** False while the receipts/transactions collection is still arriving from the server. */
+export function useMoneyReady(): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    () => state.moneyReady,
+    () => true,
+  );
+}
+export const moneyReady = () => state.moneyReady;
 
 /** Whether the signed-in person has at least `level` on a section. */
 export function useCan(section: Section, level: PermLevel = "edit") {
@@ -177,11 +189,40 @@ async function startFromDeviceCache(): Promise<boolean> {
       version: cached.version,
       me: cached.me as Me,
       status: "ready",
+      moneyReady: true,
     });
     return true;
   } catch {
     return false;
   }
+}
+
+/** Fetches the receipts and cash movements that the first payload leaves out, then merges them. */
+let moneyLoading: Promise<void> | null = null;
+function loadMoney(version: number): Promise<void> {
+  if (moneyLoading) return moneyLoading;
+  moneyLoading = (async () => {
+    try {
+      const res = await getMoneyState({ version });
+      if (!res.ok || res.version !== state.version) {
+        // A save landed between the two requests: start over with one consistent snapshot.
+        await loadHospital();
+        return;
+      }
+      const db = normalizeDB({
+        ...state.db,
+        patientInvoices: res.patientInvoices,
+        transactions: res.transactions,
+      } as Partial<HospitalDB>);
+      set({ db, moneyReady: true });
+    } catch (e) {
+      console.error("money load failed", e);
+      await loadHospital();
+    } finally {
+      moneyLoading = null;
+    }
+  })();
+  return moneyLoading;
 }
 
 export function loadHospital(): Promise<void> {
@@ -210,9 +251,13 @@ export function loadHospital(): Promise<void> {
         version: res.version,
         me: res.me,
         status: "ready",
+        moneyReady: false,
       });
       loading = null;
       await resumeOutbox();
+      // Let the shell paint before the big money response; compressing it blocks the server,
+      // which would otherwise delay this page's own scripts.
+      if (!pending) window.setTimeout(() => { if (!state.moneyReady) void loadMoney(res.version); }, 400);
     } catch (e) {
       console.error(e);
       if (state.status !== "ready") set({ status: "error" });
@@ -230,6 +275,7 @@ let catchingUp: Promise<void> | null = null;
  */
 export function syncChanges(): Promise<void> {
   if (state.status !== "ready" || state.version < 0) return loadHospital();
+  if (!state.moneyReady) return Promise.resolve();
   if (loading) return loading;
   if (catchingUp) return catchingUp;
   catchingUp = (async () => {
@@ -295,7 +341,7 @@ const tooBigToCache = (db: HospitalDB) =>
   db.patientInvoices.length + db.transactions.length > CACHE_MAX_ROWS;
 subscribe(() => {
   if (typeof window === "undefined") return;
-  if (state.status !== "ready" || !state.me || state.version === cachedVersion || pending) return;
+  if (state.status !== "ready" || !state.me || !state.moneyReady || state.version === cachedVersion || pending) return;
   if (cacheTimer) clearTimeout(cacheTimer);
   cacheTimer = setTimeout(() => {
     cacheTimer = null;
@@ -519,6 +565,11 @@ export function dispatch<K extends OpName>(name: K, args: OpArgs<K>): boolean {
   const me = state.me;
   if (!me) {
     toast.error("انتهت الجلسة، سجّل الدخول مرة أخرى.");
+    return false;
+  }
+  // Before the full ledger arrives a local run would compute wrong balances, so saves wait.
+  if (!state.moneyReady) {
+    toast.info("جارٍ تحميل سجلات الخزينة، لحظة ثم أعد المحاولة.");
     return false;
   }
   // Unique per person and op, so the server can recognise a resent change.

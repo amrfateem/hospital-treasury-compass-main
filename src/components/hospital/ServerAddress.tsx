@@ -77,7 +77,12 @@ export function ServerAddress({
   const primary =
     addresses?.urls[0] ??
     (typeof window === "undefined" ? "http://alrahma.local" : window.location.origin);
-  const label = primary.replace(/^https?:\/\//, "").replace(/\/$/, "");
+  // Staff type the name alone; port 80/443 never belongs in the address.
+  const label = primary
+    .replace(/^https?:\/\//, "")
+    .replace(/:(80|443)\//, "/")
+    .replace(/:(80|443)$/, "")
+    .replace(/\/$/, "");
 
   const copy = async (url: string) => {
     if (await copyText(url)) {
