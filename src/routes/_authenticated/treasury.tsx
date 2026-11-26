@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ArrowDownLeft, ArrowUpRight, FileDown, HandCoins, Pencil, Plus, Scale, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
-import { BoxSelect, DeptSelect, matches, Pager, SearchBox, usePaged, withPrintDocument } from "@/components/hospital/kit";
+import { BoxSelect, DeptSelect, matches, PAGE_SIZE, Pager, SearchBox, usePaged, withPrintDocument } from "@/components/hospital/kit";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,7 +35,6 @@ import {
   updateTransaction,
   useHospitalDB,
   TX_SOURCE_LABELS,
-  withRunningBalance,
   type Transaction,
 } from "@/lib/hospital/store";
 import { cn } from "@/lib/utils";
@@ -91,7 +90,8 @@ function TreasuryPage() {
     return [...set].sort().reverse();
   }, [db.transactions]);
 
-  const { rows, opening, totalIn, totalOut } = useMemo(() => {    // Transfers between the main treasury and the bank accounts: shown only when one box is picked
+  const { rows, balances, opening, totalIn, totalOut } = useMemo(() => {
+    // Transfers between the main treasury and the bank accounts: shown only when one box is picked
     // (for the whole hospital they cancel out — money moving inside the hospital is not income).
     const boxes = scope === "all" ? null : new Set([scope]);
     const moves: LedgerRow[] =
@@ -126,13 +126,27 @@ function TreasuryPage() {
       period === "all" ? matches : matches.filter((t) => t.date.slice(0, 7) === period)
     ).filter((t) => matchText(query, t.description, t.receiptId));
     const opening = before.reduce((s, t) => s + (t.kind === "in" ? t.amount : -t.amount), 0);
-    const rows = withRunningBalance(inPeriod, opening);
+    // Prefix sums, so a page and the printed report both get the true balance without building
+    // 121k row objects: the balance of row i is balances[i].
+    const rows = [...inPeriod].sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
+    const balances = new Float64Array(rows.length);
+    let running = opening;
+    for (let i = 0; i < rows.length; i++) {
+      const t = rows[i]!;
+      running += t.kind === "in" ? t.amount : -t.amount;
+      balances[i] = Math.round(running * 100) / 100;
+    }
     const totalIn = inPeriod.filter((t) => t.kind === "in").reduce((s, t) => s + t.amount, 0);
     const totalOut = inPeriod.filter((t) => t.kind === "out").reduce((s, t) => s + t.amount, 0);
-    return { rows, opening, totalIn, totalOut };
+    return { rows, balances, opening, totalIn, totalOut };
   }, [db.transactions, db.transfers, db.cashboxes, period, dept, kind, query, scope]);
 
   const paged = usePaged(rows, `${period}|${dept}|${kind}|${query}|${scope}`);
+  const pageStart = paged.page * PAGE_SIZE;
+  const pageRows = useMemo(
+    () => paged.rows.map((t, i) => ({ ...t, balance: balances[pageStart + i] ?? 0 })),
+    [paged.rows, balances, pageStart],
+  );
 
   const closing = opening + totalIn - totalOut;
   const scopeName =
@@ -259,7 +273,7 @@ function TreasuryPage() {
               </tr>
             </thead>
             <tbody>
-              {paged.rows.map((t) => (
+              {pageRows.map((t) => (
                 <tr key={t.id} className="border-b last:border-0 hover:bg-muted/50">
                   <td className="num px-3 py-3">{dateLabel(t.date)}</td>
                   <td className="px-3 py-3 font-mono text-xs" dir="ltr">
@@ -394,7 +408,7 @@ function TreasuryPage() {
               </td>
               <td>{money(opening)}</td>
             </tr>
-            {rows.map((t) => (
+            {rows.map((t, i) => (
               <tr key={t.id} data-pdf-break>
                 <td>{dateLabel(t.date)}</td>
                 <td dir="ltr">{t.receiptId}</td>
@@ -403,7 +417,7 @@ function TreasuryPage() {
                 <td className="text-start">{t.description}</td>
                 <td>{t.kind === "in" ? money(t.amount) : "—"}</td>
                 <td>{t.kind === "out" ? money(t.amount) : "—"}</td>
-                <td>{money(t.balance)}</td>
+                <td>{money(balances[i] ?? 0)}</td>
               </tr>
             ))}
             <tr className="doc-total" data-pdf-break>

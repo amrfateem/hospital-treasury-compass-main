@@ -6,6 +6,9 @@ import { renderErrorPage } from "./lib/error-page";
 if (process.env["ALRAHMA_APP"] === "1") {
   void import("./lib/local/runtime.server")
     .then((m) => m.initRuntime())
+    .then(() => import("./lib/hospital/state.server"))
+    // The first device otherwise waits for the document to be read and parsed off the USB.
+    .then((m) => m.readState())
     .catch((e) => console.error("[alrahma] runtime init failed", e));
 }
 

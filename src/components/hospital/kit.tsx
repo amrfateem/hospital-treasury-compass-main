@@ -386,22 +386,50 @@ export function Pager({
   total: number;
   setPage: (p: number) => void;
 }) {
+  const nav = useRef<HTMLDivElement>(null);
   if (pages <= 1) return null;
+  // After a page change the new first row sits above the fold; bring the table back into view.
+  function go(next: number) {
+    setPage(next);
+    const root = nav.current;
+    const table =
+      root?.previousElementSibling?.querySelector?.("table") ??
+      root?.parentElement?.querySelector("table");
+    (table ?? root)?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2 text-xs">
+    <nav
+      ref={nav}
+      aria-label="ترقيم الصفحات"
+      className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2 text-xs"
+    >
       <span className="num text-muted-foreground">{int(total)} صف</span>
       <div className="flex items-center gap-1">
-        <Button size="sm" variant="outline" disabled={page <= 0} onClick={() => setPage(page - 1)}>
+        <Button
+          size="sm"
+          variant="outline"
+          type="button"
+          disabled={page <= 0}
+          aria-label="الصفحة السابقة"
+          onClick={() => go(page - 1)}
+        >
           السابق
         </Button>
-        <span className="px-2 text-muted-foreground">
+        <span className="px-2 text-muted-foreground" aria-live="polite">
           صفحة {int(page + 1)} من {int(pages)}
         </span>
-        <Button size="sm" variant="outline" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>
+        <Button
+          size="sm"
+          variant="outline"
+          type="button"
+          disabled={page >= pages - 1}
+          aria-label="الصفحة التالية"
+          onClick={() => go(page + 1)}
+        >
           التالي
         </Button>
       </div>
-    </div>
+    </nav>
   );
 }
 
