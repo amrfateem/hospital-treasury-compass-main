@@ -7,7 +7,7 @@ import type { Actor } from '@/lib/hospital/model';
 import { buildLegacyPlan, legacyId, legacyPatientId, listIds, parseLegacyBackup, sourceDate, sourceKey, type LegacyPlan } from './migration';
 
 export const PRIVATE_SOURCE_TABLES = new Set(['users', 'users_groups', 'settings', 'sms_companies']);
-const DETAIL_SOURCE_TABLES = new Set(['patients','waiting','waiting_lab_rays','waiting_operations','revenues','paid','prices','analysis','rays','prices_operations','products','drugs','patient_balance','patient_multi','pays_out','pay_categories','payments','category','sub_category','units','setting_rooms','setting_rooms_types','types','branchs','doctors_percentage']);
+const DETAIL_SOURCE_TABLES = new Set(['patients','waiting','waiting_lab_rays','waiting_operations','revenues','paid','prices','analysis','rays','prices_operations','products','drugs','patient_balance','patient_multi','pays_out','pay_categories','payments','category','sub_category','units','setting_rooms','setting_rooms_types','types','branchs','doctors_percentage','sales','arrange']);
 
 export function ensureLegacyTables() {
   db().exec(`
@@ -37,6 +37,7 @@ const reviewReasons: Record<string, string> = {
   users_groups: 'صلاحيات المصدر لا تقابل صلاحيات النظام الجديد تلقائياً.',
   setting_rooms: 'بيانات الغرف محفوظة؛ الربط بالإقامة يحتاج مراجعة.',
   arrange: 'معنى حالة الموعد غير محدد؛ لم ينشأ موعد تخميني.',
+  sales: 'كل صف يقابل إيصالًا مسجَّلًا لنفس المريض ونفس اليوم؛ ترحيله يكرر الإيراد والنقدية. الأعمدة تحتمل قراءتين (إجمالي/مدفوع/متبقٍ أو سعر/تكلفة/ربح) فلا يمكن الجزم. التفاصيل محفوظة للمراجعة.',
 };
 
 function sourceInfo(plan: LegacyPlan, table: string, r: string[]) {
@@ -50,6 +51,8 @@ function sourceInfo(plan: LegacyPlan, table: string, r: string[]) {
   if (table === 'waiting') title = plan.serviceNames.get(sourceKey('prices', r[6] ?? '')) || `زيارة #${id}`;
   if (table === 'waiting_operations') title = plan.serviceNames.get(sourceKey('prices_operations', r[5] ?? '')) || `عملية #${id}`;
   if (table === 'waiting_lab_rays') title = listIds(r[4]).map((i) => plan.serviceNames.get(sourceKey(r[3] === 'rays' ? 'rays' : 'analysis', i)) || `فحص #${i}`).join('، ');
+  if (table === 'sales') title = `فاتورة قديمة #${id} — ${r[5] || ''}`;
+  if (table === 'arrange') title = `موعد قديم #${id} — ${r[3] || ''}`;
   return { patientId, at, title };
 }
 
