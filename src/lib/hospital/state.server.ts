@@ -32,6 +32,15 @@ export async function readState(): Promise<{ version: number; db: HospitalDB }> 
   const version = currentVersion();
   if (cache && cache.version === version) return cache;
   cache = { version, db: normalizeDB(joinChunks(readAllChunks()) as Partial<HospitalDB>) };
+  const { moneyProjectionReady, rebuildMoneyProjection } = await import("./money-projection.server");
+  if (!moneyProjectionReady()) {
+    const started = Date.now();
+    transaction(() => rebuildMoneyProjection(cache!.db));
+    console.log(
+      `[alrahma] money read model built: ${cache.db.patientInvoices.length} receipts, ` +
+        `${cache.db.transactions.length} movements in ${Date.now() - started}ms`,
+    );
+  }
   return cache;
 }
 
@@ -114,9 +123,14 @@ export async function saveState(expected: number, prev: HospitalDB, next: Hospit
   const changed = diffChunks(prev, next);
   const known = new Set(prev.auditLog.map((e) => e.id));
   const audit = next.auditLog.filter((e) => !known.has(e.id));
+  const { projectMoney } = await import("./money-projection.server");
   let saved: number | null;
   try {
-    saved = saveChunks(expected, changed, audit, sideEffects);
+    saved = saveChunks(expected, changed, audit, () => {
+      sideEffects?.();
+      // Same transaction as the document: the read model can never disagree with it.
+      projectMoney(prev, next);
+    });
   } catch (error) {
     cache = null;
     throw error;

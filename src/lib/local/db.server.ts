@@ -178,6 +178,45 @@ CREATE TABLE IF NOT EXISTS lab_orders (
 );
 CREATE INDEX IF NOT EXISTS lab_orders_patient_idx ON lab_orders (patient_id, ordered_at DESC);
 CREATE INDEX IF NOT EXISTS lab_orders_status_idx ON lab_orders (status, ordered_at DESC);
+
+-- Read model of the two big money collections, so screens can page from SQL instead of the
+-- in-memory document. Written inside the same transaction as the chunk save, never on its own.
+CREATE TABLE IF NOT EXISTS patient_invoices (
+  id TEXT PRIMARY KEY,
+  number TEXT NOT NULL,
+  date TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  patient_id TEXT,
+  patient_name TEXT NOT NULL,
+  patient_mrn TEXT,
+  patient_phone TEXT,
+  department TEXT NOT NULL,
+  total REAL NOT NULL,
+  paid REAL NOT NULL,
+  credit REAL NOT NULL,
+  insurer REAL NOT NULL,
+  discount REAL NOT NULL,
+  payment_method TEXT,
+  data TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS patient_invoices_date_idx ON patient_invoices (date, created_at);
+CREATE INDEX IF NOT EXISTS patient_invoices_patient_idx ON patient_invoices (patient_id);
+
+CREATE TABLE IF NOT EXISTS money_transactions (
+  id TEXT PRIMARY KEY,
+  date TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  amount REAL NOT NULL,
+  box_id TEXT,
+  department TEXT NOT NULL,
+  source TEXT NOT NULL,
+  receipt_id TEXT,
+  description TEXT NOT NULL,
+  data TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS money_transactions_date_idx ON money_transactions (date, created_at);
+CREATE INDEX IF NOT EXISTS money_transactions_box_idx ON money_transactions (box_id, date);
 `;
 
 let database: DatabaseSync | null = null;
@@ -207,8 +246,23 @@ export function db(): DatabaseSync {
   } catch (e) {
     console.warn("[alrahma] could not enforce a single admin role:", e);
   }
+  addMissingColumns(d, "patient_invoices", { patient_mrn: "TEXT", patient_phone: "TEXT" });
   database = d;
   return d;
+}
+
+/** CREATE TABLE IF NOT EXISTS never changes an existing table, so new columns are added here. */
+function addMissingColumns(d: DatabaseSync, table: string, columns: Record<string, string>) {
+  try {
+    const have = new Set(
+      (d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name),
+    );
+    for (const [name, type] of Object.entries(columns)) {
+      if (!have.has(name)) d.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
+    }
+  } catch (e) {
+    console.warn(`[alrahma] could not update ${table}:`, e);
+  }
 }
 
 function stmt(sql: string) {
