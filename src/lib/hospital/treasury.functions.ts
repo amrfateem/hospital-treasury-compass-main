@@ -10,35 +10,43 @@ const filters = z.object({
   query: z.string().max(100),
   scope: z.string().max(60),
   page: z.number().int().min(0).max(100000),
-  perPage: z.number().int().min(10).max(500).optional(),
-  all: z.boolean().optional(),
+  perPage: z.number().int().min(10).max(10_000).optional(),
 });
 
 async function board(me: Parameters<typeof import("./ops")["viewFor"]>[1]) {
   const [{ readState }, { viewFor }] = await Promise.all([import("./state.server"), import("./ops")]);
-  const { db: full } = await readState();
-  return viewFor(full, me);
+  const { db: full, version } = await readState();
+  return { db: viewFor(full, me), version };
 }
 
-/** One page of the treasury ledger (or every row for a printed report). */
+/** Page changes reuse the ledger built for the same filters and version (a month is ~2k rows). */
+let ledgerCache: { key: string; ledger: Awaited<ReturnType<typeof import("./treasury.server")["treasuryLedger"]>> } | null = null;
+const CACHE_ROWS = 25_000;
+
+/** One page of the treasury ledger, with the opening and the period totals. */
 export const getTreasury = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) => filters.parse(d))
   .handler(async ({ data, context }) => {
     const { treasuryLedger } = await import("./treasury.server");
-    const db = await board(context.me);
-    const boxName = (id: string) => db.cashboxes.find((b) => b.id === id)?.name ?? "الخزينة";
-    const ledger = treasuryLedger(
-      db,
-      { period: data.period, dept: data.dept, kind: data.kind, query: data.query, scope: data.scope },
-      boxName,
-      periodOf(new Date()),
-    );
+    const { db, version } = await board(context.me);
+    const key = `${version}|${data.period}|${data.dept}|${data.kind}|${data.query}|${data.scope}`;
+    let ledger = ledgerCache?.key === key ? ledgerCache.ledger : null;
+    if (!ledger) {
+      const boxName = (id: string) => db.cashboxes.find((b) => b.id === id)?.name ?? "الخزينة";
+      ledger = treasuryLedger(
+        db,
+        { period: data.period, dept: data.dept, kind: data.kind, query: data.query, scope: data.scope },
+        boxName,
+        periodOf(new Date()),
+      );
+      ledgerCache = ledger.rows.length <= CACHE_ROWS ? { key, ledger } : null;
+    }
     const perPage = data.perPage ?? 50;
     const pages = Math.max(1, Math.ceil(ledger.rows.length / perPage));
     const page = Math.min(data.page, pages - 1);
     return {
-      rows: data.all ? ledger.rows : ledger.rows.slice(page * perPage, page * perPage + perPage),
+      rows: ledger.rows.slice(page * perPage, page * perPage + perPage),
       opening: ledger.opening,
       totalIn: ledger.totalIn,
       totalOut: ledger.totalOut,
@@ -60,7 +68,7 @@ export const getBoxSummary = createServerFn({ method: "POST" })
       import("./treasury-summary"),
       import("./model"),
     ]);
-    const db = await board(context.me);
+    const { db } = await board(context.me);
     return {
       summary: boxTreasurySummary(db, { from: data.from, to: data.to }, data.boxId),
       today: boxTreasurySummary(db, { from: data.today, to: data.today }, data.boxId),

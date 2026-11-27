@@ -27,7 +27,7 @@ import { DeptBadge, KindBadge, PageHeader, StatCard } from "@/components/hospita
 import { OfficialDocument, SignatureBlock } from "@/components/hospital/OfficialDocument";
 import { findDepartment, GENERAL_DEPT_ID, type LedgerDepartment } from "@/lib/hospital/constants";
 import { dateLabel, egp, int, isoDate, money, monthLabel, periodOf } from "@/lib/hospital/format";
-import { exportOfficialPdf } from "@/lib/hospital/pdf";
+import { startOfficialPdf } from "@/lib/hospital/pdf";
 import { toEgp } from "@/lib/hospital/branches";
 import {
   addTransaction,
@@ -85,6 +85,8 @@ function TreasuryPage() {
   const [fundOpen, setFundOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [pdfRows, setPdfRows] = useState<LedgerRow[] | null>(null);
+  const [pdfFirst, setPdfFirst] = useState(true);
+  const [pdfFinal, setPdfFinal] = useState(true);
   const [pageIndex, setPageIndex] = useState(0);
   useEffect(() => setPageIndex(0), [period, dept, kind, query, scope]);
   const docRef = useRef<HTMLDivElement>(null);
@@ -105,23 +107,41 @@ function TreasuryPage() {
   const docScope = `${period === "all" ? "كل الفترات" : `شهر ${monthLabel(period)}`} — ${dept === "all" ? "جميع الأقسام" : findDepartment(db.departments, dept).name}${scopeName}`;
 
   async function handleExport() {
+    const total = ledger?.total ?? 0;
+    // A whole month is ~2,000 rows and the PDF renderer needs a while; ask before freezing the page.
+    if (total > 1000 && !window.confirm(`الدفتر فيه ${int(total)} حركة — تجهيز ملف PDF قد يستغرق دقيقة أو أكثر. هل تريد المتابعة؟`)) return;
     setExporting(true);
+    const loading = toast.loading(`جارٍ تجهيز ${int(total)} حركة…`);
     try {
-      // The printed report needs every row; fetch them now that the person asked for it.
-      const all = await getTreasury({
-        data: { period, dept, kind, query, scope, page: 0, all: true },
-      });
-      setPdfRows(all.rows);
-      await new Promise((r) => requestAnimationFrame(r));
-      await withPrintDocument(() => {
-        if (!docRef.current) throw new Error("document not mounted");
-        return exportOfficialPdf(docRef.current, `حركة-الخزينة-${period}.pdf`);
-      }, () => !!docRef.current);
+      // The printed report needs every row; fetch it in chunks so no single response is huge.
+      const chunk = 5000;
+      const all: LedgerRow[] = [];
+      for (let page = 0; ; page++) {
+        const res = await getTreasury({ data: { period, dept, kind, query, scope, page, perPage: chunk } });
+        all.push(...(res.rows as LedgerRow[]));
+        if (page + 1 >= res.pages) break;
+      }
+      // Print in chunks: one canvas of 2,000 rows takes minutes, fifteen small ones take seconds.
+      const perRun = 120;
+      const batch = await startOfficialPdf();
+      for (let i = 0; i < all.length || i === 0; i += perRun) {
+        setPdfRows(all.slice(i, i + perRun));
+        setPdfFirst(i === 0);
+        setPdfFinal(i + perRun >= all.length);
+        await new Promise((r) => requestAnimationFrame(r));
+        await withPrintDocument(async () => {
+          if (!docRef.current) throw new Error("document not mounted");
+          await batch.add(docRef.current);
+        }, () => !!docRef.current);
+        if (i + perRun >= all.length) break;
+      }
+      batch.save(`حركة-الخزينة-${period}.pdf`);
       toast.success("تم تصدير دفتر الخزينة.");
     } catch (e) {
       console.error(e);
       toast.error("تعذّر إنشاء ملف PDF.");
     } finally {
+      toast.dismiss(loading);
       setExporting(false);
     }
   }
@@ -359,12 +379,14 @@ function TreasuryPage() {
             </tr>
           </thead>
           <tbody>
-            <tr className="doc-subtotal" data-pdf-break>
-              <td colSpan={7} className="text-start">
-                رصيد أول المدة
-              </td>
-              <td>{money(opening)}</td>
-            </tr>
+            {pdfFirst && (
+              <tr className="doc-subtotal" data-pdf-break>
+                <td colSpan={7} className="text-start">
+                  رصيد أول المدة
+                </td>
+                <td>{money(opening)}</td>
+              </tr>
+            )}
             {(pdfRows ?? []).map((t) => (
               <tr key={t.id} data-pdf-break>
                 <td>{dateLabel(t.date)}</td>
@@ -377,17 +399,19 @@ function TreasuryPage() {
                 <td>{money(t.balance)}</td>
               </tr>
             ))}
-            <tr className="doc-total" data-pdf-break>
-              <td colSpan={5} className="text-start">
-                الإجمالي ({int(rows.length)} حركة)
-              </td>
-              <td>{money(totalIn)}</td>
-              <td>{money(totalOut)}</td>
-              <td>{money(closing)}</td>
-            </tr>
+            {pdfFinal && (
+              <tr className="doc-total" data-pdf-break>
+                <td colSpan={5} className="text-start">
+                  الإجمالي ({int(ledger?.total ?? 0)} حركة)
+                </td>
+                <td>{money(totalIn)}</td>
+                <td>{money(totalOut)}</td>
+                <td>{money(closing)}</td>
+              </tr>
+            )}
           </tbody>
         </table>
-        <SignatureBlock roles={["أمين الخزينة", "المحاسب المختص", "المدير المالي"]} />
+        {pdfFinal && <SignatureBlock roles={["أمين الخزينة", "المحاسب المختص", "المدير المالي"]} />}
       </OfficialDocument>
     </div>
   );
