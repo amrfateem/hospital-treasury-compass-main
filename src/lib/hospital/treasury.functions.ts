@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAuth } from "@/lib/hospital/auth-middleware";
 import { periodOf } from "@/lib/hospital/format";
+import { board } from "@/lib/hospital/board.server";
 
 const filters = z.object({
   period: z.string().max(10),
@@ -12,12 +13,6 @@ const filters = z.object({
   page: z.number().int().min(0).max(100000),
   perPage: z.number().int().min(10).max(10_000).optional(),
 });
-
-async function board(me: Parameters<typeof import("./ops")["viewFor"]>[1]) {
-  const [{ readState }, { viewFor }] = await Promise.all([import("./state.server"), import("./ops")]);
-  const { db: full, version } = await readState();
-  return { db: viewFor(full, me), version };
-}
 
 /** Page changes reuse the ledger built for the same filters and version (a month is ~2k rows). */
 let ledgerCache: { key: string; ledger: Awaited<ReturnType<typeof import("./treasury.server")["treasuryLedger"]>> } | null = null;

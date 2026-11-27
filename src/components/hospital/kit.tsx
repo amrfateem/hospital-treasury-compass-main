@@ -324,6 +324,19 @@ export async function withPrintDocument<T>(
   }
 }
 
+/** Fetches every page of a server-paged list (printing needs the whole filtered range). */
+export async function fetchAllPages<T>(
+  fetchPage: (page: number, perPage: number) => Promise<{ rows: T[]; pages: number }>,
+  perPage = 5000,
+): Promise<T[]> {
+  const all: T[] = [];
+  for (let page = 0; ; page++) {
+    const res = await fetchPage(page, perPage);
+    all.push(...res.rows);
+    if (page + 1 >= res.pages) return all;
+  }
+}
+
 /** Cuts a list into pages; a change of `filterKey` (period, search, tab) starts at page one. */
 export function usePaged<T>(rows: T[], filterKey: unknown = null, perPage = PAGE_SIZE) {
   const [page, setPage] = useState(0);

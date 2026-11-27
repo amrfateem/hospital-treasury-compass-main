@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { FileDown, Layers, Plus, Receipt, Trash2, TrendingDown } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,9 +27,9 @@ import {
   DocInfoGrid,
   EmptyRow,
   FieldRow,
+  fetchAllPages,
   FilterBar,
   HeadRow,
-  matches,
   MethodSelect,
   MonthYearPicker,
   Pager,
@@ -36,13 +37,13 @@ import {
   TableCard,
   Td,
   Th,
-  usePaged,
   usePdfExport,
 } from "@/components/hospital/kit";
 import { OfficialDocument, SignatureBlock } from "@/components/hospital/OfficialDocument";
 import { findDepartment, GENERAL_DEPT_ID } from "@/lib/hospital/constants";
-import { expenseCategory, expenseEntries, groupTotals } from "@/lib/hospital/expenses";
 import { dateLabel, egp, int, isoDate, money, monthLabel, periodOf } from "@/lib/hospital/format";
+import { getExpenses } from "@/lib/hospital/expenses.functions";
+import type { ExpenseRow } from "@/lib/hospital/expenses.server";
 import {
   addExpense,
   deleteExpense,
@@ -75,7 +76,7 @@ export const Route = createFileRoute("/_authenticated/expenses")({
 function ExpensesPage() {
   const db = useHospitalDB();
   const canEdit = useCan("expenses");
-  const { me } = useHospitalSession();
+  const { me, version } = useHospitalSession();
   const canAdd = useCan("expenses", "add") && !!me && canSpendDirectly(me);
   const [period, setPeriod] = useState(() => periodOf(new Date()));
   const [dept, setDept] = useState("all");
@@ -83,46 +84,39 @@ function ExpensesPage() {
   const [box, setBox] = useState("all");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
+  const [pageIndex, setPageIndex] = useState(0);
+  const [pdfRows, setPdfRows] = useState<ExpenseRow[] | null>(null);
+  useEffect(() => setPageIndex(0), [period, dept, cat, box, query]);
   const pdf = usePdfExport();
 
-  const all = useMemo(
-    () =>
-      expenseEntries(db.transactions).map((t) => ({
-        ...t,
-        cat: expenseCategory(t, db.lists),
-      })),
-    [db.transactions, db.lists],
-  );
-  const inPeriod = useMemo(
-    () => all.filter((t) => period === "all" || t.date.startsWith(period)),
-    [all, period],
-  );
-  const categories = useMemo(() => groupTotals(inPeriod, (t) => t.cat), [inPeriod]);
-  const rows = useMemo(
-    () =>
-      inPeriod
-        .filter(
-          (t) =>
-            (dept === "all" || t.department === dept) &&
-            (cat === "all" || t.cat.id === cat) &&
-            (box === "all" || (t.boxId ?? MAIN_BOX_ID) === box) &&
-            matches(query, t.description, t.receiptId, t.paidTo, t.cat.label),
-        )
-        .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt),
-    [inPeriod, dept, cat, box, query],
-  );
-  const total = rows.reduce((s, t) => s + t.amount, 0);
-  const paged = usePaged(rows, `${period}|${dept}|${cat}|${box}|${query}`);
-  const byCat = useMemo(() => groupTotals(rows, (t) => t.cat), [rows]);
-  const byDept = useMemo(
-    () =>
-      groupTotals(rows, (t) => ({
-        id: t.department,
-        label: findDepartment(db.departments, t.department).name,
-      })),
-    [rows, db.departments],
-  );
+  const { data } = useQuery({
+    queryKey: ["expenses", version, period, dept, cat, box, query, pageIndex],
+    queryFn: () => getExpenses({ data: { period, dept, cat, box, query, page: pageIndex } }),
+  });
+  const rows = data?.rows ?? [];
+  const total = data?.total ?? 0;
+  const count = data?.count ?? 0;
+  const categories = data?.categories ?? [];
+  const byCat = data?.byCat ?? [];
+  const byDept = data?.byDept ?? [];
   const scope = period === "all" ? "كل الفترات" : `شهر ${monthLabel(period)}`;
+
+  async function exportPdf() {
+    if (pdf.busy) return;
+    if (count > 1000 && !window.confirm(`السجل فيه ${int(count)} حركة — تجهيز ملف PDF قد يستغرق دقيقة أو أكثر. هل تريد المتابعة؟`))
+      return;
+    const loading = toast.loading(`جارٍ تجهيز ${int(count)} حركة…`);
+    try {
+      const all = await fetchAllPages<ExpenseRow>((page, perPage) =>
+        getExpenses({ data: { period, dept, cat, box, query, page, perPage } }),
+      );
+      setPdfRows(all);
+      await new Promise((r) => requestAnimationFrame(r));
+      await pdf.run(`سجل-المصروفات-${period}.pdf`, "تم تصدير سجل المصروفات.");
+    } finally {
+      toast.dismiss(loading);
+    }
+  }
 
   return (
     <div className="mx-auto max-w-7xl">
@@ -146,7 +140,7 @@ function ExpensesPage() {
             <Button
               variant="outline"
               disabled={pdf.busy}
-              onClick={() => pdf.run(`سجل-المصروفات-${period}.pdf`, "تم تصدير سجل المصروفات.")}
+              onClick={() => void exportPdf()}
             >
               <FileDown /> {pdf.busy ? "جارٍ التصدير..." : "تصدير PDF"}
             </Button>
@@ -181,7 +175,7 @@ function ExpensesPage() {
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="إجمالي المصروفات" value={money(total)} icon={TrendingDown} tone="expense" hint="ج.م" />
-        <StatCard label="عدد حركات الصرف" value={int(rows.length)} icon={Receipt} />
+        <StatCard label="عدد حركات الصرف" value={int(count)} icon={Receipt} />
         <StatCard
           label="أكبر بند"
           value={<span className="text-base">{byCat[0]?.label ?? "—"}</span>}
@@ -217,7 +211,7 @@ function ExpensesPage() {
           </HeadRow>
         </thead>
         <tbody>
-          {paged.rows.map((t) => (
+          {rows.map((t) => (
             <tr key={t.id} className="border-b last:border-0 hover:bg-muted/50">
               <Td num className="text-right">
                 {dateLabel(t.date)}
@@ -264,7 +258,7 @@ function ExpensesPage() {
           {!rows.length && <EmptyRow cols={8} text="لا توجد مصروفات في هذه الفترة." />}
         </tbody>
       </TableCard>
-      <Pager page={paged.page} pages={paged.pages} total={paged.total} setPage={paged.setPage} />
+      <Pager page={data?.page ?? 0} pages={data?.pages ?? 1} total={count} setPage={setPageIndex} />
 
       <ExpenseDialog open={open} onOpenChange={setOpen} />
 
@@ -279,7 +273,7 @@ function ExpensesPage() {
         <DocInfoGrid
           items={[
             ["إجمالي المصروفات", egp(total)],
-            ["عدد الحركات", int(rows.length)],
+            ["عدد الحركات", int(count)],
           ]}
         />
         <table className="doc-table">
@@ -294,7 +288,7 @@ function ExpensesPage() {
             </tr>
           </thead>
           <tbody>
-            {rows.map((t) => (
+            {(pdfRows ?? []).map((t) => (
               <tr key={t.id} data-pdf-break>
                 <td>{dateLabel(t.date)}</td>
                 <td dir="ltr">{t.receiptId}</td>
