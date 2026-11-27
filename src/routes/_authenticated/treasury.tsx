@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ArrowDownLeft, ArrowUpRight, FileDown, HandCoins, Pencil, Plus, Scale, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Checkbox } from "@/components/ui/checkbox";
-import { BoxSelect, DeptSelect, matches, PAGE_SIZE, Pager, SearchBox, usePaged, withPrintDocument } from "@/components/hospital/kit";
+import { BoxSelect, DeptSelect, matches, Pager, SearchBox, withPrintDocument } from "@/components/hospital/kit";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,6 +35,7 @@ import {
   fundCashbox,
   updateTransaction,
   useHospitalDB,
+  useHospitalSession,
   TX_SOURCE_LABELS,
   type Transaction,
 } from "@/lib/hospital/store";
@@ -41,10 +43,10 @@ import { cn } from "@/lib/utils";
 import { MainTreasuryPanel } from "@/components/hospital/treasury/MainTreasuryPanel";
 import { ICU_BOX_ID, MAIN_BOX_ID } from "@/lib/hospital/model";
 import { isDeskRole } from "@/lib/hospital/permissions";
-import { useHospitalSession } from "@/lib/hospital/store";
+import { getTreasury } from "@/lib/hospital/treasury.functions";
 
 type TransferInfo = { number: string; from: string; to: string; note?: string | undefined };
-type LedgerRow = Transaction & { transfer?: TransferInfo | undefined };
+type LedgerRow = Transaction & { balance: number; transfer?: TransferInfo | undefined };
 
 export const Route = createFileRoute("/_authenticated/treasury")({
   head: () => ({
@@ -68,7 +70,7 @@ const SOURCE_LABEL = TX_SOURCE_LABELS;
 
 function TreasuryPage() {
   const db = useHospitalDB();
-  const { me } = useHospitalSession();
+  const { me, version } = useHospitalSession();
   const seesWholeTreasury = !!me && !isDeskRole(me.role);
   const [scope, setScope] = useState<string>("all");
   const tableRef = useRef<HTMLDivElement>(null);
@@ -82,71 +84,20 @@ function TreasuryPage() {
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [fundOpen, setFundOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [pdfRows, setPdfRows] = useState<LedgerRow[] | null>(null);
+  const [pageIndex, setPageIndex] = useState(0);
+  useEffect(() => setPageIndex(0), [period, dept, kind, query, scope]);
   const docRef = useRef<HTMLDivElement>(null);
 
-  const periods = useMemo(() => {
-    const set = new Set(db.transactions.map((t) => t.date.slice(0, 7)));
-    set.add(periodOf(new Date()));
-    return [...set].sort().reverse();
-  }, [db.transactions]);
-
-  const { rows, balances, opening, totalIn, totalOut } = useMemo(() => {
-    // Transfers between the main treasury and the bank accounts: shown only when one box is picked
-    // (for the whole hospital they cancel out — money moving inside the hospital is not income).
-    const boxes = scope === "all" ? null : new Set([scope]);
-    const moves: LedgerRow[] =
-      boxes && dept === "all"
-        ? db.transfers
-            .filter((t) => boxes.has(t.from) !== boxes.has(t.to))
-            .map((t) => {
-              const inbound = boxes.has(t.to);
-              return {
-                id: t.id,
-                date: t.date,
-                createdAt: t.createdAt,
-                kind: inbound ? ("in" as const) : ("out" as const),
-                amount: t.amount,
-                boxId: inbound ? t.to : t.from,
-                department: GENERAL_DEPT_ID,
-                description: inbound ? `تحويل وارد من ${boxName(t.from)}` : `تحويل إلى ${boxName(t.to)}`,
-                receiptId: t.number,
-                source: "manual" as const,
-                transfer: { number: t.number, from: t.from, to: t.to, note: t.note },
-              };
-            })
-        : [];
-    const matches: LedgerRow[] = [
-      ...db.transactions.filter((t) => !boxes || boxes.has(t.boxId ?? MAIN_BOX_ID)),
-      ...moves,
-    ].filter(
-      (t) => (dept === "all" || t.department === dept) && (kind === "all" || t.kind === kind),
-    );
-    const before = period === "all" ? [] : matches.filter((t) => t.date.slice(0, 7) < period);
-    const inPeriod = (
-      period === "all" ? matches : matches.filter((t) => t.date.slice(0, 7) === period)
-    ).filter((t) => matchText(query, t.description, t.receiptId));
-    const opening = before.reduce((s, t) => s + (t.kind === "in" ? t.amount : -t.amount), 0);
-    // Prefix sums, so a page and the printed report both get the true balance without building
-    // 121k row objects: the balance of row i is balances[i].
-    const rows = [...inPeriod].sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
-    const balances = new Float64Array(rows.length);
-    let running = opening;
-    for (let i = 0; i < rows.length; i++) {
-      const t = rows[i]!;
-      running += t.kind === "in" ? t.amount : -t.amount;
-      balances[i] = Math.round(running * 100) / 100;
-    }
-    const totalIn = inPeriod.filter((t) => t.kind === "in").reduce((s, t) => s + t.amount, 0);
-    const totalOut = inPeriod.filter((t) => t.kind === "out").reduce((s, t) => s + t.amount, 0);
-    return { rows, balances, opening, totalIn, totalOut };
-  }, [db.transactions, db.transfers, db.cashboxes, period, dept, kind, query, scope]);
-
-  const paged = usePaged(rows, `${period}|${dept}|${kind}|${query}|${scope}`);
-  const pageStart = paged.page * PAGE_SIZE;
-  const pageRows = useMemo(
-    () => paged.rows.map((t, i) => ({ ...t, balance: balances[pageStart + i] ?? 0 })),
-    [paged.rows, balances, pageStart],
-  );
+  const { data: ledger } = useQuery({
+    queryKey: ["treasury", version, period, dept, kind, query, scope, pageIndex],
+    queryFn: () => getTreasury({ data: { period, dept, kind, query, scope, page: pageIndex } }),
+  });
+  const periods = ledger?.periods ?? [];
+  const rows: LedgerRow[] = ledger?.rows ?? [];
+  const opening = ledger?.opening ?? 0;
+  const totalIn = ledger?.totalIn ?? 0;
+  const totalOut = ledger?.totalOut ?? 0;
 
   const closing = opening + totalIn - totalOut;
   const scopeName =
@@ -156,6 +107,12 @@ function TreasuryPage() {
   async function handleExport() {
     setExporting(true);
     try {
+      // The printed report needs every row; fetch them now that the person asked for it.
+      const all = await getTreasury({
+        data: { period, dept, kind, query, scope, page: 0, all: true },
+      });
+      setPdfRows(all.rows);
+      await new Promise((r) => requestAnimationFrame(r));
       await withPrintDocument(() => {
         if (!docRef.current) throw new Error("document not mounted");
         return exportOfficialPdf(docRef.current, `حركة-الخزينة-${period}.pdf`);
@@ -273,7 +230,7 @@ function TreasuryPage() {
               </tr>
             </thead>
             <tbody>
-              {pageRows.map((t) => (
+              {rows.map((t) => (
                 <tr key={t.id} className="border-b last:border-0 hover:bg-muted/50">
                   <td className="num px-3 py-3">{dateLabel(t.date)}</td>
                   <td className="px-3 py-3 font-mono text-xs" dir="ltr">
@@ -369,7 +326,7 @@ function TreasuryPage() {
             </tbody>
           </table>
         </div>
-        <Pager page={paged.page} pages={paged.pages} total={paged.total} setPage={paged.setPage} />
+        <Pager page={ledger?.page ?? 0} pages={ledger?.pages ?? 1} total={ledger?.total ?? 0} setPage={setPageIndex} />
       </div>
 
       <TransactionDialog
@@ -408,7 +365,7 @@ function TreasuryPage() {
               </td>
               <td>{money(opening)}</td>
             </tr>
-            {rows.map((t, i) => (
+            {(pdfRows ?? []).map((t) => (
               <tr key={t.id} data-pdf-break>
                 <td>{dateLabel(t.date)}</td>
                 <td dir="ltr">{t.receiptId}</td>
@@ -417,7 +374,7 @@ function TreasuryPage() {
                 <td className="text-start">{t.description}</td>
                 <td>{t.kind === "in" ? money(t.amount) : "—"}</td>
                 <td>{t.kind === "out" ? money(t.amount) : "—"}</td>
-                <td>{money(balances[i] ?? 0)}</td>
+                <td>{money(t.balance)}</td>
               </tr>
             ))}
             <tr className="doc-total" data-pdf-break>

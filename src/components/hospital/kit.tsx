@@ -233,21 +233,7 @@ export function SearchBox({
 }
 
 /** Case-insensitive "contains" across several fields. */
-/** Lower-cases and folds Arabic spelling variants (أ/إ/آ → ا، ة → ه، ى → ي، no diacritics). */
-export function normalizeSearch(text: string) {
-  return text
-    .toLowerCase()
-    .replace(/[\u064B-\u0652\u0640]/g, "")
-    .replace(/[أإآ]/g, "ا")
-    .replace(/ة/g, "ه")
-    .replace(/ى/g, "ي")
-    .trim();
-}
-
-export function matches(q: string, ...fields: (string | undefined)[]) {
-  const n = normalizeSearch(q);
-  return !n || fields.some((f) => !!f && normalizeSearch(f).includes(n));
-}
+export { matches, normalizeSearch } from "@/lib/hospital/search";
 
 /** Filter bar used above every register: period / department / search side by side. */
 export function FilterBar({ children }: { children: ReactNode }) {

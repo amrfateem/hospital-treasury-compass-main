@@ -1,10 +1,12 @@
 import { ArrowDownLeft, ArrowUpRight, Timer, Users, Vault } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { BoxSelect, EmptyRow, HeadRow, TableCard, Td, Th } from "@/components/hospital/kit";
 import { isoDate, money, monthLabel } from "@/lib/hospital/format";
-import { ICU_BOX_ID, MAIN_BOX_ID } from "@/lib/hospital/model";
-import { listLabel, useHospitalDB } from "@/lib/hospital/store";
-import { boxTreasurySummary, type Range } from "@/lib/hospital/treasury-summary";
+import { MAIN_BOX_ID } from "@/lib/hospital/model";
+import { listLabel, useHospitalDB, useHospitalSession } from "@/lib/hospital/store";
+import { getBoxSummary } from "@/lib/hospital/treasury.functions";
+import type { Range } from "@/lib/hospital/treasury-summary";
 import { cn } from "@/lib/utils";
 
 /** Range of a ledger period ("YYYY-MM" or "all"). */
@@ -20,16 +22,19 @@ export function periodRange(period: string): Range {
  */
 export function MainTreasuryPanel({ period }: { period: string }) {
   const db = useHospitalDB();
+  const { version } = useHospitalSession();
   const today = isoDate(new Date());
   const [span, setSpan] = useState<"today" | "period">("today");
   const [boxId, setBoxId] = useState(MAIN_BOX_ID);
   const range = span === "today" ? { from: today, to: today } : periodRange(period);
-  const sum = useMemo(() => boxTreasurySummary(db, range, boxId), [db, range.from, range.to, boxId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const todaySum = useMemo(() => boxTreasurySummary(db, { from: today, to: today }, boxId), [db, today, boxId]);
-  const icuBalance = useMemo(
-    () => boxTreasurySummary(db, { from: "0000-01-01", to: "9999-12-31" }, ICU_BOX_ID).balance,
-    [db],
-  );
+  const { data } = useQuery({
+    queryKey: ["box-summary", version, boxId, range.from, range.to, today],
+    queryFn: () => getBoxSummary({ data: { boxId, from: range.from, to: range.to, today } }),
+  });
+  const sum = data?.summary ?? null;
+  const todaySum = data?.today ?? null;
+  const icuBalance = data?.icuBalance ?? 0;
+  if (!sum || !todaySum) return <section className="ledger-card mb-6 h-40 animate-pulse" aria-hidden />;
   const boxName = db.cashboxes.find((b) => b.id === boxId)?.name ?? "الخزينة";
   const methods = Object.keys(sum.byMethod);
   const totals = sum.collectors.reduce(
