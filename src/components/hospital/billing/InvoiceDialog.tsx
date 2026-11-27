@@ -448,7 +448,7 @@ export function InvoiceDialog({
         setSaving(false);
       }
     }
-    const inv = savePatientInvoice(
+    const inv = await savePatientInvoice(
       {
         date,
         patientName: patientName.trim(),

@@ -200,7 +200,9 @@ function PettyCashPage() {
                       className="text-muted-foreground hover:text-destructive"
                       onClick={() => {
                         if (!window.confirm(`حذف ${r.receiptId}؟ المبلغ هيرجع للخزينة الرئيسية.`)) return;
-                        if (deletePettyExpense(r.id)) toast.success("تم الحذف.");
+                        void deletePettyExpense(r.id).then((ok) => {
+                          if (ok) toast.success("تم الحذف.");
+                        });
                       }}
                     >
                       <Trash2 />
@@ -351,7 +353,9 @@ function PettyRequests({ canAdd, canEdit, balance }: { canAdd: boolean; canEdit:
                     title={r.amount > rBalance + 0.001 ? `رصيد ${boxName} لا يكفي` : undefined}
                     onClick={() => {
                       if (!window.confirm(`صرف ${egp(r.amount)} من ${boxName}؟`)) return;
-                      if (payPettyRequest(r.id, isoDate(new Date()))) toast.success(`تم صرف ${egp(r.amount)}.`);
+                      void payPettyRequest(r.id, isoDate(new Date())).then((ok) => {
+                        if (ok) toast.success(`تم صرف ${egp(r.amount)}.`);
+                      });
                     }}
                   >
                     <CheckCircle2 /> صرف
@@ -409,17 +413,17 @@ function SpendDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
     const amount = Number(f.amount);
     if (!f.description.trim()) return setError("اكتب بيان المصروف.");
     if (!(amount > 0)) return setError("المبلغ يجب أن يكون أكبر من صفر.");
     if (direct) {
-      if (addPettyExpense({ ...f, amount })) {
+      if (await addPettyExpense({ ...f, amount })) {
         toast.success(`تم صرف ${egp(amount)} نثريات من ${findBox(db, f.boxId).name}.`);
         onOpenChange(false);
       }
-    } else if (requestPetty({ ...f, amount })) {
+    } else if (await requestPetty({ ...f, amount })) {
       toast.success("تم إرسال الطلب — يُصرف بعد اعتماد المدير المالي.");
       onOpenChange(false);
     }

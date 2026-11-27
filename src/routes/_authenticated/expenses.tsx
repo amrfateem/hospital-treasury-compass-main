@@ -245,8 +245,10 @@ function ExpensesPage() {
                     aria-label="حذف المصروف"
                     className="text-muted-foreground hover:text-destructive"
                     onClick={() => {
-                      if (window.confirm(`حذف المصروف ${t.receiptId}؟`) && deleteExpense(t.id))
-                        toast.success("تم حذف المصروف.");
+                      if (!window.confirm(`حذف المصروف ${t.receiptId}؟`)) return;
+                      void deleteExpense(t.id).then((ok) => {
+                        if (ok) toast.success("تم حذف المصروف.");
+                      });
                     }}
                   >
                     <Trash2 />
@@ -378,12 +380,12 @@ function ExpenseDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
     });
   }, [open, db.lists.expenseCategories]);
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
     const amount = Number(f.amount);
     if (!f.description.trim()) return setError("اكتب بيان المصروف.");
     if (!(amount > 0)) return setError("المبلغ يجب أن يكون أكبر من صفر.");
-    if (addExpense({ ...f, amount })) {
+    if (await addExpense({ ...f, amount })) {
       toast.success(`تم تسجيل مصروف بقيمة ${egp(amount)}.`);
       onOpenChange(false);
     }

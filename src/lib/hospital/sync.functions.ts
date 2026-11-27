@@ -50,6 +50,12 @@ async function alreadyApplied(db: HospitalDB, auditId: string, at: number) {
   return !!get("SELECT id FROM audit_log WHERE id = ?", auditId);
 }
 
+import type { OpResultData } from "./op-result";
+
+export type OpResponse =
+  | { ok: true; version: number; duplicate?: true; data?: OpResultData }
+  | { ok: false; error: string };
+
 export const applyHospitalOp = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((input: { op: string; args: unknown; now: number; today: string }) => {
@@ -58,7 +64,7 @@ export const applyHospitalOp = createServerFn({ method: "POST" })
       throw new Error("Bad clock");
     return input;
   })
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data, context }): Promise<OpResponse> => {
     const me = context.me as Me;
     const { licenseStatus } = await import("@/lib/license/license.server");
     if (!licenseStatus().active) throw new Error("النسخة غير مفعّلة — أدخل رقم التفعيل من شاشة البرنامج.");
@@ -92,7 +98,9 @@ export const applyHospitalOp = createServerFn({ method: "POST" })
           // The change itself is saved; only the follow-up cleanup failed.
           console.error("afterOp failed", data.op, e);
         }
-        return { ok: true as const, version: saved };
+        const { opResultData } = await import("./op-result");
+        const result = opResultData(data.op, data.args, next);
+        return { ok: true as const, version: saved, ...(result ? { data: result } : {}) };
       }
     }
     // Still busy after several tries: a temporary state — the device keeps the change and resends.

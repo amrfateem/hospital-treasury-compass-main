@@ -276,8 +276,7 @@ function CollectDialog({ open, onClose, patient, remaining, onDone }: { open: bo
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     const n = Number(amount || remaining);
-    if (!collectPatientRemaining({ patientId: patient.id, date: isoDate(new Date()), amount: n, method, boxId: desk ? undefined : boxId })) return;
-    await flushPending();
+    if (!(await collectPatientRemaining({ patientId: patient.id, date: isoDate(new Date()), amount: n, method, boxId: desk ? undefined : boxId }))) return;
     toast.success(`تم تحصيل ${egp(n)} من ${patient.fullName}.`);
     onDone();
     setAmount("");

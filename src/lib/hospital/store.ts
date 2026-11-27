@@ -454,9 +454,9 @@ function flush(): Promise<void> {
     while (outbox.length) {
       const e = outbox[0]!;
       await persisted.get(e.key);
-      let res: Awaited<ReturnType<typeof applyHospitalOp>>;
+      let res: OpAnswer;
       try {
-        res = await applyHospitalOp({ data: { op: e.op, args: e.args, now: e.now, today: e.today } });
+        res = (await applyHospitalOp({ data: { op: e.op, args: e.args, now: e.now, today: e.today } })) as OpAnswer;
       } catch (err) {
         console.error(err);
         if (!isNetworkError(err) && ++serverErrors >= 5) {
@@ -466,10 +466,13 @@ function flush(): Promise<void> {
           outbox.shift();
           persisted.delete(e.key);
           await deleteOutbox(e.key);
+          settle(e.key, { ok: false, error: "تعذّر حفظ العملية على السيرفر." });
           failedOp = true;
           reloadWanted = true;
           continue;
         }
+        // Kept in the outbox and retried: the caller must know the server has not seen it yet.
+        settle(e.key, { ok: true, version: state.version, queued: true });
         setSync("offline");
         scheduleRetry();
         return;
@@ -481,18 +484,30 @@ function flush(): Promise<void> {
       await deleteOutbox(e.key);
       pending = outbox.length;
       setSync("saving");
+      const awaited = waiters.has(e.key);
       if (!res.ok) {
-        toast.error(res.error);
+        settle(e.key, { ok: false, error: res.error });
+        // A caller waiting on this op reports the reason itself.
+        if (!awaited) toast.error(res.error);
         // The local copy has a change the server refused: take the server's copy again.
         failedOp = true;
         reloadWanted = true;
       } else if ("duplicate" in res && res.duplicate) {
         // It was saved earlier; this device may show it twice — take the server's copy.
+        settle(e.key, { ok: true, version: res.version });
         failedOp = true;
         reloadWanted = true;
       } else if (res.version === state.version + 1) {
-        state = { ...state, version: res.version };
+        if (waiters.has(e.key)) {
+          // A server-first change: this device never applied it locally, so it must fetch it.
+          reloadWanted = true;
+          settle(e.key, { ok: true, version: res.version, data: "data" in res ? res.data : undefined });
+        } else {
+          settle(e.key, { ok: true, version: res.version, data: "data" in res ? res.data : undefined });
+          state = { ...state, version: res.version };
+        }
       } else {
+        settle(e.key, { ok: true, version: res.version, data: "data" in res ? res.data : undefined });
         reloadWanted = true;
       }
     }
@@ -511,6 +526,45 @@ function enqueue(e: OutboxEntry) {
   persisted.set(e.key, putOutbox(e).catch(() => undefined));
   setSync("saving");
   void flush();
+}
+
+export type RemoteResult =
+  | { ok: true; version: number; data?: unknown; queued?: true }
+  | { ok: false; error: string };
+
+/** What the server answers for one op. */
+type OpAnswer =
+  | { ok: true; version: number; duplicate?: true; data?: unknown }
+  | { ok: false; error: string };
+
+/** Answers waiting for the server, keyed by outbox entry. */
+const waiters = new Map<string, (r: RemoteResult) => void>();
+function settle(key: string, result: RemoteResult) {
+  const resolve = waiters.get(key);
+  if (!resolve) return;
+  waiters.delete(key);
+  resolve(result);
+}
+
+/**
+ * Sends one change and waits for the server's answer. Used by ops whose result a screen needs
+ * back (a receipt to print) or that must not be computed on a partial local copy. The change is
+ * in the durable outbox first, so a dropped connection still sends it once the link returns.
+ */
+export async function dispatchRemote<K extends OpName>(
+  name: K,
+  args: OpArgs<K>,
+): Promise<RemoteResult> {
+  const me = state.me;
+  if (!me) return { ok: false, error: "انتهت الجلسة، سجّل الدخول مرة أخرى." };
+  let now = Date.now();
+  if (now <= lastNow) now = lastNow + 1;
+  lastNow = now;
+  const today = isoDate(new Date(now));
+  const key = `${now}-${newId()}`;
+  const answered = new Promise<RemoteResult>((resolve) => waiters.set(key, resolve));
+  enqueue({ key, userId: me.id, op: name, args, now, today });
+  return answered;
 }
 
 /**
@@ -603,30 +657,57 @@ export const saveEmployee = (e: Employee) => dispatch("saveEmployee", e);
 export const deleteEmployee = (id: string) => dispatch("deleteEmployee", { id });
 
 export function addTransaction(t: TransactionInput) {
-  return dispatch("addTransaction", { id: newId(), input: t });
+  return remote("addTransaction", { id: newId(), input: t });
 }
 export const updateTransaction = (id: string, patch: Omit<TransactionInput, "source">) =>
-  dispatch("updateTransaction", { id, patch });
-export const deleteTransaction = (id: string) => dispatch("deleteTransaction", { id });
+  remote("updateTransaction", { id, patch });
+export const deleteTransaction = (id: string) => remote("deleteTransaction", { id });
 
 export const postPayrollToTreasury = (
   period: string,
   date: string,
   byDept: { department: DepartmentId; code: string; net: number; label: string }[],
-) => dispatch("postPayroll", { period, date, byDept });
-export const unpostPayroll = (period: string) => dispatch("unpostPayroll", { period });
+) => remote("postPayroll", { period, date, byDept });
+export const unpostPayroll = (period: string) => remote("unpostPayroll", { period });
 
-/** Creates or updates an invoice (and its treasury entries). Returns the saved invoice. */
-export function savePatientInvoice(
+/**
+ * Sends a change straight to the server and reports whether it was accepted. Used for the ops
+ * whose result depends on the full ledger, which this device no longer keeps.
+ */
+async function remote(name: OpName, args: unknown): Promise<boolean> {
+  const res = await dispatchRemote(name, args as never);
+  if (!res.ok) {
+    toast.error(res.error);
+    return false;
+  }
+  if (res.queued) toast.info("تم الحفظ على هذا الجهاز وسيُرسل عند عودة الاتصال بالسيرفر.");
+  else await syncChanges();
+  return true;
+}
+
+/**
+ * Creates or updates an invoice (and its treasury entries) on the server. Returns the saved
+ * invoice, ready to print; null when the server refused it or has not answered yet.
+ */
+export async function savePatientInvoice(
   input: PatientInvoiceInput,
   existing?: PatientInvoice | null,
-): PatientInvoice | null {
+): Promise<PatientInvoice | null> {
   const id = existing?.id ?? newId();
-  if (!dispatch("savePatientInvoice", { id, input })) return null;
-  return state.db.patientInvoices.find((i) => i.id === id) ?? null;
+  const res = await dispatchRemote("savePatientInvoice", { id, input });
+  if (!res.ok) {
+    toast.error(res.error);
+    return null;
+  }
+  if (res.queued) {
+    toast.info("تم الحفظ على هذا الجهاز وسيُرسل عند عودة الاتصال بالسيرفر.");
+    return null;
+  }
+  await syncChanges();
+  return (res.data as { invoice?: PatientInvoice | null } | undefined)?.invoice ?? null;
 }
-export const deletePatientInvoice = (id: string) => dispatch("deletePatientInvoice", { id });
-export const markInvoicePrinted = (id: string) => dispatch("markInvoicePrinted", { id });
+export const deletePatientInvoice = (id: string) => remote("deletePatientInvoice", { id });
+export const markInvoicePrinted = (id: string) => remote("markInvoicePrinted", { id });
 export const logInvoiceExport = (a: {
   format: ExportFormat;
   from: string;
@@ -638,12 +719,12 @@ export const requestInvoiceChange = (
   invoiceId: string,
   action: "edit" | "delete",
   reason: string,
-) => dispatch("requestInvoiceChange", { id: newId(), invoiceId, action, reason });
+) => remote("requestInvoiceChange", { id: newId(), invoiceId, action, reason });
 export const decideInvoiceChange = (id: string, approve: boolean) =>
-  dispatch("decideInvoiceChange", { id, approve });
+  remote("decideInvoiceChange", { id, approve });
 export const collectInsurer = (invoiceId: string, date: string, boxId: string, method: string) =>
-  dispatch("collectInsurer", { invoiceId, date, boxId, method });
-export const uncollectInsurer = (invoiceId: string) => dispatch("uncollectInsurer", { invoiceId });
+  remote("collectInsurer", { invoiceId, date, boxId, method });
+export const uncollectInsurer = (invoiceId: string) => remote("uncollectInsurer", { invoiceId });
 
 export function saveSupplierInvoice(input: SupplierInvoiceInput, existing?: { id: string } | null) {
   return dispatch("saveSupplierInvoice", { id: existing?.id ?? newId(), input });
@@ -758,15 +839,15 @@ export function forgetLegacyDeviceData() {
 }
 
 /* ---------------- Expenses, petty cash, review, orders ---------------- */
-export const addExpense = (input: ExpenseInput) => dispatch("addExpense", { id: newId(), input });
-export const deleteExpense = (id: string) => dispatch("deleteExpense", { id });
+export const addExpense = (input: ExpenseInput) => remote("addExpense", { id: newId(), input });
+export const deleteExpense = (id: string) => remote("deleteExpense", { id });
 export const addPettyExpense = (input: PettyInput) =>
-  dispatch("addPettyExpense", { id: newId(), input });
-export const deletePettyExpense = (id: string) => dispatch("deletePettyExpense", { id });
-export const requestPetty = (input: PettyInput) => dispatch("requestPetty", { id: newId(), input });
+  remote("addPettyExpense", { id: newId(), input });
+export const deletePettyExpense = (id: string) => remote("deletePettyExpense", { id });
+export const requestPetty = (input: PettyInput) => remote("requestPetty", { id: newId(), input });
 export const decidePettyRequest = (id: string, approve: boolean, note?: string) =>
-  dispatch("decidePettyRequest", { id, approve, note });
-export const payPettyRequest = (id: string, date: string) => dispatch("payPettyRequest", { id, date });
+  remote("decidePettyRequest", { id, approve, note });
+export const payPettyRequest = (id: string, date: string) => remote("payPettyRequest", { id, date });
 export const deletePettyRequest = (id: string) => dispatch("deletePettyRequest", { id });
 export const reviewTransaction = (txId: string, status: "approved" | "flagged", note?: string) =>
   dispatch("reviewTransaction", { txId, status, note });
@@ -847,7 +928,7 @@ export const deleteContract = (id: string) => dispatch("deleteContract", { id })
 
 /* ---------------- Patients: remaining amounts and file deletion ---------------- */
 export const collectPatientRemaining = (a: Omit<OpArgs<"collectPatientRemaining">, "id">) =>
-  dispatch("collectPatientRemaining", { ...a, id: newId() });
+  remote("collectPatientRemaining", { ...a, id: newId() });
 export const requestPatientDelete = (a: Omit<OpArgs<"requestPatientDelete">, "id">) =>
   dispatch("requestPatientDelete", { ...a, id: newId() });
 /** Waits for the server: approving also removes the medical file, so callers refresh after it. */

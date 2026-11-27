@@ -98,7 +98,7 @@ function BillingPage() {
       void pdf
         .run(`إيصال-${job.inv.number}-${job.format.toUpperCase()}.pdf`, "تم تصدير الإيصال.")
         .then(() => {
-          if (!job.inv.printedAt) markInvoicePrinted(job.inv.id);
+          if (!job.inv.printedAt) void markInvoicePrinted(job.inv.id);
         })
         .finally(() => setJob(null));
     });
@@ -194,7 +194,7 @@ function BillingPage() {
             printer: printer.printer,
             cut: true,
           });
-          if (!inv.printedAt) markInvoicePrinted(inv.id);
+          if (!inv.printedAt) void markInvoicePrinted(inv.id);
           return;
         } catch (e) {
           const message = e instanceof Error ? e.message : "خطأ غير معروف";
@@ -204,7 +204,7 @@ function BillingPage() {
         }
       }
       await printHtml(html, printer.width, printer.page);
-      if (!inv.printedAt) markInvoicePrinted(inv.id);
+      if (!inv.printedAt) void markInvoicePrinted(inv.id);
     })();
   }
 
@@ -243,13 +243,13 @@ function BillingPage() {
     })();
   }
 
-  function askChange(inv: PatientInvoice, action: "edit" | "delete") {
+  async function askChange(inv: PatientInvoice, action: "edit" | "delete") {
     const reason = window.prompt(
       `${action === "edit" ? `الإيصال ${inv.number} مطبوع. اكتب سبب طلب التعديل` : `اكتب سبب طلب إلغاء الإيصال ${inv.number}`} ليعتمده ${me?.role === "finance" ? "مدير المستشفى" : "المدير المالي"}:`,
     );
     if (reason === null) return;
     if (!reason.trim()) { toast.error("اكتب سبب الطلب."); return; }
-    if (requestInvoiceChange(inv.id, action, reason)) toast.success("أُرسل الطلب للاعتماد — لن يتغير الإيصال قبل الموافقة.");
+    if (await requestInvoiceChange(inv.id, action, reason)) toast.success("أُرسل الطلب للاعتماد — لن يتغير الإيصال قبل الموافقة.");
   }
 
   return (
@@ -487,11 +487,13 @@ function BillingPage() {
                                   disabled={asks && pendingReq.has(inv.id)}
                                   onSelect={() => {
                                     if (asks) {
-                                      askChange(inv, "delete");
+                                      void askChange(inv, "delete");
                                       return;
                                     }
                                     if (window.confirm(`حذف الإيصال ${inv.number}؟ سيُحذف قيده من الخزينة أيضًا.`)) {
-                                      if (deletePatientInvoice(inv.id)) toast.success("تم حذف الإيصال وقيده.");
+                                      void deletePatientInvoice(inv.id).then((ok) => {
+                                        if (ok) toast.success("تم حذف الإيصال وقيده.");
+                                      });
                                     }
                                   }}
                                 >

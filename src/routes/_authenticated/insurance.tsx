@@ -231,7 +231,12 @@ function InsurancePage() {
                   <Button
                     size="sm"
                     variant="ghost"
-                    onClick={() => window.confirm("إلغاء التحصيل وحذف قيده من الخزينة؟") && uncollectInsurer(inv.id) && toast.success("تم إلغاء التحصيل.")}
+                    onClick={() => {
+                      if (!window.confirm("إلغاء التحصيل وحذف قيده من الخزينة؟")) return;
+                      void uncollectInsurer(inv.id).then((ok) => {
+                        if (ok) toast.success("تم إلغاء التحصيل.");
+                      });
+                    }}
                   >
                     <RotateCcw /> إلغاء
                   </Button>
@@ -301,9 +306,10 @@ function CollectDialog({ inv, onClose }: { inv: PatientInvoice | null; onClose: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inv]);
   const share = inv ? invoiceAmounts(inv).insurerShare : 0;
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (inv && collectInsurer(inv.id, date, boxId, method)) {
+    if (!inv) return;
+    if (await collectInsurer(inv.id, date, boxId, method)) {
       toast.success(`تم تسجيل تحصيل ${egp(share)}.`);
       onClose();
     }
