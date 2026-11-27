@@ -1,14 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { CalendarDays, Layers, ReceiptText, TrendingDown } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { StatCard } from "@/components/hospital/ui";
 import { DeptSelect } from "@/components/hospital/kit";
 import { RangePicker, thisMonth, type Range } from "@/components/hospital/accounting/RangePicker";
 import { detailView, groupView, ReportShell, SelectFilter, TopCard } from "@/components/hospital/reports/ReportKit";
 import { dateLabel, int, money } from "@/lib/hospital/format";
-import { TX_SOURCE_LABELS } from "@/lib/hospital/model";
-import { paymentsReport, type PaymentLine } from "@/lib/hospital/reports";
-import { useHospitalDB } from "@/lib/hospital/store";
+import { getPaymentsReport } from "@/lib/hospital/reports.functions";
+import type { PaymentLine } from "@/lib/hospital/reports";
+import { useHospitalDB, useHospitalSession } from "@/lib/hospital/store";
 
 export const Route = createFileRoute("/_authenticated/payment-reports")({
   head: () => ({
@@ -26,11 +27,22 @@ export const Route = createFileRoute("/_authenticated/payment-reports")({
 
 function PaymentReportsPage() {
   const db = useHospitalDB();
+  const { version } = useHospitalSession();
   const [range, setRange] = useState<Range>(thisMonth);
   const [department, setDepartment] = useState("all");
   const [source, setSource] = useState("all");
   const [box, setBox] = useState("all");
-  const r = useMemo(() => paymentsReport(db, { ...range, department, source, box }), [db, range, department, source, box]);
+  const { data } = useQuery({
+    queryKey: ["payments-report", version, range.from, range.to, department, source, box],
+    queryFn: () => getPaymentsReport({ data: { ...range, department, source, box } }),
+  });
+  const r = data?.report;
+  if (!r)
+    return (
+      <div className="mx-auto max-w-7xl py-24 text-center text-sm text-muted-foreground">
+        جارٍ تجهيز التقرير…
+      </div>
+    );
   const t = r.totals;
   const views = [
     groupView("source", "حسب نوع الصرف", r.bySource, "نوع الصرف"),
@@ -59,7 +71,7 @@ function PaymentReportsPage() {
     ["أكبر بند صرف", t.largest],
     ...r.bySource.map((g): [string, string] => [g.label, money(g.total)]),
   ];
-  const sources = [...new Set(db.transactions.filter((x) => x.kind === "out" && x.source !== "shift").map((x) => x.source))];
+  const sources = data?.sources ?? [];
 
   return (
     <ReportShell
@@ -75,7 +87,7 @@ function PaymentReportsPage() {
         <>
           <RangePicker value={range} onChange={setRange} />
           <DeptSelect value={department} onChange={setDepartment} allowAll className="w-52" />
-          <SelectFilter label="نوع الصرف" value={source} onChange={setSource} allLabel="كل الأنواع" options={sources.map((s) => [s, TX_SOURCE_LABELS[s] ?? s])} />
+          <SelectFilter label="نوع الصرف" value={source} onChange={setSource} allLabel="كل الأنواع" options={sources.map((s) => [s.id, s.label])} />
           <SelectFilter label="الخزينة" value={box} onChange={setBox} allLabel="كل الخزائن والبنوك" options={db.cashboxes.map((b) => [b.id, b.name])} />
         </>
       }

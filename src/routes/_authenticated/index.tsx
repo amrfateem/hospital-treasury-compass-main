@@ -4,21 +4,22 @@ import {
   BedDouble,
   BookOpen,
   CalendarDays,
+  Loader2,
   Receipt,
   ShieldAlert,
   ShieldCheck,
   Wallet,
 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import { DeptBadge, KindBadge } from "@/components/hospital/ui";
 import { MoneyAtAGlance } from "@/components/hospital/dashboard/MoneyAtAGlance";
 import { HOSPITAL } from "@/lib/hospital/constants";
 import { dateLabel, int, isoDate, money, monthLabel, periodOf } from "@/lib/hospital/format";
-import { invoiceAmounts } from "@/lib/hospital/finance";
-import { approvableCount } from "@/lib/hospital/approvals";
-import { controlAlerts } from "@/lib/hospital/control";
+import { getDashboard } from "@/lib/hospital/dashboard.functions";
+import type { DashboardData } from "@/lib/hospital/dashboard.server";
 import { can } from "@/lib/hospital/permissions";
 import { computeMonthlyPayroll, isEmployedInPeriod, sumPayroll } from "@/lib/hospital/payroll-tax";
-import { useHospitalDB, useHospitalSession, withRunningBalance } from "@/lib/hospital/store";
+import { useHospitalDB, useHospitalSession } from "@/lib/hospital/store";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/")({
@@ -57,14 +58,8 @@ const hourGreeting = (h: number) => (h < 12 ? "صباح الخير" : "مساء 
 const todayFmt = new Intl.DateTimeFormat("ar-EG", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
 /** Welcome banner: today's receipts, inpatients and waiting approvals, with quick actions. */
-function TodayBanner({ period }: { period: string }) {
-  const db = useHospitalDB();
+function TodayBanner({ period, today: stats }: { period: string; today: DashboardData["today"] }) {
   const { me } = useHospitalSession();
-  const today = isoDate(new Date());
-  const todays = db.patientInvoices.filter((i) => i.date === today);
-  const paidToday = todays.reduce((s, i) => s + invoiceAmounts(i).paidNow, 0);
-  const inpatients = db.admissions.filter((a) => a.status === "open").length;
-  const waiting = me ? approvableCount(db, me) : 0;
   const actions = [
     { to: "/billing", label: "إيصال مريض جديد", icon: Receipt, ok: !!me && can(me, "billing", "view") },
     { to: "/admissions", label: "المرضى المقيمين", icon: BedDouble, ok: !!me && can(me, "billing", "view") },
@@ -72,10 +67,10 @@ function TodayBanner({ period }: { period: string }) {
     { to: "/financial-reports", label: "القوائم المالية", icon: BookOpen, ok: !!me && can(me, "accounting", "view") },
   ] as const;
   const kpis = [
-    { label: "إيصالات اليوم", value: int(todays.length), icon: Receipt },
-    { label: "محصّل اليوم (ج.م)", value: money(paidToday), icon: Wallet },
-    { label: "مرضى مقيمون الآن", value: int(inpatients), icon: BedDouble },
-    { label: "طلبات بانتظار اعتمادك", value: int(waiting), icon: ShieldCheck },
+    { label: "إيصالات اليوم", value: int(stats.receipts), icon: Receipt },
+    { label: "محصّل اليوم (ج.م)", value: money(stats.paid), icon: Wallet },
+    { label: "مرضى مقيمون الآن", value: int(stats.inpatients), icon: BedDouble },
+    { label: "طلبات بانتظار اعتمادك", value: int(stats.waiting), icon: ShieldCheck },
   ];
   return (
     <section className="hero-banner mb-8 p-6 md:p-8">
@@ -120,22 +115,17 @@ function TodayBanner({ period }: { period: string }) {
 }
 
 /** Tells the director / finance manager when this month has money movements to look at. */
-function ControlNotice({ period }: { period: string }) {
-  const db = useHospitalDB();
-  const { me } = useHospitalSession();
-  const allowed = !!me && can(me, "approvals", "view");
-  const today = isoDate(new Date());
-  const high = allowed ? controlAlerts(db, `${period}-01`, `${period}-31`, today).filter((a) => a.level === "high") : [];
-  if (!high.length) return null;
+function ControlNotice({ alerts }: { alerts: DashboardData["alerts"] }) {
+  if (!alerts.length) return null;
   return (
     <Link to="/control" className="ledger-card lift mb-8 flex items-center gap-3 border-expense/30 bg-expense/5 p-4">
       <span className="stat-icon bg-expense/10 text-expense">
         <ShieldAlert className="size-5" />
       </span>
       <span className="flex-1">
-        <span className="block font-semibold">{int(high.length)} تنبيه رقابة مهم الشهر ده</span>
+        <span className="block font-semibold">{int(alerts.length)} تنبيه رقابة مهم الشهر ده</span>
         <span className="block text-xs text-muted-foreground">
-          {high.slice(0, 2).map((a) => a.title).join(" • ")}
+          {alerts.slice(0, 2).map((a) => a.title).join(" • ")}
         </span>
       </span>
       <span className="text-sm font-semibold text-primary">افتح صفحة الرقابة</span>
@@ -144,33 +134,37 @@ function ControlNotice({ period }: { period: string }) {
 }
 
 function Dashboard() {
+  const { me, version } = useHospitalSession();
   const db = useHospitalDB();
-  const { me } = useHospitalSession();
   const period = periodOf(new Date());
   const today = isoDate(new Date());
-  const ledger = withRunningBalance(db.transactions);
-  const monthTx = db.transactions.filter((t) => t.date.startsWith(period));
+  // Only the payroll strip still needs the small document; everything money-related comes from
+  // the server, which owns the ledger.
   const staff = db.employees.filter((e) => isEmployedInPeriod(e.hireDate, period));
   const payroll = sumPayroll(
     staff.map((e) => computeMonthlyPayroll(e.fixedSalary, e.variableSalary, db.settings)),
   );
-  /** Only departments with movement this month, busiest first. */
-  const deptStats = db.departments
-    .map((d) => {
-      const t = monthTx.filter((x) => x.department === d.id && x.source !== "opening");
-      const inn = t.filter((x) => x.kind === "in").reduce((s, x) => s + x.amount, 0);
-      const out = t.filter((x) => x.kind === "out").reduce((s, x) => s + x.amount, 0);
-      return { d, inn, out, net: inn - out };
-    })
-    .filter((x) => x.inn + x.out > 0)
-    .sort((a, b) => b.inn + b.out - (a.inn + a.out));
+  const { data } = useQuery({
+    queryKey: ["dashboard", version, today],
+    queryFn: () => getDashboard(),
+    enabled: !!me,
+  });
+  if (!data)
+    return (
+      <div className="mx-auto max-w-7xl py-24 text-center">
+        <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="size-4 animate-spin" /> جارٍ تجهيز الملخص…
+        </p>
+      </div>
+    );
+  const deptStats = data.depts;
   const maxDept = Math.max(1, ...deptStats.map((x) => Math.max(x.inn, x.out)));
-  const isEmpty = !db.transactions.length && !db.employees.length;
+  const isEmpty = data.empty;
 
   return (
     <div className="mx-auto max-w-7xl">
-      <TodayBanner period={period} />
-      <ControlNotice period={period} />
+      <TodayBanner period={period} today={data.today} />
+      <ControlNotice alerts={data.alerts} />
 
       {isEmpty && (
         <section className="ledger-card mb-8 p-5">
@@ -203,6 +197,9 @@ function Dashboard() {
         today={today}
         showTreasury={!!me && can(me, "treasury", "view")}
         showTotals={!!me && (can(me, "accounting", "view") || can(me, "expenses", "view"))}
+        cash={data.cash}
+        totals={data.totals}
+        hasBanks={data.hasBanks}
       />
 
       <div className="grid gap-6 lg:grid-cols-5">
@@ -224,11 +221,11 @@ function Dashboard() {
                 لا توجد حركات على الأقسام هذا الشهر.
               </p>
             )}
-            {deptStats.map(({ d, inn, out, net }) => {
+            {deptStats.map(({ id, inn, out, net }) => {
               return (
-                <div key={d.id}>
+                <div key={id}>
                   <div className="mb-1.5 flex items-center justify-between gap-2 text-sm">
-                    <DeptBadge id={d.id} />
+                    <DeptBadge id={id} />
                     <span
                       className={cn("num font-bold", net >= 0 ? "text-income" : "text-expense")}
                     >
@@ -266,10 +263,7 @@ function Dashboard() {
             </Link>
           </div>
           <ul className="divide-y">
-            {[...ledger]
-              .reverse()
-              .slice(0, 7)
-              .map((t) => (
+            {data.recent.slice(0, 7).map((t) => (
                 <li key={t.id} className="flex items-center justify-between gap-3 py-2.5">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">{t.description}</p>
@@ -288,8 +282,8 @@ function Dashboard() {
                     <KindBadge kind={t.kind} />
                   </div>
                 </li>
-              ))}
-            {!ledger.length && (
+            ))}
+            {!data.recent.length && (
               <li className="py-8 text-center text-sm text-muted-foreground">لا توجد حركات بعد.</li>
             )}
           </ul>

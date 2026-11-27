@@ -1,12 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, Landmark, Vault } from "lucide-react";
-import { useMemo } from "react";
-import { useJournal } from "@/components/hospital/accounting/drill";
-import { boxBalance } from "@/lib/hospital/finance";
 import { dateLabel, money, monthLabel } from "@/lib/hospital/format";
-import { dashboardTotals, type PeriodTotals } from "@/lib/hospital/income-expense";
-import { ICU_BOX_ID, MAIN_BOX_ID, isBank } from "@/lib/hospital/model";
-import { useHospitalDB } from "@/lib/hospital/store";
+import type { PeriodTotals } from "@/lib/hospital/income-expense";
 import { cn } from "@/lib/utils";
 
 const yearFmt = new Intl.NumberFormat("ar-EG", { useGrouping: false });
@@ -16,14 +11,21 @@ const yearFmt = new Intl.NumberFormat("ar-EG", { useGrouping: false });
  * petty cash / net for today, this month and this year — the same figures as the
  * revenues & expenses page and the income statement.
  */
-export function MoneyAtAGlance({ today, showTreasury, showTotals }: { today: string; showTreasury: boolean; showTotals: boolean }) {
-  const db = useHospitalDB();
-  const { entries } = useJournal(today);
-  const totals = useMemo(() => dashboardTotals(entries, today), [entries, today]);
-  const cash = boxBalance(MAIN_BOX_ID, db.transactions, db.transfers);
-  const icuCash = boxBalance(ICU_BOX_ID, db.transactions, db.transfers);
-  const banks = db.cashboxes.filter((b) => isBank(b) && b.active);
-  const bankTotal = banks.reduce((s, b) => s + boxBalance(b.id, db.transactions, db.transfers), 0);
+export function MoneyAtAGlance({
+  today,
+  showTreasury,
+  showTotals,
+  cash,
+  totals,
+  hasBanks,
+}: {
+  today: string;
+  showTreasury: boolean;
+  showTotals: boolean;
+  cash: { main: number; icu: number; banks: number };
+  totals: { day: PeriodTotals; month: PeriodTotals; year: PeriodTotals };
+  hasBanks: boolean;
+}) {
   if (!showTreasury && !showTotals) return null;
 
   const periods: { key: keyof typeof totals; title: string; sub: string }[] = [
@@ -43,15 +45,15 @@ export function MoneyAtAGlance({ today, showTreasury, showTotals }: { today: str
               <Vault className="size-4.5" />
             </span>
           </div>
-          <p className={cn("num mt-2 font-display text-3xl font-bold", cash < 0 ? "text-expense" : "text-primary")}>{money(cash)}</p>
+          <p className={cn("num mt-2 font-display text-3xl font-bold", cash.main < 0 ? "text-expense" : "text-primary")}>{money(cash.main)}</p>
           <p className="text-xs text-muted-foreground">جنيه مصري — نقدي</p>
           <p className="mt-2 flex items-center justify-between border-t pt-2 text-xs text-muted-foreground">
             <span>خزنة العناية</span>
-            <strong className={cn("num", icuCash < 0 ? "text-expense" : "text-foreground")}>{money(icuCash)}</strong>
+            <strong className={cn("num", cash.icu < 0 ? "text-expense" : "text-foreground")}>{money(cash.icu)}</strong>
           </p>
-          {banks.length > 0 && (
+          {hasBanks && (
             <p className="mt-3 flex items-center gap-1.5 border-t pt-3 text-xs text-muted-foreground">
-              <Landmark className="size-3.5" /> في البنوك: <strong className="num text-foreground">{money(bankTotal)}</strong>
+              <Landmark className="size-3.5" /> في البنوك: <strong className="num text-foreground">{money(cash.banks)}</strong>
             </p>
           )}
           <Link to="/treasury" className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
