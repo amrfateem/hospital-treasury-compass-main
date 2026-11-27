@@ -40,6 +40,13 @@ export const DATED = [
 type Dated = (typeof DATED)[number];
 const DATED_SET = new Set<string>(DATED);
 
+/**
+ * Money collections that stay on the server: every screen reads them through a server function,
+ * so a device never downloads or writes them (the whole ledger is far bigger than the page).
+ */
+export const SERVER_ONLY = ["transactions", "patientInvoices"] as const;
+export const SERVER_ONLY_SET: ReadonlySet<string> = new Set(SERVER_ONLY);
+
 /** Object maps split into hash buckets (they grow with the records they describe). */
 export const HASHED = ["reviews"] as const satisfies readonly (keyof HospitalDB)[];
 const HASHED_SET = new Set<string>(HASHED);

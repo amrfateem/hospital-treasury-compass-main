@@ -1,0 +1,152 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireAuth } from "@/lib/hospital/auth-middleware";
+import { board } from "@/lib/hospital/board.server";
+import { int, money } from "./format";
+
+type Board = Awaited<ReturnType<typeof board>>["db"];
+
+/** Invoices after refunds, the base of every doctor figure. */
+async function nets(db: Board) {
+  const { netOfRefunds } = await import("./refunds");
+  return db.patientInvoices.map((i) => netOfRefunds(i, db.refunds));
+}
+
+function labelRule(rule: { mode: "percent" | "fixed"; value: number }, source: string) {
+  const how = rule.mode === "percent" ? `${rule.value}٪ من السعر` : `${money(rule.value)} ج.م لكل مرة`;
+  return source === "general" ? `نسبة الطبيب ${how}` : source === "doctor" ? `سعر خاص بالطبيب: ${how}` : `حق الخدمة: ${how}`;
+}
+
+const period = z.string().max(10);
+
+/** Every doctor's dues and running account for a period, plus the month's share log. */
+export const getDoctorDues = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ period, query: z.string().max(100), logQuery: z.string().max(100) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const [{ doctorDues, doctorAccount, doctorStatement }, { matches }, { findDepartment }] = await Promise.all([
+      import("./finance"),
+      import("./search"),
+      import("./constants"),
+    ]);
+    const { db } = await board(context.me);
+    const invoices = await nets(db);
+    const services = db.lists.services;
+    const rows = db.doctors
+      .filter((d) => matches(data.query, d.name, d.specialty, findDepartment(db.departments, d.department).name))
+      .map((d) => ({
+        id: d.id,
+        active: d.active,
+        dues: doctorDues(d, invoices, db.doctorPayouts, data.period, services),
+        account: doctorAccount(d, invoices, db.doctorPayouts, data.period, services),
+      }))
+      .filter((r) => r.active || r.dues.total || r.dues.paid || Math.abs(r.account.balance) > 0.004);
+    const totals = rows.reduce(
+      (s, r) => ({
+        total: s.total + r.dues.total,
+        paid: s.paid + r.dues.paid,
+        remaining: s.remaining + r.dues.remaining,
+        arrears: s.arrears + r.account.arrears,
+        balance: s.balance + r.account.balance,
+      }),
+      { total: 0, paid: 0, remaining: 0, arrears: 0, balance: 0 },
+    );
+    const shareLog = db.doctors
+      .flatMap((d) =>
+        doctorStatement(d, invoices, data.period, services).flatMap((r) => [
+          ...r.lines.map((l, i) => ({
+            key: `${r.invoice.id}-${d.id}-${i}`,
+            date: r.invoice.date,
+            number: r.invoice.number,
+            patient: r.invoice.patientName,
+            doctor: d.name,
+            service: l.qty > 1 ? `${l.description} ×${int(l.qty)}` : l.description,
+            how: labelRule(l.rule, l.source),
+            amount: l.amount as number | null,
+            share: l.share,
+          })),
+          ...(r.surgery
+            ? [
+                {
+                  key: `${r.invoice.id}-${d.id}-s`,
+                  date: r.invoice.date,
+                  number: r.invoice.number,
+                  patient: r.invoice.patientName,
+                  doctor: d.name,
+                  service: `عمليات ×${int(r.surgeries)}`,
+                  how: r.role === "anesthetist" ? "أتعاب تخدير لكل عملية" : "مبلغ لكل عملية",
+                  amount: null,
+                  share: r.surgery,
+                },
+              ]
+            : []),
+          ...(r.supervision
+            ? [
+                {
+                  key: `${r.invoice.id}-${d.id}-v`,
+                  date: r.invoice.date,
+                  number: r.invoice.number,
+                  patient: r.invoice.patientName,
+                  doctor: d.name,
+                  service: `إشراف ${int(r.supervisionDays)} يوم`,
+                  how: "إشراف عن كل يوم إقامة",
+                  amount: null,
+                  share: r.supervision,
+                },
+              ]
+            : []),
+        ]),
+      )
+      .filter((l) => matches(data.logQuery, l.doctor, l.patient, l.service, l.number))
+      .sort((a, b) => b.date.localeCompare(a.date) || a.number.localeCompare(b.number));
+    return { rows, totals, shareLog };
+  });
+
+/** Each doctor's shares for one day (paid at the end of the shift). */
+export const getDoctorDay = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((d: unknown) => z.object({ day: period }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { doctorDay } = await import("./finance");
+    const { db } = await board(context.me);
+    const invoices = await nets(db);
+    return db.doctors
+      .map((d) => ({ id: d.id, day: doctorDay(d, invoices, db.doctorPayouts, data.day, db.lists.services) }))
+      .filter((r) => r.day.today > 0.004 || r.day.due > 0.004 || r.day.paidToday > 0.004)
+      .sort((a, b) => b.day.due - a.day.due);
+  });
+
+/** One doctor's account for the pay dialog. */
+export const getDoctorAccount = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().max(60), period }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { doctorAccount, doctorDues } = await import("./finance");
+    const { db } = await board(context.me);
+    const doctor = db.doctors.find((d) => d.id === data.id);
+    if (!doctor) return null;
+    const invoices = await nets(db);
+    return {
+      account: doctorAccount(doctor, invoices, db.doctorPayouts, data.period, db.lists.services),
+      current: doctorDues(doctor, invoices, db.doctorPayouts, data.period, db.lists.services),
+    };
+  });
+
+/** One doctor's statement for a month (its printable report too). */
+export const getDoctorStatement = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().max(60), period }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { doctorStatement, doctorDues, doctorAccount } = await import("./finance");
+    const { db } = await board(context.me);
+    const doctor = db.doctors.find((d) => d.id === data.id);
+    if (!doctor) return { rows: [], dues: null, account: null };
+    const invoices = await nets(db);
+    return {
+      rows: doctorStatement(doctor, invoices, data.period, db.lists.services),
+      dues: doctorDues(doctor, invoices, db.doctorPayouts, data.period, db.lists.services),
+      account: doctorAccount(doctor, invoices, db.doctorPayouts, data.period, db.lists.services),
+    };
+  });

@@ -69,7 +69,7 @@ import {
   forgetLegacyDeviceData,
   hasRecords,
   readLegacyDeviceData,
-  restoreBackup,
+  loadHospital,
   ROLE_LABELS,
   useHospitalSession,
   useMoneyReady,
@@ -80,7 +80,7 @@ import { approvableCount } from "@/lib/hospital/approvals";
 import { cn } from "@/lib/utils";
 import { NotificationsBell, NotificationsPanel } from "@/components/hospital/notifications/NotificationsPanel";
 import { ServerAddress } from "@/components/hospital/ServerAddress";
-import { acknowledgeRecovery, backupNow, getBackupInfo } from "@/lib/hospital/backup.functions";
+import { acknowledgeRecovery, backupNow, getBackupInfo, restoreJsonBackup } from "@/lib/hospital/backup.functions";
 import { BACKUP_CHANGED } from "@/lib/hospital/backup-events";
 
 type NavPath =
@@ -469,11 +469,12 @@ function LegacyImport() {
         <Button
           size="sm"
           onClick={() => {
-            if (restoreBackup(JSON.stringify(legacy))) {
+            void restoreJsonBackup({ data: { json: JSON.stringify(legacy) } }).then(async () => {
               forgetLegacyDeviceData();
               setLegacy(null);
+              await loadHospital();
               toast.success("تم رفع بيانات الجهاز إلى السيرفر.");
-            }
+            });
           }}
         >
           رفع البيانات

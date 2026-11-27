@@ -1,5 +1,6 @@
 import { Download, RotateCcw, Upload } from "lucide-react";
 import { useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -15,21 +16,23 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { int, isoDate } from "@/lib/hospital/format";
+import { getDataCounts } from "@/lib/hospital/money.functions";
 import { RestorePoints } from "./RestorePoints";
 import {
-  exportBackup,
   resetSystem,
-  restoreBackup,
   useHospitalDB,
   useHospitalSession,
   type ResetMode,
 } from "@/lib/hospital/store";
+import { exportJsonBackup, restoreJsonBackup } from "@/lib/hospital/backup.functions";
+import { loadHospital } from "@/lib/hospital/store";
 
 const CONFIRM_WORD = "تصفير";
 
 export function ResetPanel() {
   const db = useHospitalDB();
-  const { me } = useHospitalSession();
+  const { me, version } = useHospitalSession();
+  const { data: totals } = useQuery({ queryKey: ["data-counts", version], queryFn: () => getDataCounts() });
   const owner = me?.role === "admin";
   const [mode, setMode] = useState<ResetMode | null>(null);
   const [typed, setTyped] = useState("");
@@ -37,14 +40,15 @@ export function ResetPanel() {
 
   const counts: [string, number][] = [
     ["موظف", db.employees.length],
-    ["قيد خزينة", db.transactions.length],
-    ["فاتورة مريض", db.patientInvoices.length],
+    ["قيد خزينة", totals?.transactions ?? 0],
+    ["فاتورة مريض", totals?.patientInvoices ?? 0],
     ["فاتورة مورد", db.supplierInvoices.length],
     ["أصل", db.assets.length],
   ];
 
-  function download() {
-    const blob = new Blob([exportBackup()], { type: "application/json" });
+  async function download() {
+    const json = await exportJsonBackup();
+    const blob = new Blob([json], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `نسخة-احتياطية-المستشفى-${isoDate(new Date())}.json`;
@@ -55,7 +59,9 @@ export function ResetPanel() {
 
   async function upload(file: File) {
     try {
-      if (restoreBackup(await file.text())) toast.success("تمت استعادة النسخة الاحتياطية.");
+      await restoreJsonBackup({ data: { json: await file.text() } });
+      await loadHospital();
+      toast.success("تمت استعادة النسخة الاحتياطية.");
     } catch {
       toast.error("الملف ليس نسخة احتياطية صحيحة لهذا النظام.");
     }

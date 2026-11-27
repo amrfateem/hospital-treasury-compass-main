@@ -6,6 +6,10 @@
 import { accountSummary, collectionsOf, creditStatement, dueSchedule } from "./credit";
 import { admissionBill, depositsOf } from "./inpatient";
 import { invoiceAmounts } from "./finance";
+import { invoiceContext } from "./invoice-export";
+import { deskOf } from "./catalog";
+import { patientMoney } from "./patient-money";
+import { matches } from "./search";
 import type { AccountSummary } from "./credit";
 import type { Admission, CreditAccount, HospitalDB, PatientInvoice } from "./model";
 
@@ -91,6 +95,82 @@ export function admissionDetail(db: HospitalDB, id: string, today: string): Admi
     bill: admissionBill(admission, recentDate(admission, today)),
     deposits: depositsOf(db.transactions, admission.id),
     invoice,
+  };
+}
+
+export interface ReceiptsFilter {
+  period: string; // "YYYY-MM" or "all"
+  desk: string; // receipt desk key or "all"
+  show: "all" | "today" | "rest";
+  query: string;
+}
+
+export interface ReceiptRow {
+  inv: PatientInvoice;
+  a: ReturnType<typeof invoiceAmounts>;
+  c: ReturnType<typeof invoiceContext>;
+  rest: number;
+}
+
+export interface ReceiptsRegister {
+  days: { date: string; items: ReceiptRow[]; total: number }[];
+  totals: { total: number; collected: number; discounts: number; rest: number; insurer: number };
+  deskStats: Record<string, { count: number; total: number; today: number }>;
+  owedNow: ReturnType<typeof patientMoney>;
+}
+
+/**
+ * The receipts register: every receipt of the period/desk/search, grouped by day, with the desk
+ * cards and what each patient still owes. Built here so the browser never holds the receipts.
+ */
+export function receiptsRegister(db: HospitalDB, f: ReceiptsFilter, today: string): ReceiptsRegister {
+  const inPeriod = db.patientInvoices.filter((i) => f.period === "all" || i.date.startsWith(f.period));
+  const deskStats: ReceiptsRegister["deskStats"] = {};
+  for (const i of inPeriod) {
+    const k = deskOf(i.department).key;
+    const s = (deskStats[k] ??= { count: 0, total: 0, today: 0 });
+    const t = invoiceAmounts(i).total;
+    s.count += 1;
+    s.total += t;
+    if (i.date === today) s.today += t;
+  }
+  const rows = inPeriod
+    .filter(
+      (i) =>
+        (f.desk === "all" || deskOf(i.department).key === f.desk) &&
+        (f.show !== "today" || i.date === today) &&
+        matches(f.query, i.patientName, i.number, i.patientPhone, i.patientMrn, ...i.items.map((x) => x.description)),
+    )
+    .map((i) => {
+      const a = invoiceAmounts(i);
+      // Unpaid part kept on the patient's own account (not a company / installment account).
+      const rest = i.credit?.accountId.startsWith("pt-") ? a.credit : 0;
+      return { inv: i, a, c: invoiceContext(db, i), rest };
+    })
+    .filter((r) => f.show !== "rest" || r.rest > 0)
+    .sort((a, b) => b.inv.date.localeCompare(a.inv.date) || b.inv.createdAt - a.inv.createdAt);
+  // What each patient still owes now (after later collections), to mark settled receipts.
+  const ids = [...new Set(rows.filter((r) => r.rest > 0 && r.inv.patientId).map((r) => r.inv.patientId!))];
+  const owedNow = ids.length ? patientMoney(db, ids) : {};
+  const days: ReceiptsRegister["days"] = [];
+  for (const r of rows) {
+    const last = days[days.length - 1];
+    if (last && last.date === r.inv.date) {
+      last.items.push(r);
+      last.total += r.a.total;
+    } else days.push({ date: r.inv.date, items: [r], total: r.a.total });
+  }
+  return {
+    days,
+    totals: {
+      total: rows.reduce((s, r) => s + r.a.total, 0),
+      collected: rows.reduce((s, r) => s + r.a.paidNow, 0),
+      discounts: rows.reduce((s, r) => s + r.a.discount, 0),
+      rest: rows.reduce((s, r) => s + r.rest, 0),
+      insurer: rows.reduce((s, r) => s + r.a.insurerShare, 0),
+    },
+    deskStats,
+    owedNow,
   };
 }
 

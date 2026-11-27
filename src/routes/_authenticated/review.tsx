@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AlertTriangle, CheckCircle2, ClipboardCheck, FileDown, History, MessageSquareWarning, RotateCcw, ScanSearch } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,6 +20,7 @@ import {
   HeadRow,
   matches,
   MonthYearPicker,
+  Pager,
   SearchBox,
   TableCard,
   Td,
@@ -29,6 +31,9 @@ import { OfficialDocument, SignatureBlock } from "@/components/hospital/Official
 import { StatusBadge } from "@/components/hospital/orders/StatusBadge";
 import { findDepartment } from "@/lib/hospital/constants";
 import { pendingRequests } from "@/lib/hospital/approvals";
+import { getReview } from "@/lib/hospital/review.functions";
+import { getInvoiceBriefs } from "@/lib/hospital/money.functions";
+import { reviewState, type ReviewState } from "@/lib/hospital/review-state";
 import { dateLabel, int, isoDate, money, monthLabel, periodOf } from "@/lib/hospital/format";
 import {
   can,
@@ -122,19 +127,12 @@ function ReviewPage() {
   );
 }
 
-type ReviewState = "pending" | "approved" | "flagged" | "changed";
 const STATE_LABELS: Record<ReviewState, string> = {
   pending: "لم تُراجع",
   approved: "معتمدة",
   flagged: "عليها ملاحظات",
   changed: "تغيّرت بعد المراجعة",
 };
-function reviewState(db: Pick<HospitalDB, "reviews">, t: Transaction): ReviewState {
-  const r = db.reviews[t.id];
-  if (!r) return "pending";
-  if (Math.abs(r.amount - t.amount) > 0.001) return "changed";
-  return r.status;
-}
 
 function TxReview({ canEdit }: { canEdit: boolean }) {
   const db = useHospitalDB();
@@ -145,23 +143,16 @@ function TxReview({ canEdit }: { canEdit: boolean }) {
   const [note, setNote] = useState("");
   const pdf = usePdfExport();
 
-  const inPeriod = useMemo(
-    () => db.transactions.filter((t) => period === "all" || t.date.startsWith(period)),
-    [db.transactions, period],
-  );
-  const counts = useMemo(() => {
-    const c: Record<ReviewState, number> = { pending: 0, approved: 0, flagged: 0, changed: 0 };
-    for (const t of inPeriod) c[reviewState(db, t)]++;
-    return c;
-  }, [inPeriod, db]);
-  const rows = useMemo(
-    () =>
-      inPeriod
-        .filter((t) => (state === "all" || reviewState(db, t) === state) && matches(query, t.description, t.receiptId, t.by))
-        .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt),
-    [inPeriod, state, query, db],
-  );
-  const flagged = inPeriod.filter((t) => ["flagged", "changed"].includes(reviewState(db, t)));
+  const { version } = useHospitalSession();
+  const [pageIndex, setPageIndex] = useState(0);
+  useEffect(() => setPageIndex(0), [period, state, query]);
+  const { data } = useQuery({
+    queryKey: ["review", version, period, state, query, pageIndex],
+    queryFn: () => getReview({ data: { period, state, query, page: pageIndex } }),
+  });
+  const counts = data?.counts ?? { pending: 0, approved: 0, flagged: 0, changed: 0 };
+  const rows = data?.rows ?? [];
+  const flagged = data?.flagged ?? [];
 
   return (
     <div>
@@ -297,6 +288,7 @@ function TxReview({ canEdit }: { canEdit: boolean }) {
           {!rows.length && <EmptyRow cols={8} text="لا توجد حركات بهذه الحالة في الفترة." />}
         </tbody>
       </TableCard>
+      <Pager page={data?.page ?? 0} pages={data?.pages ?? 1} total={data?.total ?? 0} setPage={setPageIndex} />
 
       <OfficialDocument
         ref={pdf.ref}
@@ -353,7 +345,12 @@ function Approvals() {
   const iss = db.issueOrders.filter((o) => o.status === "pending");
   const reqs = db.editRequests.filter((r) => r.status === "pending");
   const delPatients = db.patientDeleteRequests.filter((r) => r.status === "pending");
-  const inv = (id: string) => db.patientInvoices.find((i) => i.id === id);
+  const { data: briefs = [] } = useQuery({
+    queryKey: ["invoice-briefs", reqs.map((r) => r.invoiceId).join(",")],
+    queryFn: () => getInvoiceBriefs({ data: { ids: reqs.map((r) => r.invoiceId) } }),
+    enabled: reqs.length > 0,
+  });
+  const inv = (id: string) => briefs.find((i) => i.id === id);
   const item = (id: string) => db.stockItems.find((i) => i.id === id);
   const empty = !pay.length && !petty.length && !pos.length && !iss.length && !reqs.length && !delPatients.length;
   return (

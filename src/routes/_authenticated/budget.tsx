@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Pencil, Target, TrendingDown, TrendingUp } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -9,9 +10,9 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DeptBadge, PageHeader, StatCard } from "@/components/hospital/ui";
 import { EmptyRow, FilterBar, HeadRow, MonthYearPicker, TableCard, Td, Th } from "@/components/hospital/kit";
 import { findDepartment } from "@/lib/hospital/constants";
-import { costCenters } from "@/lib/hospital/finance";
+import { getBudgetActuals } from "@/lib/hospital/reports.functions";
 import { int, money, monthLabel, periodOf } from "@/lib/hospital/format";
-import { saveBudget, useCan, useHospitalDB } from "@/lib/hospital/store";
+import { saveBudget, useCan, useHospitalDB, useHospitalSession } from "@/lib/hospital/store";
 import type { Budget } from "@/lib/hospital/model";
 import { cn } from "@/lib/utils";
 
@@ -44,20 +45,16 @@ function BudgetPage() {
   const month = Number(period.slice(5, 7));
   const months = mode === "month" ? [month] : mode === "ytd" ? Array.from({ length: month }, (_, i) => i + 1) : Array.from({ length: 12 }, (_, i) => i + 1);
 
+  const { version } = useHospitalSession();
+  const { data: actualRows = [] } = useQuery({
+    queryKey: ["budget-actuals", version, year, months.join(",")],
+    queryFn: () => getBudgetActuals({ data: { year, months } }),
+  });
   const actual = useMemo(() => {
     const map = new Map<string, { revenue: number; expense: number }>();
-    for (const m of months) {
-      const r = costCenters(
-        { invoices: db.patientInvoices, supplierInvoices: db.supplierInvoices, transactions: db.transactions, assets: db.assets },
-        `${year}-${String(m).padStart(2, "0")}`,
-      );
-      for (const x of r.rows) {
-        const cur = map.get(x.dept) ?? { revenue: 0, expense: 0 };
-        map.set(x.dept, { revenue: cur.revenue + x.revenue, expense: cur.expense + x.expenses });
-      }
-    }
+    for (const x of actualRows) map.set(x.dept, { revenue: x.revenue, expense: x.expense });
     return map;
-  }, [db.patientInvoices, db.supplierInvoices, db.transactions, db.assets, year, months.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [actualRows]);
 
   const budgets = db.budgets.filter((b) => b.year === year);
   const planOf = (dept: string) => {

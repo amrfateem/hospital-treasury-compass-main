@@ -1,29 +1,31 @@
 import { Link } from "@tanstack/react-router";
 import { Landmark, Trash2, Vault } from "lucide-react";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { boxBalance } from "@/lib/hospital/finance";
 import { egp } from "@/lib/hospital/format";
+import { getCashBalances } from "@/lib/hospital/money.functions";
 import {
   deleteCashbox,
   ICU_BOX_ID,
   MAIN_BOX_ID,
   saveCashbox,
   useHospitalDB,
+  useHospitalSession,
   type Cashbox,
 } from "@/lib/hospital/store";
 import { cn } from "@/lib/utils";
 
-function BoxRow({ box }: { box: Cashbox }) {
+function BoxRow({ box, balances }: { box: Cashbox; balances: Record<string, number> }) {
   const db = useHospitalDB();
   const [name, setName] = useState(box.name);
   const cash = box.kind !== "bank";
   const main = box.id === MAIN_BOX_ID;
   const icu = box.id === ICU_BOX_ID;
-  const bal = boxBalance(box.id, db.transactions, db.transfers);
+  const bal = balances[box.id] ?? 0;
   return (
     <li className="flex flex-wrap items-center gap-3 px-4 py-3">
       <Vault className={cn("size-5 shrink-0", cash ? "text-primary" : "text-copper")} />
@@ -77,6 +79,11 @@ function BoxRow({ box }: { box: Cashbox }) {
 
 export function CashboxesManager() {
   const db = useHospitalDB();
+  const { version } = useHospitalSession();
+  const { data: balances = {} } = useQuery({
+    queryKey: ["cash-balances", version],
+    queryFn: () => getCashBalances(),
+  });
   const rank = (b: Cashbox) => (b.id === MAIN_BOX_ID ? 0 : b.id === ICU_BOX_ID ? 1 : 2);
   const boxes = [...db.cashboxes].sort((a, b) => rank(a) - rank(b));
   return (
@@ -90,7 +97,7 @@ export function CashboxesManager() {
       </div>
       <ul className="divide-y">
         {boxes.map((b) => (
-          <BoxRow key={b.id} box={b} />
+          <BoxRow key={b.id} box={b} balances={balances} />
         ))}
       </ul>
       <div className="border-t p-3">

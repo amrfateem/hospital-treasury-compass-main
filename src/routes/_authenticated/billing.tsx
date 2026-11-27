@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { BedDouble, CalendarDays, FileOutput, FileText, HandCoins, ListChecks, Lock, MoreHorizontal, Pencil, Plus, Printer, Receipt, ReceiptText, Trash2, Undo2, Wallet } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,7 +34,8 @@ import { deskOf, RECEIPT_DESKS, type ReceiptDeskKey } from "@/lib/hospital/catal
 import { dateLabel, int, isoDate, money, periodOf } from "@/lib/hospital/format";
 import { invoiceAmounts } from "@/lib/hospital/finance";
 import { patientMoney } from "@/lib/hospital/patient-money";
-import { exportedIds, invoiceContext } from "@/lib/hospital/invoice-export";
+import { exportedIds } from "@/lib/hospital/invoice-export";
+import { getReceipts } from "@/lib/hospital/receipts.functions";
 import { layoutOf, useReceiptPrinter } from "@/lib/hospital/receipt-printer";
 import { isNativePrint, printReceiptNative } from "@/lib/hospital/native-print";
 import { printableWidth, printHtml, thermalReceiptHtml } from "@/lib/hospital/thermal-receipt";
@@ -107,65 +109,23 @@ function BillingPage() {
   }, [job]);
 
   const exported = useMemo(() => exportedIds(db.invoiceExports), [db.invoiceExports]);
-  const inPeriod = useMemo(
-    () => db.patientInvoices.filter((i) => period === "all" || i.date.startsWith(period)),
-    [db.patientInvoices, period],
-  );
   const today = isoDate(new Date());
-  const deskStats = useMemo(() => {
-    const m = new Map<ReceiptDeskKey, { count: number; total: number; today: number }>();
-    for (const i of inPeriod) {
-      const k = deskOf(i.department).key;
-      const s = m.get(k) ?? { count: 0, total: 0, today: 0 };
-      const t = invoiceAmounts(i).total;
-      s.count += 1;
-      s.total += t;
-      if (i.date === today) s.today += t;
-      m.set(k, s);
-    }
-    return m;
-  }, [inPeriod, today]);
-
-  const rows = useMemo(() => {
-    const list = inPeriod
-      .filter(
-        (i) =>
-          (desk === "all" || deskOf(i.department).key === desk) &&
-          (show !== "today" || i.date === today) &&
-          matches(query, i.patientName, i.number, i.patientPhone, i.patientMrn, ...i.items.map((x) => x.description)),
-      )
-      .map((i) => {
-        const a = invoiceAmounts(i);
-        // Unpaid part kept on the patient's own account (not a company / installment account).
-        const rest = i.credit?.accountId.startsWith("pt-") ? a.credit : 0;
-        return { inv: i, a, c: invoiceContext(db, i), rest };
-      })
-      .filter((r) => show !== "rest" || r.rest > 0)
-      .sort((a, b) => b.inv.date.localeCompare(a.inv.date) || b.inv.createdAt - a.inv.createdAt);
-    return list;
-  }, [inPeriod, desk, query, show, today, db]);
-  // What each patient still owes now (after later collections), to mark settled receipts.
-  const owedNow = useMemo(() => {
-    const ids = [...new Set(rows.filter((r) => r.rest > 0 && r.inv.patientId).map((r) => r.inv.patientId!))];
-    return ids.length ? patientMoney(db, ids) : {};
-  }, [rows, db]);
-  const days = useMemo(() => {
-    const out: { date: string; items: typeof rows; total: number }[] = [];
-    for (const r of rows) {
-      const last = out[out.length - 1];
-      if (last && last.date === r.inv.date) {
-        last.items.push(r);
-        last.total += r.a.total;
-      } else out.push({ date: r.inv.date, items: [r], total: r.a.total });
-    }
-    return out;
-  }, [rows]);
-  const paged = usePagedDays(days, `${period}|${desk}|${query}|${show}`);
-  const total = rows.reduce((s, r) => s + r.a.total, 0);
-  const collected = rows.reduce((s, r) => s + r.a.paidNow, 0);
-  const discounts = rows.reduce((s, r) => s + r.a.discount, 0);
-  const restTotal = rows.reduce((s, r) => s + r.rest, 0);
-  const insurer = rows.reduce((s, r) => s + r.a.insurerShare, 0);
+  const { version } = useHospitalSession();
+  const [pageIndex, setPageIndex] = useState(0);
+  useEffect(() => setPageIndex(0), [period, desk, query, show]);
+  const { data } = useQuery({
+    queryKey: ["receipts", version, period, desk, show, query, pageIndex],
+    queryFn: () => getReceipts({ data: { period, desk, show, query, page: pageIndex } }),
+  });
+  const days = data?.days ?? [];
+  const count = data?.total ?? 0;
+  const owedNow = data?.owedNow ?? {};
+  const deskStats = data?.deskStats ?? {};
+  const total = data?.totals.total ?? 0;
+  const collected = data?.totals.collected ?? 0;
+  const discounts = data?.totals.discounts ?? 0;
+  const restTotal = data?.totals.rest ?? 0;
+  const insurer = data?.totals.insurer ?? 0;
   const pendingReq = new Set(db.editRequests.filter((r) => r.status === "pending").map((r) => r.invoiceId));
   const refunded = new Set(db.refunds.filter((r) => r.status !== "rejected").map((r) => r.invoiceId));
 
@@ -296,7 +256,7 @@ function BillingPage() {
       <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4 2xl:grid-cols-8">
         {RECEIPT_DESKS.map((d) => {
           const Icon = DESK_ICONS[d.key];
-          const s = deskStats.get(d.key);
+          const s = deskStats[d.key];
           const active = desk === d.key;
           return (
             <div
@@ -359,7 +319,7 @@ function BillingPage() {
       </div>
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="عدد الإيصالات" value={int(rows.length)} icon={FileText} />
+        <StatCard label="عدد الإيصالات" value={int(count)} icon={FileText} />
         <StatCard label="صافي الإيرادات" value={money(total)} icon={Wallet} tone="income" hint={discounts ? `بعد خصومات ${money(discounts)}` : "بالجنيه المصري"} />
         <StatCard label="المدفوع في الخزينة" value={money(collected)} icon={Receipt} hint={insurer ? `${money(insurer)} على جهات التعاقد` : undefined} />
         <StatCard label="المتبقي على المرضى" value={money(restTotal)} icon={HandCoins} tone="expense" hint="من إيصالات هذه الفترة" />
@@ -378,7 +338,7 @@ function BillingPage() {
           </HeadRow>
         </thead>
         <tbody>
-          {paged.rows.map((day) => (
+          {days.map((day) => (
             <DayRows key={day.date} date={day.date} today={today} count={day.items.length} total={day.total}>
               {day.items.map(({ inv, a, c, rest }) => {
                 const fromStay = !!inv.admissionId;
@@ -510,12 +470,12 @@ function BillingPage() {
               })}
             </DayRows>
           ))}
-          {!rows.length && (
+          {!count && (
             <EmptyRow cols={7} text={show === "rest" ? "لا توجد إيصالات عليها متبقٍ في هذه الفترة." : show === "today" ? "لا توجد إيصالات اليوم بعد." : "لا توجد إيصالات في هذه الفترة."} />
           )}
         </tbody>
       </TableCard>
-      <Pager page={paged.page} pages={paged.pages} total={paged.total} setPage={paged.setPage} />
+      <Pager page={data?.page ?? 0} pages={data?.pages ?? 1} total={count} setPage={setPageIndex} />
 
       <InvoiceDialog
         open={open}

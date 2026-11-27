@@ -14,6 +14,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -55,7 +56,7 @@ import {
   type DoctorShareMode,
   type DoctorShareRule,
 } from "@/lib/hospital/finance";
-import { netOfRefunds } from "@/lib/hospital/refunds";
+import { getDoctorAccount, getDoctorDay, getDoctorDues, getDoctorStatement } from "@/lib/hospital/doctors.functions";
 import {
   Select,
   SelectContent,
@@ -116,65 +117,18 @@ function DoctorsPage() {
   const [statementOf, setStatementOf] = useState<Doctor | null>(null);
   const pdf = usePdfExport();
 
-  // Dues count only what the patient kept: refunded lines come off the doctor's share too.
-  const invoices = useMemo(
-    () => db.patientInvoices.map((i) => netOfRefunds(i, db.refunds)),
-    [db.patientInvoices, db.refunds],
-  );
-  const services = db.lists.services;
-  const rows = useMemo(
-    () =>
-      db.doctors
-        .filter((d) =>
-          matches(query, d.name, d.specialty, findDepartment(db.departments, d.department).name),
-        )
-        .map((d) => ({
-          doctor: d,
-          dues: doctorDues(d, invoices, db.doctorPayouts, period, services),
-          account: doctorAccount(d, invoices, db.doctorPayouts, period, services),
-        }))
-        .filter((r) => r.doctor.active || r.dues.total || r.dues.paid || Math.abs(r.account.balance) > 0.004),
-    [db.doctors, invoices, db.doctorPayouts, db.departments, period, query, services],
-  );
-  const totals = rows.reduce(
-    (s, r) => ({
-      total: s.total + r.dues.total,
-      paid: s.paid + r.dues.paid,
-      remaining: s.remaining + r.dues.remaining,
-      arrears: s.arrears + r.account.arrears,
-      balance: s.balance + r.account.balance,
-    }),
-    { total: 0, paid: 0, remaining: 0, arrears: 0, balance: 0 },
-  );
+  const { version } = useHospitalSession();
+  const { data } = useQuery({
+    queryKey: ["doctor-dues", version, period, query, logQuery],
+    queryFn: () => getDoctorDues({ data: { period, query, logQuery } }),
+  });
+  const rows = (data?.rows ?? []).flatMap((r) => {
+    const doctor = db.doctors.find((d) => d.id === r.id);
+    return doctor ? [{ doctor, dues: r.dues, account: r.account }] : [];
+  });
+  const totals = data?.totals ?? { total: 0, paid: 0, remaining: 0, arrears: 0, balance: 0 };
   /** Every line of the month that earned a doctor money, across all doctors. */
-  const shareLog = useMemo(
-    () =>
-      db.doctors
-        .flatMap((d) =>
-          doctorStatement(d, invoices, period, services).flatMap((r) => [
-            ...r.lines.map((l, i) => ({
-              key: `${r.invoice.id}-${d.id}-${i}`,
-              date: r.invoice.date,
-              number: r.invoice.number,
-              patient: r.invoice.patientName,
-              doctor: d.name,
-              service: l.qty > 1 ? `${l.description} ×${int(l.qty)}` : l.description,
-              how: ruleLabel(l.rule, l.source),
-              amount: l.amount,
-              share: l.share,
-            })),
-            ...(r.surgery
-              ? [{ key: `${r.invoice.id}-${d.id}-s`, date: r.invoice.date, number: r.invoice.number, patient: r.invoice.patientName, doctor: d.name, service: `عمليات ×${int(r.surgeries)}`, how: r.role === "anesthetist" ? "أتعاب تخدير لكل عملية" : "مبلغ لكل عملية", amount: 0, share: r.surgery }]
-              : []),
-            ...(r.supervision
-              ? [{ key: `${r.invoice.id}-${d.id}-v`, date: r.invoice.date, number: r.invoice.number, patient: r.invoice.patientName, doctor: d.name, service: `إشراف ${int(r.supervisionDays)} يوم`, how: "إشراف عن كل يوم إقامة", amount: 0, share: r.supervision }]
-              : []),
-          ]),
-        )
-        .filter((l) => matches(logQuery, l.doctor, l.patient, l.service, l.number))
-        .sort((a, b) => b.date.localeCompare(a.date) || a.number.localeCompare(b.number)),
-    [db.doctors, invoices, period, services, logQuery],
-  );
+  const shareLog = data?.shareLog ?? [];
   const payouts = db.doctorPayouts
     .filter((p) => p.period === period)
     .sort((a, b) => b.createdAt - a.createdAt);
@@ -238,7 +192,7 @@ function DoctorsPage() {
 
       <WhereMoneyShows />
 
-      <DailyShares invoices={invoices} />
+      <DailyShares />
 
       {!direct && canAdd && (
         <p className="mb-4 rounded-lg border border-dashed bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
@@ -471,10 +425,9 @@ function DoctorsPage() {
       </TableCard>
 
       <DoctorDialog value={editing} onClose={() => setEditing(null)} />
-      <PayDialog doctor={paying} invoices={invoices} period={period} onClose={() => setPaying(null)} />
+      <PayDialog doctor={paying} period={period} onClose={() => setPaying(null)} />
       <StatementDialog
         doctor={statementOf}
-        invoices={invoices}
         period={period}
         onClose={() => setStatementOf(null)}
       />
@@ -539,21 +492,20 @@ function ruleLabel(rule: DoctorShareRule, source: "doctor" | "service" | "genera
 
 /** Where a doctor's money shows up in the system, step by step. */
 /** Each doctor's shares for one day, paid at the end of the shift/day by the accountant. */
-function DailyShares({ invoices }: { invoices: ReturnType<typeof useHospitalDB>["patientInvoices"] }) {
+function DailyShares() {
   const db = useHospitalDB();
-  const { me } = useHospitalSession();
+  const { me, version } = useHospitalSession();
   const canPay = !!me && canPayDoctorDaily(me);
   const [day, setDay] = useState(() => isoDate(new Date()));
   const [paying, setPaying] = useState<{ doctor: Doctor; due: number } | null>(null);
-  const services = db.lists.services;
-  const rows = useMemo(
-    () =>
-      db.doctors
-        .map((d) => ({ doctor: d, day: doctorDay(d, invoices, db.doctorPayouts, day, services) }))
-        .filter((r) => r.day.today > 0.004 || r.day.due > 0.004 || r.day.paidToday > 0.004)
-        .sort((a, b) => b.day.due - a.day.due),
-    [db.doctors, invoices, db.doctorPayouts, day, services],
-  );
+  const { data: dayRows = [] } = useQuery({
+    queryKey: ["doctor-day", version, day],
+    queryFn: () => getDoctorDay({ data: { day } }),
+  });
+  const rows = dayRows.flatMap((r) => {
+    const doctor = db.doctors.find((d) => d.id === r.id);
+    return doctor ? [{ doctor, day: r.day }] : [];
+  });
   const total = rows.reduce((s, r) => s + r.day.due, 0);
   return (
     <section className="mb-8 rounded-xl border-2 border-primary/30 bg-card p-4">
@@ -900,28 +852,29 @@ function DoctorDialog({ value, onClose }: { value: Doctor | "new" | null; onClos
 
 function PayDialog({
   doctor,
-  invoices,
   period,
   onClose,
 }: {
   doctor: Doctor | null;
-  invoices: ReturnType<typeof useHospitalDB>["patientInvoices"];
   period: string;
   onClose: () => void;
 }) {
   const db = useHospitalDB();
-  const account = useMemo(
-    () => (doctor ? doctorAccount(doctor, invoices, db.doctorPayouts, period, db.lists.services) : null),
-    [doctor, invoices, db.doctorPayouts, period, db.lists.services],
-  );
+  const { version } = useHospitalSession();
+  const { data: money } = useQuery({
+    queryKey: ["doctor-account", version, doctor?.id, period],
+    queryFn: () => getDoctorAccount({ data: { id: doctor!.id, period } }),
+    enabled: !!doctor,
+  });
+  const account = money?.account ?? null;
   const open = useMemo(() => {
     const m = (account?.months ?? []).filter((x) => x.remaining > 0.004);
-    if (!m.some((x) => x.period === period) && doctor) {
-      const cur = doctorDues(doctor, invoices, db.doctorPayouts, period, db.lists.services);
-      if (cur.remaining > 0.004) m.push({ period, total: cur.total, paid: cur.paid, remaining: cur.remaining });
+    const cur = money?.current;
+    if (!m.some((x) => x.period === period) && cur && cur.remaining > 0.004) {
+      m.push({ period, total: cur.total, paid: cur.paid, remaining: cur.remaining });
     }
     return m;
-  }, [account, doctor, invoices, db.doctorPayouts, period, db.lists.services]);
+  }, [account, money, period]);
   const [month, setMonth] = useState(period);
   const [date, setDate] = useState(isoDate(new Date()));
   const [amount, setAmount] = useState("");
@@ -1013,24 +966,24 @@ function PayDialog({
 
 function StatementDialog({
   doctor,
-  invoices,
   period,
   onClose,
 }: {
   doctor: Doctor | null;
-  invoices: ReturnType<typeof useHospitalDB>["patientInvoices"];
   period: string;
   onClose: () => void;
 }) {
   const db = useHospitalDB();
   const pdf = usePdfExport();
-  const services = db.lists.services;
-  const rows = useMemo(
-    () => (doctor ? doctorStatement(doctor, invoices, period, services) : []),
-    [doctor, invoices, period, services],
-  );
-  const dues = doctor ? doctorDues(doctor, invoices, db.doctorPayouts, period, services) : null;
-  const account = doctor ? doctorAccount(doctor, invoices, db.doctorPayouts, period, services) : null;
+  const { version } = useHospitalSession();
+  const { data: statement } = useQuery({
+    queryKey: ["doctor-statement", version, doctor?.id, period],
+    queryFn: () => getDoctorStatement({ data: { id: doctor!.id, period } }),
+    enabled: !!doctor,
+  });
+  const rows = statement?.rows ?? [];
+  const dues = statement?.dues ?? null;
+  const account = statement?.account ?? null;
   const clinic = (inv: (typeof rows)[number]["invoice"]) =>
     findDepartment(db.departments, inv.clinicId || inv.department).name;
   /** One row per line that earned the doctor money (plus surgeries and supervision). */

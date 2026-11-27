@@ -1,9 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 /**
- * First load is split: the small document arrives at once so the app is usable, and the two big
- * money collections (receipts, cash movements) follow in a second request. A device that saves
- * before they arrive would compute wrong balances, so the client blocks saves until they land.
+ * The first load: the small document arrives at once so the app is usable. The receipts and cash
+ * movements stay on the server (every screen reads them through a server function), so they are
+ * stripped here and their chunk keys are never sent to a device.
  */
 export const Route = createFileRoute("/api/hospital-state")({
   server: { handlers: {
@@ -14,35 +14,26 @@ export const Route = createFileRoute("/api/hospital-state")({
       if (!me) return new Response("Unauthorized", { status: 401 });
       const origin = request.headers.get("origin");
       if (origin && origin !== new URL(request.url).origin) return new Response("Forbidden", { status: 403 });
-      let input: { since?: number; part?: "money"; version?: number };
+      let input: { since?: number; version?: number };
       try { input = await request.json() as typeof input; }
       catch { return new Response("Bad request", { status: 400 }); }
       if (!input || typeof input !== "object") return new Response("Bad request", { status: 400 });
-      if (input.part !== undefined && input.part !== "money") return new Response("Bad request", { status: 400 });
       if (input.since !== undefined && (!Number.isSafeInteger(input.since) || input.since < 0)) return new Response("Bad version", { status: 400 });
-      const [{ readState, changedKeysSince }, { viewFor }, { pickChunks }] = await Promise.all([
+      const [{ readState, changedKeysSince }, { viewFor }, { pickChunks }, { parseKey, SERVER_ONLY_SET }] = await Promise.all([
         import("@/lib/hospital/state.server"), import("@/lib/hospital/ops"), import("@/lib/hospital/chunks.view"),
+        import("@/lib/hospital/chunks"),
       ]);
       const { db, version } = await readState();
       const headers = { "Cache-Control": "no-store", "Vary": "Cookie" };
       const viewed = viewFor(db, me);
+      const { patientInvoices: _invoices, transactions: _transactions, ...core } = viewed;
 
-      if (input.part === "money") {
-        if (!Number.isSafeInteger(input.version) || input.version !== version)
-          return Response.json({ ok: false, version }, { headers });
-        return Response.json(
-          { ok: true, version, patientInvoices: viewed.patientInvoices, transactions: viewed.transactions },
-          { headers },
-        );
-      }
       if (input.since === undefined) {
-        // Money collections are fetched right after; sending them here is the whole slow part.
-        const { patientInvoices: _invoices, transactions: _transactions, ...core } = viewed;
         return Response.json({ ok: true, me, version, db: { ...core, patientInvoices: [], transactions: [] } }, { headers });
       }
       if (input.since === version) return Response.json({ ok: true, full: false, me, version, chunks: {} }, { headers });
       if (input.since > version) return Response.json({ ok: true, full: true, me, version }, { headers });
-      const keys = await changedKeysSince(input.since);
+      const keys = (await changedKeysSince(input.since))?.filter((k) => !SERVER_ONLY_SET.has(parseKey(k).name));
       if (!keys) return Response.json({ ok: true, full: true, me, version }, { headers });
       return Response.json({ ok: true, full: false, me, version, chunks: pickChunks(viewed, keys) }, { headers });
     },

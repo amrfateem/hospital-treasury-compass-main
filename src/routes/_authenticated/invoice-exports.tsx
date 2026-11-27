@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { FileDown, FileSpreadsheet, FileText, History, Loader2, Printer, Receipt, Wallet } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -26,17 +27,19 @@ import {
   deskTotals,
   EMPTY_FILTERS,
   exportedIds,
-  filterInvoices,
   invoiceContext,
   invoicesCsv,
   type InvoiceFilters,
 } from "@/lib/hospital/invoice-export";
+import { getExportCounts, getInvoiceExportData } from "@/lib/hospital/invoice-export.functions";
+import { getInvoicesByIds } from "@/lib/hospital/money.functions";
 import { startOfficialPdf } from "@/lib/hospital/pdf";
 import {
   EXPORT_FORMAT_LABELS,
   listLabel,
   logInvoiceExport,
   useHospitalDB,
+  useHospitalSession,
   type ExportFormat,
   type InvoiceExport,
   type PatientInvoice,
@@ -93,7 +96,17 @@ function ExportsPage() {
   const pdf = usePdfExport();
 
   const exported = useMemo(() => exportedIds(db.invoiceExports), [db.invoiceExports]);
-  const rows = useMemo(() => filterInvoices(db.patientInvoices, f, exported), [db.patientInvoices, f, exported]);
+  const { version } = useHospitalSession();
+  const { data: exportCounts = {} } = useQuery({
+    queryKey: ["export-counts", version, db.invoiceExports.length],
+    queryFn: () => getExportCounts(),
+  });
+  const { data: exportData } = useQuery({
+    queryKey: ["invoice-export-data", f, exported.size],
+    queryFn: () => getInvoiceExportData({ data: f }),
+  });
+  const rows = exportData?.invoices ?? [];
+  const overflow = (exportData?.total ?? 0) > rows.length;
   const paged = usePaged(rows, f);
   const selection = picked.size ? rows.filter((r) => picked.has(r.id)) : rows;
   const totals = deskTotals(selection);
@@ -448,7 +461,8 @@ function ExportsPage() {
             onExcel={(e, invs) => exportExcel(invs, e.filters, false)}
             onReport={(e, invs) => exportReport(invs, e.filters, e.number)}
             onReceipts={(e, invs) => exportReceipts(invs, e.filters, false)}
-            invoicesOf={(e) => db.patientInvoices.filter((i) => e.invoiceIds.includes(i.id))}
+            counts={exportCounts}
+            loadInvoices={(e) => getInvoicesByIds({ data: { ids: e.invoiceIds } })}
           />
         </TabsContent>
       </Tabs>
@@ -476,14 +490,16 @@ function ExportLog({
   onExcel,
   onReport,
   onReceipts,
-  invoicesOf,
+  counts,
+  loadInvoices,
 }: {
   exports: InvoiceExport[];
   busy: boolean;
   onExcel: (e: InvoiceExport, invs: PatientInvoice[]) => void;
   onReport: (e: InvoiceExport, invs: PatientInvoice[]) => void;
   onReceipts: (e: InvoiceExport, invs: PatientInvoice[]) => void;
-  invoicesOf: (e: InvoiceExport) => PatientInvoice[];
+  counts: Record<string, number>;
+  loadInvoices: (e: InvoiceExport) => Promise<PatientInvoice[]>;
 }) {
   const sorted = [...exports].sort((a, b) => b.at - a.at);
   const pagedExports = usePaged(sorted);
@@ -504,7 +520,8 @@ function ExportLog({
       </thead>
       <tbody>
         {pagedExports.rows.map((e) => {
-          const invs = invoicesOf(e);
+          const alive = counts[e.id] ?? e.count;
+          const load = () => loadInvoices(e);
           return (
             <tr key={e.id} className="border-b last:border-0 hover:bg-muted/50">
               <Td className="font-mono text-xs"><span dir="ltr">{e.number}</span></Td>
@@ -517,18 +534,18 @@ function ExportLog({
               </Td>
               <Td num>
                 {int(e.count)}
-                {invs.length !== e.count && <p className="text-[10px] text-destructive">{int(e.count - invs.length)} حُذفت</p>}
+                {alive !== e.count && <p className="text-[10px] text-destructive">{int(e.count - alive)} حُذفت</p>}
               </Td>
               <Td num className="font-semibold">{money(e.total)}</Td>
               <Td>
                 <div className="flex justify-end gap-1">
-                  <Button size="sm" variant="outline" disabled={busy || !invs.length} onClick={() => onExcel(e, invs)}>
+                  <Button size="sm" variant="outline" disabled={busy || !alive} onClick={() => void load().then((invs) => onExcel(e, invs))}>
                     <FileSpreadsheet /> Excel
                   </Button>
-                  <Button size="sm" variant="outline" disabled={busy || !invs.length} onClick={() => onReport(e, invs)}>
+                  <Button size="sm" variant="outline" disabled={busy || !alive} onClick={() => void load().then((invs) => onReport(e, invs))}>
                     <FileText /> تقرير
                   </Button>
-                  <Button size="sm" variant="ghost" disabled={busy || !invs.length} onClick={() => onReceipts(e, invs)}>
+                  <Button size="sm" variant="ghost" disabled={busy || !alive} onClick={() => void load().then((invs) => onReceipts(e, invs))}>
                     <Printer /> إيصالات
                   </Button>
                 </div>

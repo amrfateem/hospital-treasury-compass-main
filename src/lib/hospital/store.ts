@@ -46,7 +46,7 @@ import {
   type BankStatementInput,
 } from "./ops";
 import { applyHospitalOp, type Me } from "./sync.functions";
-import { getHospitalChanges, getHospitalState, getMoneyState } from "./state-client";
+import { getHospitalChanges, getHospitalState } from "./state-client";
 import { applyChunks } from "./chunks";
 import {
   clearCache,
@@ -198,34 +198,6 @@ async function startFromDeviceCache(): Promise<boolean> {
   }
 }
 
-/** Fetches the receipts and cash movements that the first payload leaves out, then merges them. */
-let moneyLoading: Promise<void> | null = null;
-function loadMoney(version: number): Promise<void> {
-  if (moneyLoading) return moneyLoading;
-  moneyLoading = (async () => {
-    try {
-      const res = await getMoneyState({ version });
-      if (!res.ok || res.version !== state.version) {
-        // A save landed between the two requests: start over with one consistent snapshot.
-        await loadHospital();
-        return;
-      }
-      const db = normalizeDB({
-        ...state.db,
-        patientInvoices: res.patientInvoices,
-        transactions: res.transactions,
-      } as Partial<HospitalDB>);
-      set({ db, moneyReady: true });
-    } catch (e) {
-      console.error("money load failed", e);
-      await loadHospital();
-    } finally {
-      moneyLoading = null;
-    }
-  })();
-  return moneyLoading;
-}
-
 export function loadHospital(): Promise<void> {
   if (loading) return loading;
   if (state.status !== "ready") set({ status: "loading" });
@@ -252,13 +224,10 @@ export function loadHospital(): Promise<void> {
         version: res.version,
         me: res.me,
         status: "ready",
-        moneyReady: false,
+        moneyReady: true,
       });
       loading = null;
       await resumeOutbox();
-      // Let the shell paint before the big money response; compressing it blocks the server,
-      // which would otherwise delay this page's own scripts.
-      if (!pending) window.setTimeout(() => { if (!state.moneyReady) void loadMoney(res.version); }, 400);
     } catch (e) {
       console.error(e);
       if (state.status !== "ready") set({ status: "error" });
@@ -276,7 +245,6 @@ let catchingUp: Promise<void> | null = null;
  */
 export function syncChanges(): Promise<void> {
   if (state.status !== "ready" || state.version < 0) return loadHospital();
-  if (!state.moneyReady) return Promise.resolve();
   if (loading) return loading;
   if (catchingUp) return catchingUp;
   catchingUp = (async () => {
@@ -582,6 +550,7 @@ async function resumeOutbox() {
   for (const e of fresh) {
     lastNow = Math.max(lastNow, e.now);
     if (known.has(opAuditId(e))) continue; // already in the server copy
+    if (MONEY_OPS.has(e.op as OpName)) continue; // the server applies it; this device only sends it
     try {
       db = runOp(db, e.op as OpName, e.args as never, { now: e.now, today: e.today, actor: me });
     } catch {
@@ -613,6 +582,44 @@ if (typeof window !== "undefined") {
 }
 
 /**
+ * Ops whose own run needs the receipts or the cash movements. This device no longer holds them, so
+ * these go straight to the server and the version bump brings the result back. money-ops.test.ts
+ * fails when ops.ts gains such an op that is missing here.
+ */
+const MONEY_OPS: ReadonlySet<OpName> = new Set<OpName>([
+  "addAdmissionDeposit",
+  "addBankAdjustment",
+  "closeShift",
+  "collectCredit",
+  "deleteAdmission",
+  "deleteAdmissionDeposit",
+  "deleteAdvance",
+  "deleteCashbox",
+  "deleteCreditCollection",
+  "deleteDoctor",
+  "deleteDoctorPayout",
+  "deleteOwnerFunding",
+  "deleteRefund",
+  "deleteSupplierInvoice",
+  "deleteSupplierPayment",
+  "dischargeAdmission",
+  "fundCashbox",
+  "logInvoiceExport",
+  "payAdvance",
+  "payDoctor",
+  "payDoctorDaily",
+  "payPaymentOrder",
+  "payRefund",
+  "receivePurchaseOrder",
+  "reopenAdmission",
+  "requestRefund",
+  "reviewTransaction",
+  "saveSupplierInvoice",
+  "saveSupplierPayment",
+  "unpayPaymentOrder",
+]);
+
+/**
  * Runs an operation locally right away and queues it for the server. Returns false (and shows
  * the reason) when a rule refuses it.
  */
@@ -627,6 +634,10 @@ export function dispatch<K extends OpName>(name: K, args: OpArgs<K>): boolean {
   if (now <= lastNow) now = lastNow + 1;
   lastNow = now;
   const today = isoDate(new Date(now));
+  if (MONEY_OPS.has(name)) {
+    void dispatchRemote(name, args);
+    return true;
+  }
   try {
     const next = runOp(state.db, name, args, { now, today, actor: me });
     // While the receipts/movements are still arriving, an op that touches them would compute wrong
@@ -807,18 +818,6 @@ export const deleteListItem = (key: keyof HospitalLists, id: string) =>
   dispatch("deleteListItem", { key, id });
 
 /* ---------------- Backup & data from this device ---------------- */
-
-export function exportBackup() {
-  return JSON.stringify(state.db, null, 2);
-}
-
-/** Replaces all data with a backup file's content (owner only). */
-export function restoreBackup(json: string) {
-  const parsed = JSON.parse(json) as Partial<HospitalDB>;
-  if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.transactions))
-    throw new Error("not a backup");
-  return dispatch("replaceAll", { db: parsed });
-}
 
 /** Data saved by the older device-only version of the system, if any. */
 const LEGACY_KEY = "rahma-hospital-db-v1";

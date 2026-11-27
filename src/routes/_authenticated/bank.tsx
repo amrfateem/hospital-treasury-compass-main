@@ -16,6 +16,7 @@ import {
   Wand2,
 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
@@ -27,14 +28,14 @@ import { PageHeader, StatCard } from "@/components/hospital/ui";
 import { DeptSelect, EmptyRow, FieldRow, HeadRow, TableCard, Td, Th, usePdfExport } from "@/components/hospital/kit";
 import { OfficialDocument, SignatureBlock } from "@/components/hospital/OfficialDocument";
 import { reconciliation, parseStatementCsv, type BankStatement, type BookItem } from "@/lib/hospital/bank";
-import { boxBalance } from "@/lib/hospital/finance";
 import { aiFileProblem, fileToBase64 } from "@/lib/hospital/file";
 import { dateLabel, egp, int, isoDate, money } from "@/lib/hospital/format";
+import { getBankBook, getStatementSummaries } from "@/lib/hospital/bank.functions";
+import { getCashBalances } from "@/lib/hospital/money.functions";
 import { readBankStatement } from "@/lib/hospital/ocr.functions";
 import {
   addBankAdjustment,
   autoMatchBankStatement,
-  bookFor,
   deleteBankStatement,
   importBankStatement,
   listLabel,
@@ -45,6 +46,7 @@ import {
   unmatchBankLine,
   useCan,
   useHospitalDB,
+  useHospitalSession,
   usedOnOtherStatements,
   type BankLine,
   type Cashbox,
@@ -79,7 +81,14 @@ function BankPage() {
   const statements = db.bankStatements.filter((s) => s.boxId === bank?.id).sort((a, b) => b.to.localeCompare(a.to));
   const st = db.bankStatements.find((s) => s.id === openSt) ?? null;
   const canEdit = useCan("bank", "add");
-  const total = banks.reduce((s, b) => s + boxBalance(b.id, db.transactions, db.transfers), 0);
+  const { version } = useHospitalSession();
+  const { data: balances = {} } = useQuery({ queryKey: ["cash-balances", version], queryFn: () => getCashBalances() });
+  const { data: summaries = {} } = useQuery({
+    queryKey: ["bank-summaries", version, bank?.id],
+    queryFn: () => getStatementSummaries({ data: { boxId: bank!.id } }),
+    enabled: !!bank,
+  });
+  const total = banks.reduce((s, b) => s + (balances[b.id] ?? 0), 0);
   const open = db.bankStatements.filter((s) => s.status === "open").length;
 
   return (
@@ -124,7 +133,7 @@ function BankPage() {
         <>
           <div className="mb-6 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
             {banks.map((b) => {
-              const bal = boxBalance(b.id, db.transactions, db.transfers);
+              const bal = balances[b.id] ?? 0;
               const last = db.bankStatements.filter((s) => s.boxId === b.id && s.status === "reconciled").sort((x, y) => y.to.localeCompare(x.to))[0];
               return (
                 <button
@@ -180,8 +189,7 @@ function BankPage() {
             </thead>
             <tbody>
               {statements.map((s) => {
-                const book = bookFor(db, s.boxId);
-                const r = reconciliation(s, book, usedOnOtherStatements(db, s));
+                const r = summaries[s.id] ?? { matchedCount: 0, difference: 0 };
                 return (
                   <tr key={s.id} className="cursor-pointer border-b last:border-0 hover:bg-muted/50" onClick={() => setOpenSt(s.id)}>
                     <Td className="font-mono text-xs"><span dir="ltr">{s.number}</span><p className="font-sans text-[11px] text-muted-foreground">{s.fileName || "—"}</p></Td>
@@ -441,9 +449,20 @@ function ImportDialog({
 function StatementDialog({ st, onClose }: { st: BankStatement; onClose: () => void }) {
   const db = useHospitalDB();
   const canEdit = useCan("bank", "add");
-  const book = useMemo(() => bookFor(db, st.boxId), [db, st.boxId]);
+  const { data: bankData } = useQuery({
+    queryKey: ["bank-book", st.id, st.boxId],
+    queryFn: () =>
+      getBankBook({
+        data: {
+          boxId: st.boxId,
+          adjustmentIds: st.lines.map((l) => l.adjustmentTxId).filter((x): x is string => !!x),
+        },
+      }),
+  });
+  const book = bankData?.book ?? [];
   const used = useMemo(() => usedOnOtherStatements(db, st), [db, st]);
   const r = reconciliation(st, book, used);
+  const adjustmentOf = (id: string) => bankData?.adjustments.find((t) => t.id === id);
   const bank = db.cashboxes.find((b) => b.id === st.boxId);
   const [matching, setMatching] = useState<BankLine | null>(null);
   const [adjusting, setAdjusting] = useState<BankLine | null>(null);
@@ -540,7 +559,7 @@ function StatementDialog({ st, onClose }: { st: BankStatement; onClose: () => vo
           <tbody>
             {lines.map((l) => {
               const m = (l.matched ?? []).map((id) => bookById.get(id)).filter(Boolean) as BookItem[];
-              const adj = l.adjustmentTxId ? db.transactions.find((t) => t.id === l.adjustmentTxId) : undefined;
+              const adj = l.adjustmentTxId ? adjustmentOf(l.adjustmentTxId) : undefined;
               const done = m.length > 0 || !!l.adjustmentTxId;
               return (
                 <tr key={l.id} className={cn("border-b last:border-0", !done && "bg-copper/5")}>

@@ -54,3 +54,48 @@ export const getAdmission = createServerFn({ method: "POST" })
     const { admissionDetail } = await import("./receipts.server");
     return admissionDetail(await viewed(context.me), data.id, isoDate(new Date()));
   });
+
+/** One page of the receipts register (grouped by day, with the desk cards and what patients owe). */
+export const getReceipts = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        period: z.string().max(10),
+        desk: z.string().max(30),
+        show: z.enum(["all", "today", "rest"]),
+        query: z.string().max(100),
+        page: z.number().int().min(0).max(100000),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { receiptsRegister } = await import("./receipts.server");
+    const { dayPages } = await import("./paging");
+    const board = await viewed(context.me);
+    const today = isoDate(new Date());
+    const register = receiptsRegister(board, data, today);
+    const pagesArr = dayPages(register.days);
+    const page = Math.min(data.page, pagesArr.length - 1);
+    return {
+      days: pagesArr[page] ?? [],
+      totals: register.totals,
+      deskStats: register.deskStats,
+      owedNow: register.owedNow,
+      total: register.days.reduce((s, d) => s + d.items.length, 0),
+      pages: pagesArr.length,
+      page,
+    };
+  });
+
+/** Deposits and receipt of one admission (its account sheet). */
+export const getAdmissionAccount = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((d: unknown) => z.object({ id: textId, invoiceId: z.string().max(60).optional() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const board = await viewed(context.me);
+    return {
+      deposits: board.transactions.filter((t) => t.source === "deposit" && t.ref === data.id),
+      invoice: data.invoiceId ? (board.patientInvoices.find((i) => i.id === data.invoiceId) ?? null) : null,
+    };
+  });

@@ -195,6 +195,32 @@ export const getFiscalBudgetActuals = createServerFn({ method: "POST" })
     };
   });
 
+/** Plan versus actual per department for the months chosen on the budget page. */
+export const getBudgetActuals = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ year: z.number().int().min(2000).max(2100), months: z.array(z.number().int().min(1).max(12)).max(12) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const [{ costCenters }, { dbForBranch }] = await Promise.all([import("./finance"), import("./branches")]);
+    const { db } = await board(context.me);
+    const b = dbForBranch(db, "all");
+    const map = new Map<string, { dept: string; revenue: number; expense: number }>();
+    for (const m of data.months) {
+      const r = costCenters(
+        { invoices: b.patientInvoices, supplierInvoices: b.supplierInvoices, transactions: b.transactions, assets: b.assets },
+        `${data.year}-${String(m).padStart(2, "0")}`,
+      );
+      for (const x of r.rows) {
+        const cur = map.get(x.dept) ?? { dept: x.dept, revenue: 0, expense: 0 };
+        cur.revenue += x.revenue;
+        cur.expense += x.expenses;
+        map.set(x.dept, cur);
+      }
+    }
+    return [...map.values()];
+  });
+
 /** Monthly and annual closing for the chosen period, computed from the server's ledger. */export const getClosing = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) => z.object({ period: z.string().max(10), year: z.number().int().min(2000).max(2100) }).parse(d))

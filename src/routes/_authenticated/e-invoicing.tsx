@@ -17,6 +17,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -25,6 +26,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { PageHeader, StatCard } from "@/components/hospital/ui";
 import { DeptSelect, EmptyRow, FieldRow, FilterBar, HeadRow, MonthYearPicker, Pager, TableCard, Td, Th, usePaged } from "@/components/hospital/kit";
 import { HOSPITAL } from "@/lib/hospital/constants";
+import type { PatientInvoice } from "@/lib/hospital/model";
 import {
   DEFAULT_ETA_SETTINGS,
   EINVOICE_STATUS_LABELS,
@@ -41,6 +43,7 @@ import {
 } from "@/lib/hospital/eta";
 import { invoiceAmounts, supplierInvoiceTotals, WHT_TYPES, type WhtType } from "@/lib/hospital/finance";
 import { dateLabel, int, isoDate, money, monthLabel, periodOf } from "@/lib/hospital/format";
+import { getInvoicesForPeriod } from "@/lib/hospital/invoice-export.functions";
 import {
   deleteEInvoice,
   newId,
@@ -49,6 +52,7 @@ import {
   setEInvoiceStatus,
   useCan,
   useHospitalDB,
+  useHospitalSession,
   type EInvoice,
   type EInvoiceLine,
   type HospitalDB,
@@ -252,9 +256,7 @@ function EInvoicingPage() {
 const emptyLine = (code: string): EInvoiceLine => ({ id: newId(), description: "", itemCode: code, qty: 1, unitPrice: 0, discount: 0, taxType: "exempt" });
 
 /** Lines of an e-invoice built from a patient receipt (the patient's share when insured). */
-function linesFromReceipt(db: HospitalDB, invoiceId: string, code: string): EInvoiceLine[] {
-  const inv = db.patientInvoices.find((i) => i.id === invoiceId);
-  if (!inv) return [];
+function linesFromReceipt(inv: PatientInvoice, code: string): EInvoiceLine[] {
   const a = invoiceAmounts(inv);
   if (inv.payer)
     return [{ ...emptyLine(code), description: `نصيب المريض من خدمات طبية — إيصال ${inv.number}`, unitPrice: a.patientShare }];
@@ -287,19 +289,25 @@ function EInvoiceDialog({ inv, mode, onClose }: { inv: EInvoice | null; mode: "p
   }));
   const [claim, setClaim] = useState({ payerId: db.lists.payers[0]?.id ?? "", period: periodOf(new Date()) });
   const used = new Set(db.eInvoices.filter((e) => e.id !== inv?.id && e.status !== "cancelled").flatMap((e) => e.source === "patient" ? e.refIds : []));
-  const claimed = new Set(db.eInvoices.filter((e) => e.id !== inv?.id && e.status !== "cancelled" && e.source === "insurer").flatMap((e) => e.refIds));
-  const receipts = db.patientInvoices.filter((i) => i.date.startsWith(f.date.slice(0, 7)) && !used.has(i.id)).sort((a, b) => b.date.localeCompare(a.date));
+  const { version } = useHospitalSession();
+  const month = f.date.slice(0, 7);
+  const { data: monthInvoices = [] } = useQuery({
+    queryKey: ["e-invoice-month", version, month],
+    queryFn: () => getInvoicesForPeriod({ data: { period: month } }),
+  });
+  const receipts = monthInvoices.filter((i) => !used.has(i.id));
   const t = eInvoiceTotals(f);
 
   function pickReceipt(id: string) {
-    const r = db.patientInvoices.find((i) => i.id === id);
+    const r = monthInvoices.find((i) => i.id === id);
     if (!r) return;
-    setF({ ...f, refIds: [id], date: r.date, department: r.department, receiver: { ...f.receiver, type: "P", name: r.patientName }, lines: linesFromReceipt(db, id, code), whtType: "none" });
+    setF({ ...f, refIds: [id], date: r.date, department: r.department, receiver: { ...f.receiver, type: "P", name: r.patientName }, lines: linesFromReceipt(r, code), whtType: "none" });
   }
-  function buildClaim() {
+  async function buildClaim() {
     const payer = db.lists.payers.find((p) => p.id === claim.payerId);
     if (!payer) { toast.error("اختر جهة التأمين."); return; }
-    const list = db.patientInvoices.filter((i) => i.payer?.payerId === payer.id && i.date.startsWith(claim.period) && !claimed.has(i.id));
+    const claimed = new Set(db.eInvoices.filter((e) => e.id !== inv?.id && e.status !== "cancelled" && e.source === "insurer").flatMap((e) => e.refIds));
+    const list = (await getInvoicesForPeriod({ data: { period: claim.period, payerId: payer.id } })).filter((i) => !claimed.has(i.id));
     if (!list.length) { toast.error("لا توجد إيصالات لهذه الجهة في الشهر (أو تمت مطالبتها)."); return; }
     const prevTax = [...db.eInvoices].reverse().find((e) => e.receiver.name === payer.name)?.receiver.id;
     const depts = [...new Set(list.map((i) => i.department))];

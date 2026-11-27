@@ -1,5 +1,6 @@
 import { BedDouble, LogOut, Pencil, Plus, Printer, RotateCcw, Search, Trash2, Wallet } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -11,7 +12,8 @@ import { servicesForDesk } from "@/lib/hospital/catalog";
 import { findDepartment } from "@/lib/hospital/constants";
 import { stockStatus } from "@/lib/hospital/finance";
 import { dateLabel, egp, int, isoDate, money } from "@/lib/hospital/format";
-import { admissionBill, depositsOf, dischargeSettlement } from "@/lib/hospital/inpatient";
+import { admissionBill, dischargeSettlement } from "@/lib/hospital/inpatient";
+import { getAdmissionAccount } from "@/lib/hospital/receipts.functions";
 import {
   addAdmissionCharge,
   addAdmissionDeposit,
@@ -62,8 +64,13 @@ export function AdmissionAccount({ admissionId, onOpenChange }: { admissionId: s
 function Account({ adm, today, canAdd, manager }: { adm: Admission; today: string; canAdd: boolean; manager: boolean }) {
   const db = useHospitalDB();
   const open = adm.status === "open";
-  const deposits = db.transactions.filter((t) => t.source === "deposit" && t.ref === adm.id);
-  const depositTotal = depositsOf(db.transactions, adm.id);
+  const { version } = useHospitalSession();
+  const { data: account } = useQuery({
+    queryKey: ["admission-account", version, adm.id, adm.invoiceId],
+    queryFn: () => getAdmissionAccount({ data: { id: adm.id, ...(adm.invoiceId ? { invoiceId: adm.invoiceId } : {}) } }),
+  });
+  const deposits = account?.deposits ?? [];
+  const depositTotal = deposits.reduce((s, t) => s + t.amount, 0);
   const [outDate, setOutDate] = useState(today < adm.date ? adm.date : today);
   const [discount, setDiscount] = useState("");
   const [paid, setPaid] = useState("");
@@ -71,7 +78,7 @@ function Account({ adm, today, canAdd, manager }: { adm: Admission; today: strin
   const bill = admissionBill(adm, open ? outDate : (adm.dischargeDate ?? today), Number(discount) || 0);
   const s = dischargeSettlement(bill.patientShare, depositTotal, paid.trim() === "" ? undefined : Number(paid));
   const doctor = adm.doctorId ? db.doctors.find((d) => d.id === adm.doctorId)?.name : "";
-  const invoice = adm.invoiceId ? db.patientInvoices.find((i) => i.id === adm.invoiceId) : undefined;
+  const invoice = account?.invoice ?? undefined;
   const pdf = usePdfExport();
   const [printing, setPrinting] = useState(false);
   useEffect(() => {
