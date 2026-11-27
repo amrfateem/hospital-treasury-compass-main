@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { BoxSelect, FieldRow, MethodSelect } from "@/components/hospital/kit";
+import { BoxSelect, FieldRow, MethodSelect, Pager, usePaged } from "@/components/hospital/kit";
 import { StatCard } from "@/components/hospital/ui";
 import { findDepartment } from "@/lib/hospital/constants";
 import { listFiles } from "@/lib/hospital/files.functions";
@@ -25,7 +25,7 @@ import {
   useHospitalSession,
 } from "@/lib/hospital/store";
 import { ACCEPTED_FILES, errorText, uploadPrivateFile } from "@/lib/hospital/upload";
-import { getPatientFile } from "@/lib/medical/medical.functions";
+import { getPatientFile, getPatientReceipts } from "@/lib/medical/medical.functions";
 import { getLegacyPatientHistory } from "@/lib/legacy/legacy.functions";
 import { LEGACY_LABEL } from "@/lib/legacy/labels";
 import type { Patient } from "@/lib/medical/model";
@@ -73,7 +73,13 @@ function PatientFile({ id, onEdit, onClose }: { id: string; onEdit: (p: Patient)
 
   const p = file.data?.patient;
   const m = moneyQ.data?.[id];
-  const receipts = db.patientInvoices.filter((i) => i.patientId === id).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
+  const receiptsQ = useQuery({
+    queryKey: ["patient-receipts", id, version],
+    queryFn: () => getPatientReceipts({ data: { patientId: id } }),
+  });
+  const receipts = receiptsQ.data ?? [];
+  // One patient can hold thousands of receipts; the tab renders one page at a time.
+  const pagedReceipts = usePaged(receipts, id);
   const pendingDelete = db.patientDeleteRequests.find((r) => r.patientId === id && r.status === "pending");
   const rejected = db.patientDeleteRequests.filter((r) => r.patientId === id && r.status === "rejected").at(-1);
 
@@ -160,8 +166,9 @@ function PatientFile({ id, onEdit, onClose }: { id: string; onEdit: (p: Patient)
         </TabsList>
         <TabsContent value="receipts">
           {receipts.length ? (
-            <ul className="ledger-card divide-y">
-              {receipts.map((inv) => {
+            <>
+              <ul className="ledger-card divide-y">
+                {pagedReceipts.rows.map((inv) => {
                 const a = invoiceAmounts(inv);
                 const own = inv.credit?.accountId.startsWith("pt-") ? a.credit : 0;
                 return (
@@ -183,7 +190,9 @@ function PatientFile({ id, onEdit, onClose }: { id: string; onEdit: (p: Patient)
                   </li>
                 );
               })}
-            </ul>
+              </ul>
+              <Pager page={pagedReceipts.page} pages={pagedReceipts.pages} total={pagedReceipts.total} setPage={pagedReceipts.setPage} />
+            </>
           ) : (
             <p className="ledger-card p-6 text-center text-sm text-muted-foreground">لا توجد إيصالات مربوطة بهذا الملف بعد.</p>
           )}

@@ -204,6 +204,23 @@ export const getPatientFile = createServerFn({ method: "POST" })
     };
   });
 
+/** A patient's receipts, newest first — read where the ledger lives. */
+export const getPatientReceipts = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((d: unknown) => z.object({ patientId: textId }).parse(d))
+  .handler(async ({ data, context }) => {
+    await requireLevel(context, "patients", "view");
+    const [{ readState }, { viewFor }] = await Promise.all([
+      import("@/lib/hospital/state.server"),
+      import("@/lib/hospital/ops"),
+    ]);
+    const { db: full } = await readState();
+    const db = viewFor(full, context.me);
+    return db.patientInvoices
+      .filter((i) => i.patientId === data.patientId)
+      .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
+  });
+
 const PatientSchema = z.object({
   id: textId.optional(),
   fullName: z.string().trim().min(2).max(120),
