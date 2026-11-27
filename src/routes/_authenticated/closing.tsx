@@ -8,6 +8,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { DeptBadge, PageHeader, StatCard } from "@/components/hospital/ui";
 import {
@@ -30,8 +31,8 @@ import {
   monthName,
   periodOf,
 } from "@/lib/hospital/format";
-import { annualClosing, monthlyClosing } from "@/lib/hospital/finance";
-import { useHospitalDB } from "@/lib/hospital/store";
+import { getClosing } from "@/lib/hospital/reports.functions";
+import { useHospitalDB, useHospitalSession } from "@/lib/hospital/store";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/closing")({
@@ -57,15 +58,19 @@ export const Route = createFileRoute("/_authenticated/closing")({
 
 function ClosingPage() {
   const db = useHospitalDB();
+  const { version } = useHospitalSession();
   const [mode, setMode] = useState<"monthly" | "annual">("monthly");
   const [period, setPeriod] = useState(() => periodOf(new Date()));
   const pdf = usePdfExport();
   const year = Number(period.slice(0, 4));
   const annual = mode === "annual";
-  const order = sortDepartments(db.departments).map((d) => d.id);
   const getDepartment = (id: string) => findDepartment(db.departments, id);
-  const m = monthlyClosing(db.transactions, period, order);
-  const a = annualClosing(db.transactions, year, order);
+  const { data } = useQuery({
+    queryKey: ["closing", version, period, year],
+    queryFn: () => getClosing({ data: { period, year } }),
+  });
+  const m = data?.monthly ?? { departments: [], totalIn: 0, totalOut: 0, net: 0 };
+  const a = data?.annual ?? { months: [], byDept: [], depts: [], totalIn: 0, totalOut: 0, net: 0 };
   const totals = annual ? a : m;
   const profit = totals.net >= 0;
 

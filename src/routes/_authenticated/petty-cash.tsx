@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ArrowUpRight, CheckCircle2, Coins, FileDown, HandCoins, Hourglass, Plus, Receipt, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,25 +25,24 @@ import {
   BoxSelect,
   DeptSelect,
   EmptyRow,
+  fetchAllPages,
   FieldRow,
   FilterBar,
   HeadRow,
-  matches,
   MonthYearPicker,
   Pager,
   SearchBox,
   TableCard,
   Td,
   Th,
-  usePaged,
   usePdfExport,
 } from "@/components/hospital/kit";
 import { OfficialDocument, SignatureBlock } from "@/components/hospital/OfficialDocument";
 import { StatusBadge } from "@/components/hospital/orders/StatusBadge";
 import { findDepartment, GENERAL_DEPT_ID } from "@/lib/hospital/constants";
-import { boxBalance } from "@/lib/hospital/finance";
-import { groupTotals } from "@/lib/hospital/expenses";
 import { dateLabel, egp, isoDate, money, monthLabel, periodOf } from "@/lib/hospital/format";
+import { getPetty } from "@/lib/hospital/petty.functions";
+import type { Transaction } from "@/lib/hospital/model";
 import {
   addPettyExpense,
   canSpendDirectly,
@@ -78,46 +78,49 @@ export const Route = createFileRoute("/_authenticated/petty-cash")({
 
 function PettyCashPage() {
   const db = useHospitalDB();
-  const { me } = useHospitalSession();
+  const { me, version } = useHospitalSession();
   const canEdit = useCan("pettyCash");
   const canAdd = useCan("pettyCash", "add");
   const direct = !!me && canSpendDirectly(me);
   const [period, setPeriod] = useState(() => periodOf(new Date()));
   const [query, setQuery] = useState("");
   const [dialog, setDialog] = useState(false);
+  const [pageIndex, setPageIndex] = useState(0);
+  const [pdfRows, setPdfRows] = useState<Transaction[] | null>(null);
+  useEffect(() => setPageIndex(0), [period, query]);
   const pdf = usePdfExport();
 
+  const { data } = useQuery({
+    queryKey: ["petty", version, period, query, pageIndex],
+    queryFn: () => getPetty({ data: { period, query, page: pageIndex } }),
+  });
+  const rows = data?.rows ?? [];
+  const spent = data?.spent ?? 0;
+  const ytd = data?.ytd ?? 0;
+  const byCat = data?.byCat ?? [];
+  const byDept = data?.byDept ?? [];
+  const count = data?.count ?? 0;
+  const balances = data?.balances ?? {};
   // Petty cash has no box of its own: every petty spend leaves the main treasury.
-  const balance = boxBalance(MAIN_BOX_ID, db.transactions, db.transfers);
-  const all = useMemo(
-    () => db.transactions.filter((t) => t.source === "petty" && t.kind === "out"),
-    [db.transactions],
-  );
-  const { rows, spent, ytd } = useMemo(() => {
-    const inP = (period === "all" ? all : all.filter((t) => t.date.startsWith(period))).filter((t) =>
-      matches(query, t.description, t.receiptId, t.paidTo, t.by),
-    );
-    const year = (period === "all" ? periodOf(new Date()) : period).slice(0, 4);
-    return {
-      rows: [...inP].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt),
-      spent: inP.reduce((s, t) => s + t.amount, 0),
-      ytd: all.filter((t) => t.date.startsWith(year)).reduce((s, t) => s + t.amount, 0),
-    };
-  }, [all, period, query]);
+  const balance = balances[MAIN_BOX_ID] ?? 0;
   const waiting = db.pettyRequests.filter((r) => r.status === "pending" || r.status === "approved");
-  const paged = usePaged(rows, `${period}|${query}`);
-  const byCat = useMemo(
-    () =>
-      groupTotals(rows, (r) => ({
-        id: r.category ?? "-",
-        label: r.category ? listLabel(db.lists.pettyCategories, r.category) : "أخرى",
-      })),
-    [rows, db.lists.pettyCategories],
-  );
-  const byDept = useMemo(
-    () => groupTotals(rows, (r) => ({ id: r.department, label: findDepartment(db.departments, r.department).name })),
-    [rows, db.departments],
-  );
+
+  async function exportPdf() {
+    if (pdf.busy) return;
+    if (count > 1000 && !window.confirm(`الدفتر فيه ${count} عملية — تجهيز ملف PDF قد يستغرق دقيقة أو أكثر. هل تريد المتابعة؟`))
+      return;
+    const loading = toast.loading(`جارٍ تجهيز ${count} عملية…`);
+    try {
+      const all = await fetchAllPages<Transaction>((page, perPage) =>
+        getPetty({ data: { period, query, page, perPage } }),
+      );
+      setPdfRows([...all].reverse());
+      await new Promise((r) => requestAnimationFrame(r));
+      await pdf.run(`دفتر-النثريات-${period}.pdf`, "تم تصدير دفتر النثريات.");
+    } finally {
+      toast.dismiss(loading);
+    }
+  }
 
   return (
     <div className="mx-auto max-w-7xl">
@@ -135,7 +138,7 @@ function PettyCashPage() {
             <Button
               variant="outline"
               disabled={pdf.busy}
-              onClick={() => pdf.run(`دفتر-النثريات-${period}.pdf`, "تم تصدير دفتر النثريات.")}
+              onClick={() => void exportPdf()}
             >
               <FileDown /> تصدير PDF
             </Button>
@@ -145,12 +148,12 @@ function PettyCashPage() {
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="رصيد الخزينة الرئيسية" value={money(balance)} icon={Coins} tone="primary" hint="ج.م" />
-        <StatCard label="منصرف نثريات الفترة" value={money(spent)} icon={ArrowUpRight} tone="expense" hint={`${rows.length} عملية صرف`} />
+        <StatCard label="منصرف نثريات الفترة" value={money(spent)} icon={ArrowUpRight} tone="expense" hint={`${count} عملية صرف`} />
         <StatCard label="منصرف النثريات من أول السنة" value={money(ytd)} icon={Receipt} />
         <StatCard label="طلبات مستنية" value={String(waiting.length)} icon={Hourglass} hint={`${money(waiting.reduce((s, r) => s + r.amount, 0))} ج.م`} />
       </div>
 
-      <PettyRequests canAdd={canAdd} canEdit={canEdit} balance={balance} />
+      <PettyRequests canAdd={canAdd} canEdit={canEdit} balance={balance} balances={balances} />
 
       <FilterBar>
         <MonthYearPicker period={period} onChange={setPeriod} allowAll />
@@ -171,7 +174,7 @@ function PettyCashPage() {
             </HeadRow>
           </thead>
           <tbody>
-            {paged.rows.map((r) => (
+            {rows.map((r) => (
               <tr key={r.id} className="border-b last:border-0 hover:bg-muted/50">
                 <Td num className="text-right">
                   {dateLabel(r.date)}
@@ -212,16 +215,16 @@ function PettyCashPage() {
               </tr>
             ))}
             {!rows.length && <EmptyRow cols={7} text="لا توجد نثريات منصرفة في هذه الفترة." />}
-            {rows.length > 0 && (
+            {count > 0 && (
               <tr className="border-t-2 bg-muted/40 font-bold">
-                <Td colSpan={5}>إجمالي منصرف الفترة ({rows.length} عملية)</Td>
+                <Td colSpan={5}>إجمالي منصرف الفترة ({count} عملية)</Td>
                 <Td num className="text-expense">{money(spent)}</Td>
                 <Td />
               </tr>
             )}
           </tbody>
         </TableCard>
-        <Pager page={paged.page} pages={paged.pages} total={paged.total} setPage={paged.setPage} />
+        <Pager page={data?.page ?? 0} pages={data?.pages ?? 1} total={count} setPage={setPageIndex} />
 
         <div className="grid h-fit gap-4">
           <TotalsCard title="المنصرف حسب البند" rows={byCat} />
@@ -229,7 +232,7 @@ function PettyCashPage() {
         </div>
       </div>
 
-      <SpendDialog open={dialog} onOpenChange={setDialog} direct={direct} />
+      <SpendDialog open={dialog} onOpenChange={setDialog} direct={direct} balances={balances} />
 
       <OfficialDocument
         ref={pdf.ref}
@@ -250,7 +253,7 @@ function PettyCashPage() {
             </tr>
           </thead>
           <tbody>
-            {[...rows].reverse().map((r) => (
+            {(pdfRows ?? []).map((r) => (
               <tr key={r.id} data-pdf-break>
                 <td>{dateLabel(r.date)}</td>
                 <td dir="ltr">{r.receiptId}</td>
@@ -262,7 +265,7 @@ function PettyCashPage() {
             ))}
             <tr className="doc-total" data-pdf-break>
               <td colSpan={5} className="text-start">
-                الإجمالي ({rows.length} عملية)
+                الإجمالي ({count} عملية)
               </td>
               <td>{money(spent)}</td>
             </tr>
@@ -296,7 +299,17 @@ function TotalsCard({ title, rows }: { title: string; rows: { id: string; label:
   );
 }
 
-function PettyRequests({ canAdd, canEdit, balance }: { canAdd: boolean; canEdit: boolean; balance: number }) {
+function PettyRequests({
+  canAdd,
+  canEdit,
+  balance,
+  balances,
+}: {
+  canAdd: boolean;
+  canEdit: boolean;
+  balance: number;
+  balances: Record<string, number>;
+}) {
   const db = useHospitalDB();
   const { me } = useHospitalSession();
   // Open requests first, then the latest decided ones.
@@ -325,7 +338,7 @@ function PettyRequests({ canAdd, canEdit, balance }: { canAdd: boolean; canEdit:
         {rows.map((r) => {
           const mine = me?.id === r.requestedById;
           const boxId = r.boxId ?? MAIN_BOX_ID;
-          const rBalance = boxBalance(boxId, db.transactions, db.transfers);
+          const rBalance = balances[boxId] ?? 0;
           const boxName = db.cashboxes.find((b) => b.id === boxId)?.name ?? "الخزينة";
           return (
             <li key={r.id} className="flex flex-col gap-2 border-b px-4 py-3 last:border-0 md:flex-row md:items-center">
@@ -388,10 +401,12 @@ function SpendDialog({
   open,
   onOpenChange,
   direct,
+  balances,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   direct: boolean;
+  balances: Record<string, number>;
 }) {
   const db = useHospitalDB();
   const blank = () => ({
@@ -436,7 +451,7 @@ function SpendDialog({
           <DialogTitle className="font-display text-2xl">{direct ? "صرف نثرية" : "طلب صرف نثرية"}</DialogTitle>
           <DialogDescription>
             {direct
-              ? `بتتصرف من الخزينة المختارة مباشرة — الرصيد المتاح: ${egp(boxBalance(f.boxId, db.transactions, db.transfers))}`
+              ? `بتتصرف من الخزينة المختارة مباشرة — الرصيد المتاح: ${egp(balances[f.boxId] ?? 0)}`
               : `الطلب يُرسل للمدير المالي، ويُصرف من الخزينة المختارة بعد اعتماده.`}
           </DialogDescription>
         </DialogHeader>

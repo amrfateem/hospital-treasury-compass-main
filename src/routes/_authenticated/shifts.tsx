@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { isDeskRole } from "@/lib/hospital/permissions";
 import { DoorClosed, DoorOpen, FileDown, Timer } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,8 +17,8 @@ import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/hospital/ui";
 import { DocInfoGrid, EmptyRow, FieldRow, HeadRow, TableCard, Td, Th, usePdfExport } from "@/components/hospital/kit";
 import { OfficialDocument, SignatureBlock } from "@/components/hospital/OfficialDocument";
-import { doctorDay, shiftDifferences, shiftExpected } from "@/lib/hospital/finance";
-import { netOfRefunds } from "@/lib/hospital/refunds";
+import { shiftDifferences } from "@/lib/hospital/finance";
+import { getDoctorDues, getShiftExpected } from "@/lib/hospital/shifts.functions";
 import { boxForRole } from "@/lib/hospital/model";
 import { dateLabel, egp, isoDate, money } from "@/lib/hospital/format";
 import {
@@ -51,7 +52,7 @@ const sum = (r?: Record<string, number>) => Object.values(r ?? {}).reduce((s, v)
 
 function ShiftsPage() {
   const db = useHospitalDB();
-  const { me } = useHospitalSession();
+  const { me, version } = useHospitalSession();
   const [closing, setClosing] = useState<Shift | null>(null);
   const [printing, setPrinting] = useState<Shift | null>(null);
   const pdf = usePdfExport();
@@ -59,6 +60,15 @@ function ShiftsPage() {
   const boxId = boxForRole(me?.role);
   const mine = openShiftOf(db, me?.id);
   const others = reception ? [] : db.shifts.filter((s) => !s.closedAt && s.openedById !== me?.id);
+  const openIds = useMemo(
+    () => [mine, ...others].filter((s): s is Shift => !!s).map((s) => s.id),
+    [mine, others],
+  );
+  const { data: expectedById } = useQuery({
+    queryKey: ["shift-expected", version, openIds.join(",")],
+    queryFn: () => getShiftExpected({ data: { shiftIds: openIds } }),
+    enabled: openIds.length > 0,
+  });
   const history = useMemo(
     () => db.shifts.filter((s) => s.closedAt && (!reception || s.openedById === me?.id)).sort((a, b) => (b.closedAt ?? 0) - (a.closedAt ?? 0)),
     [db.shifts, reception, me?.id],
@@ -81,9 +91,13 @@ function ShiftsPage() {
         description="كل موظف بيفتح ورديته على خزنة قسمه قبل التحصيل: العناية على خزنة العناية، وباقي الأقسام على الرئيسية. في نهاية الشيفت يعدّ اللي معاه لكل طريقة دفع ويسلّمه: الفرق بيتسجل تلقائيًا عجزًا أو زيادة باسمه."
       />
       <div className="mb-8 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {mine ? <OpenShiftCard shift={mine} onClose={() => setClosing(mine)} /> : <ClosedBoxCard boxId={boxId} />}
+        {mine ? (
+          <OpenShiftCard shift={mine} expected={expectedById?.[mine.id] ?? {}} onClose={() => setClosing(mine)} />
+        ) : (
+          <ClosedBoxCard boxId={boxId} />
+        )}
         {others.map((s) => (
-          <OpenShiftCard key={s.id} shift={s} onClose={() => setClosing(s)} />
+          <OpenShiftCard key={s.id} shift={s} expected={expectedById?.[s.id] ?? {}} onClose={() => setClosing(s)} />
         ))}
       </div>
 
@@ -135,7 +149,11 @@ function ShiftsPage() {
         </tbody>
       </TableCard>
 
-      <CloseDialog shift={closing} onClose={() => setClosing(null)} />
+      <CloseDialog
+        shift={closing}
+        expected={closing ? (expectedById?.[closing.id] ?? {}) : {}}
+        onClose={() => setClosing(null)}
+      />
 
       {printing && (
         <OfficialDocument ref={pdf.ref} settings={db.settings} title="تقرير تقفيل وردية" subtitle={`${findBox(db, printing.boxId).name} — وردية ${printing.number}`} issuedOn={dateLabel(isoDate(new Date(printing.closedAt ?? Date.now())))}>
@@ -175,9 +193,16 @@ function ShiftsPage() {
   );
 }
 
-function OpenShiftCard({ shift, onClose }: { shift: Shift; onClose: () => void }) {
+function OpenShiftCard({
+  shift,
+  expected,
+  onClose,
+}: {
+  shift: Shift;
+  expected: Record<string, number>;
+  onClose: () => void;
+}) {
   const db = useHospitalDB();
-  const expected = shiftExpected(shift, db.transactions);
   return (
     <section className="ledger-card border-primary/40 p-4">
       <div className="mb-3 flex items-center justify-between">
@@ -239,9 +264,16 @@ function ClosedBoxCard({ boxId }: { boxId: string }) {
   );
 }
 
-function CloseDialog({ shift, onClose }: { shift: Shift | null; onClose: () => void }) {
+function CloseDialog({
+  shift,
+  expected,
+  onClose,
+}: {
+  shift: Shift | null;
+  expected: Record<string, number>;
+  onClose: () => void;
+}) {
   const db = useHospitalDB();
-  const expected = useMemo(() => (shift ? shiftExpected(shift, db.transactions) : {}), [shift, db.transactions]);
   const methods = useMemo(
     () => [...new Set([...Object.keys(expected), ...db.lists.paymentMethods.map((m) => m.id)])],
     [expected, db.lists.paymentMethods],
@@ -249,14 +281,11 @@ function CloseDialog({ shift, onClose }: { shift: Shift | null; onClose: () => v
   const [counted, setCounted] = useState<Record<string, string>>({});
   const [note, setNote] = useState("");
   /** Doctors' shares still unpaid today — a reminder to pay them before the shift closes. */
-  const doctorsDue = useMemo(() => {
-    if (!shift || !db.doctors.length) return [];
-    const today = isoDate(new Date());
-    const invs = db.patientInvoices.map((i) => netOfRefunds(i, db.refunds));
-    return db.doctors
-      .map((d) => ({ name: d.name, due: doctorDay(d, invs, db.doctorPayouts, today, db.lists.services).due }))
-      .filter((x) => x.due > 0.004);
-  }, [shift, db.doctors, db.patientInvoices, db.refunds, db.doctorPayouts, db.lists.services]);
+  const { data: doctorsDue = [] } = useQuery({
+    queryKey: ["doctor-dues", isoDate(new Date())],
+    queryFn: () => getDoctorDues({ data: { date: isoDate(new Date()) } }),
+    enabled: !!shift && db.doctors.length > 0,
+  });
   useEffect(() => {
     if (!shift) return;
     setCounted(Object.fromEntries(Object.entries(expected).map(([m, v]) => [m, String(v)])));
