@@ -108,10 +108,9 @@ interface State {
   me: Me | null;
   status: Status;
   /** The two big money collections arrive in a second request; no save runs before they do. */
-  moneyReady: boolean;
 }
 
-const SERVER_SNAPSHOT: State = { db: emptyDB(), version: -1, me: null, status: "idle", moneyReady: true };
+const SERVER_SNAPSHOT: State = { db: emptyDB(), version: -1, me: null, status: "idle" };
 let state: State = SERVER_SNAPSHOT;
 const listeners = new Set<() => void>();
 const set = (patch: Partial<State>) => {
@@ -138,16 +137,6 @@ export function useHospitalSession() {
   );
 }
 export const currentMe = () => state.me;
-
-/** False while the receipts/transactions collection is still arriving from the server. */
-export function useMoneyReady(): boolean {
-  return useSyncExternalStore(
-    subscribe,
-    () => state.moneyReady,
-    () => true,
-  );
-}
-export const moneyReady = () => state.moneyReady;
 
 /** Whether the signed-in person has at least `level` on a section. */
 export function useCan(section: Section, level: PermLevel = "edit") {
@@ -189,7 +178,6 @@ async function startFromDeviceCache(): Promise<boolean> {
       version: cached.version,
       me: cached.me as Me,
       status: "ready",
-      moneyReady: true,
     });
     if (import.meta.env.DEV) console.info(`[alrahma] device cache v${cached.version} used`);
     return true;
@@ -224,7 +212,6 @@ export function loadHospital(): Promise<void> {
         version: res.version,
         me: res.me,
         status: "ready",
-        moneyReady: true,
       });
       loading = null;
       await resumeOutbox();
@@ -306,7 +293,7 @@ let lastCacheAt = 0;
 const CACHE_EVERY_MS = 30 * 60 * 1000;
 subscribe(() => {
   if (typeof window === "undefined") return;
-  if (state.status !== "ready" || !state.me || !state.moneyReady || state.version === cachedVersion || pending) return;
+  if (state.status !== "ready" || !state.me || state.version === cachedVersion || pending) return;
   if (Date.now() - lastCacheAt < CACHE_EVERY_MS) return;
   // The timer reads the state when it fires, so a later change does not need to reschedule it.
   if (cacheTimer) return;
@@ -640,15 +627,6 @@ export function dispatch<K extends OpName>(name: K, args: OpArgs<K>): boolean {
   }
   try {
     const next = runOp(state.db, name, args, { now, today, actor: me });
-    // While the receipts/movements are still arriving, an op that touches them would compute wrong
-    // balances from empty arrays. Ops on settings, staff or patients are fine and go through.
-    if (
-      !state.moneyReady &&
-      (next.patientInvoices !== state.db.patientInvoices || next.transactions !== state.db.transactions)
-    ) {
-      toast.info("جارٍ تحميل سجلات الخزينة، لحظة ثم أعد المحاولة.");
-      return false;
-    }
     set({ db: next });
   } catch (e) {
     toast.error(e instanceof OpError ? e.message : "تعذّر تنفيذ العملية.");

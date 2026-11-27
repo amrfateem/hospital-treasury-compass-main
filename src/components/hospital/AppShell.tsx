@@ -72,7 +72,6 @@ import {
   loadHospital,
   ROLE_LABELS,
   useHospitalSession,
-  useMoneyReady,
   useSyncStatus,
 } from "@/lib/hospital/store";
 import { can, type PermActor, type Section } from "@/lib/hospital/permissions";
@@ -660,7 +659,6 @@ export function AppShell({ children, onSignOut }: { children: ReactNode; onSignO
   const [notifOpen, setNotifOpen] = useState(false);
   const openNotifications = useCallback(() => setNotifOpen(true), []);
   const { me } = useHospitalSession();
-  const moneyReady = useMoneyReady();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   if (!me) return null;
   const allowed = allowedItems(me);
@@ -746,13 +744,6 @@ export function AppShell({ children, onSignOut }: { children: ReactNode; onSignO
             </div>
           )}
           {children}
-          {!moneyReady && needsMoney(pathname) && (
-            <div className="absolute inset-0 z-10 grid place-items-center rounded-lg bg-background/85 backdrop-blur-[1px]">
-              <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="size-4 animate-spin" /> جارٍ تحميل سجلات الخزينة…
-              </p>
-            </div>
-          )}
         </main>
       </div>
     </div>
