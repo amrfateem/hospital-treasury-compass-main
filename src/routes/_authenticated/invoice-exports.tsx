@@ -303,6 +303,12 @@ function ExportsPage() {
             <StatCard label="على جهات التعاقد" value={money(totals.grand.insurerShare)} icon={Receipt} tone="copper" />
           </div>
 
+          {overflow && (
+            <p className="mb-4 rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-2 text-sm text-destructive">
+              النتيجة {int(exportData?.total ?? 0)} فاتورة — الحد {int(rows.length)} في الدفعة الواحدة. اضبط الفترة (شهر أو أقل)
+              لتصدير كل الفواتير؛ التصدير من هذه القائمة سيكون ناقصًا.
+            </p>
+          )}
           <section className="ledger-card mb-4 flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <p className="font-semibold">
@@ -313,10 +319,10 @@ function ExportsPage() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Button onClick={() => exportExcel()} disabled={busy || !selection.length}>
+              <Button onClick={() => exportExcel()} disabled={busy || !selection.length || overflow}>
                 <FileSpreadsheet /> Excel
               </Button>
-              <Button variant="secondary" onClick={() => exportReport()} disabled={busy || !selection.length}>
+              <Button variant="secondary" onClick={() => exportReport()} disabled={busy || !selection.length || overflow}>
                 <FileText /> تقرير PDF مجمّع
               </Button>
               <div className="flex items-center gap-1 rounded-md border p-0.5">
@@ -327,7 +333,7 @@ function ExportsPage() {
                     <SelectItem value="a4">A4</SelectItem>
                   </SelectContent>
                 </Select>
-                <Button size="sm" variant="outline" onClick={() => exportReceipts()} disabled={busy || !selection.length}>
+                <Button size="sm" variant="outline" onClick={() => exportReceipts()} disabled={busy || !selection.length || overflow}>
                   <Printer /> إيصالات PDF
                 </Button>
               </div>
