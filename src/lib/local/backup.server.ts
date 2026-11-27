@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { cairoDay, db } from "./db.server";
+import { installId } from "./install.server";
 import { backupDestinations, dataDir, dbFile, filesDir, mirrorFiles, type DestinationKind } from "./paths.server";
 import { isHealthyDatabase, recoveryLog, type RecoveryEvent } from "./recovery.server";
 
@@ -173,12 +174,27 @@ export function prunePlan(names: string[], today: string, keepDays = KEEP_DAYS, 
 
 function pruneDbDir(dir: string) {
   if (!existsSync(dir)) return;
+  const ours = installId();
   for (const name of prunePlan(readdirSync(dir), cairoDay())) {
+    // A shared folder may hold another installation's snapshots (another hospital, another PC).
+    if (snapshotBelongsToOther(name, dir, ours)) continue;
     rmSync(join(dir, name), { force: true });
     rmSync(join(dir, name.replace(/\.db$/, ".json")), { force: true });
   }
   // Leftovers of a backup cut off half-way (power cut, unplugged drive).
   for (const name of readdirSync(dir)) if (/\.partial(-wal|-shm)?$/.test(name)) rmSync(join(dir, name), { force: true });
+}
+
+/** True when a snapshot's sidecar names a different installation. Unknown (old) snapshots are ours. */
+export function snapshotBelongsToOther(dbName: string, dir: string, ours: string): boolean {
+  try {
+    const meta = JSON.parse(readFileSync(join(dir, dbName.replace(/\.db$/, ".json")), "utf8")) as {
+      install?: string;
+    };
+    return !!meta.install && meta.install !== ours;
+  } catch {
+    return false;
+  }
 }
 
 // Loaded at runtime: the preview's build stubs node:sqlite without `backup`, so a static named
@@ -214,7 +230,14 @@ async function snapshot(dir: string, day: string, reason: string) {
   writeFileSync(
     join(dir, "db", `${base}.json`),
     JSON.stringify(
-      { at: new Date().toISOString(), day, reason, appVersion: process.env["ALRAHMA_VERSION"] || "dev", schema: "1" },
+      {
+        at: new Date().toISOString(),
+        day,
+        reason,
+        appVersion: process.env["ALRAHMA_VERSION"] || "dev",
+        schema: "1",
+        install: installId(),
+      },
       null,
       2,
     ),

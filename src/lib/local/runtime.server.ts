@@ -34,6 +34,24 @@ export async function initRuntime() {
   // first device's login fast instead of competing with it.
   setTimeout(() => void startBackups(), 60_000);
 
+  // Once a day, make sure the SQL read model still agrees with the document.
+  const checkMoney = async () => {
+    try {
+      const [{ readState }, { moneyReadModelDrift }] = await Promise.all([
+        import("@/lib/hospital/state.server"),
+        import("@/lib/hospital/money-reconcile.server"),
+      ]);
+      const { db: doc } = await readState();
+      const drift = moneyReadModelDrift(doc);
+      if (!drift.ok) console.error("[alrahma] money read model drift", drift);
+      else console.log("[alrahma] money read model matches the document");
+    } catch (e) {
+      console.error("[alrahma] money read model check failed", e);
+    }
+  };
+  setTimeout(() => void checkMoney(), 10 * 60_000);
+  setInterval(() => void checkMoney(), 24 * 60 * 60_000);
+
   const shutdown = () => {
     stopMdns?.();
     stopMdns = null;

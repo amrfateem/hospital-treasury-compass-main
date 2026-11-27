@@ -127,6 +127,31 @@ if (!pick) {
   process.exit(1);
 }
 
+// A shared backup folder can hold several hospitals. Refuse another installation's snapshot
+// instead of loading it over this one's ledger.
+const ownInstall = (() => {
+  try {
+    return readFileSync(join(dataDir, "install-id"), "utf8").trim();
+  } catch {
+    return "";
+  }
+})();
+const snapshotInstall = (() => {
+  try {
+    return String(JSON.parse(readFileSync(pick.path.replace(/\.db$/, ".json"), "utf8")).install ?? "").trim();
+  } catch {
+    return "";
+  }
+})();
+if (ownInstall && snapshotInstall && ownInstall !== snapshotInstall && !has("force")) {
+  console.error("This backup belongs to a different installation (another hospital or PC).");
+  console.error(`  backup install / نسخة جهاز: ${snapshotInstall}`);
+  console.error(`  this install / الجهاز الحالي: ${ownInstall}`);
+  console.error("Use --force only if you are sure you want to replace this database.");
+  console.error("النسخة دي بتاعة جهاز/مستشفى تاني — استخدم --force لو متأكد إنك عايز تستبدل القاعدة.");
+  process.exit(1);
+}
+
 mkdirSync(dataDir, { recursive: true });
 if (existsSync(dbFile)) {
   const aside = join(dataDir, `hospital.before-restore-${new Date().toISOString().replace(/[:.]/g, "-")}.db`);
