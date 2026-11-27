@@ -80,7 +80,7 @@ if (existsSync(join(root, "packaging", "tls-entry.mjs"))) copyFileSync(join(root
 copyFileSync(node, join(serverDir, "node.exe"));
 
 for (const name of ["data", "Backups", "Updates"]) mkdirSync(join(serverDir, name), { recursive: true });
-for (const name of ["install-service.ps1", "uninstall-service.ps1", "Trust-AlRahma.ps1", "Run-Update.ps1", "Setup-Network.ps1", "Setup-Network.cmd", "README-AR.txt", "LEGACY-IMPORT-AR.txt"]) {
+for (const name of ["install-service.ps1", "uninstall-service.ps1", "Trust-AlRahma.ps1", "Run-Update.ps1", "Setup-Network.ps1", "Setup-Network.cmd", "Install-Service.cmd", "Uninstall-Service.cmd", "Trust-Certificate.cmd", "README-AR.txt", "LEGACY-IMPORT-AR.txt"]) {
   const p = join(root, "packaging", name);
   if (existsSync(p)) copyFileSync(p, join(serverDir, name));
 }
@@ -97,7 +97,7 @@ for (const name of ["reset-password.mjs", "reset-password.cmd", "restore-backup.
 if (existsSync(join(root, "packaging", "Trust-AlRahma.ps1"))) {
   copyFileSync(join(root, "packaging", "Trust-AlRahma.ps1"), join(clientDir, "Trust-AlRahma.ps1"));
 }
-for (const name of ["Connect-Client.ps1", "Connect-Client.cmd", "LEGACY-IMPORT-AR.txt"]) {
+for (const name of ["Connect-Client.ps1", "Connect-Client.cmd", "Trust-Certificate.cmd", "LEGACY-IMPORT-AR.txt"]) {
   const p = join(root, "packaging", name);
   if (existsSync(p)) copyFileSync(p, join(clientDir, name));
 }

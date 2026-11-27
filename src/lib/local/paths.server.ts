@@ -3,7 +3,7 @@
  * so each of them looks in the same places.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, copyFileSync, writeFileSync } from "node:fs";
-import { isAbsolute, join, resolve } from "node:path";
+import { isAbsolute, join, parse, resolve } from "node:path";
 
 /** Where the live data lives. Overridden by the Tauri shell/service. */
 export function dataDir(): string {
@@ -64,7 +64,10 @@ export function backupDestinations(): Destination[] {
     const k = d.dir.toLowerCase();
     if (seen.has(k)) return false;
     seen.add(k);
-    return true;
+    // A folder on a drive that is not plugged in (an old USB letter after moving the stick to
+    // another PC) is not a destination now; reporting it only shows a failure that cannot be fixed.
+    const root = parse(d.dir).root;
+    return !root || existsSync(root);
   });
 }
 

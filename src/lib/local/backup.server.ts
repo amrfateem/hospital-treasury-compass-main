@@ -7,7 +7,7 @@
  * renamed, so a power cut mid-backup never leaves a broken "latest" copy.
  */
 import type { DatabaseSync } from "node:sqlite";
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, statfsSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, statfsSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { cairoDay, db } from "./db.server";
@@ -178,11 +178,36 @@ function pruneDbDir(dir: string) {
   for (const name of prunePlan(readdirSync(dir), cairoDay())) {
     // A shared folder may hold another installation's snapshots (another hospital, another PC).
     if (snapshotBelongsToOther(name, dir, ours)) continue;
-    rmSync(join(dir, name), { force: true });
-    rmSync(join(dir, name.replace(/\.db$/, ".json")), { force: true });
+    removeQuietly(join(dir, name));
+    removeQuietly(join(dir, name.replace(/\.db$/, ".json")));
   }
-  // Leftovers of a backup cut off half-way (power cut, unplugged drive).
-  for (const name of readdirSync(dir)) if (/\.partial(-wal|-shm)?$/.test(name)) rmSync(join(dir, name), { force: true });
+  // Leftovers of a backup cut off half-way (power cut, unplugged drive, antivirus holding the file).
+  for (const name of readdirSync(dir)) if (/\.partial(-wal|-shm)?$/.test(name)) removeQuietly(join(dir, name));
+}
+
+/**
+ * Deletes a file if it can. Antivirus and the search indexer hold a freshly written snapshot for a
+ * moment on Windows, and an unplugged drive fails outright; that must never fail a backup that is
+ * already written and verified.
+ */
+function removeQuietly(path: string): boolean {
+  try {
+    rmSync(path, { force: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** The copy is checked a few times: a scanner may still hold it for a moment after it is written. */
+async function verifiedCopy(path: string): Promise<boolean> {
+  for (let i = 0; i < 4; i++) {
+    if (isHealthyDatabase(path)) return true;
+    await sleep(250);
+  }
+  return false;
 }
 
 /** True when a snapshot's sidecar names a different installation. Unknown (old) snapshots are ours. */
@@ -215,33 +240,63 @@ async function snapshot(dir: string, day: string, reason: string) {
   const base = `hospital-${day}${suffix}-${stamp}`;
   const target = join(dir, "db", `${base}.db`);
   const partial = `${target}.partial`;
-  rmSync(partial, { force: true });
-  await sqliteBackup(db(), partial);
+  // A leftover from an interrupted run may still be held by a scanner. Never let it block the new
+  // backup: write under a fresh name instead, and clean it up later when it is released.
+  removeQuietly(partial);
+  const work = existsSync(partial) ? `${target}.${Date.now()}.partial` : partial;
+  await sqliteBackup(db(), work);
   // Only a copy that opens and passes the integrity check becomes a real backup.
-  const healthy = isHealthyDatabase(partial);
-  // The check opens the copy, which leaves empty -wal/-shm side files next to it.
-  for (const ext of ["-wal", "-shm"]) rmSync(partial + ext, { force: true });
+  const healthy = await verifiedCopy(work);
+  removeQuietly(work + "-wal");
+  removeQuietly(work + "-shm");
   if (!healthy) {
-    rmSync(partial, { force: true });
+    removeQuietly(work);
     throw new Error("النسخة الجديدة لم تجتز فحص السلامة — لم تُحفظ.");
   }
-  renameSync(partial, target);
-  mirrorFiles(filesDir(), join(dir, "files"));
-  writeFileSync(
-    join(dir, "db", `${base}.json`),
-    JSON.stringify(
-      {
-        at: new Date().toISOString(),
-        day,
-        reason,
-        appVersion: process.env["ALRAHMA_VERSION"] || "dev",
-        schema: "1",
-        install: installId(),
-      },
-      null,
-      2,
-    ),
-  );
+  // Verified. Everything below is tidying: it may fail without making this backup a failure.
+  let placed = false;
+  for (let i = 0; i < 5 && !placed; i++) {
+    try {
+      renameSync(work, target);
+      placed = true;
+    } catch {
+      await sleep(250);
+    }
+  }
+  if (!placed) {
+    // A handle on the temporary name can block a rename; a plain copy has its own handle.
+    try {
+      copyFileSync(work, target);
+      placed = existsSync(target);
+    } catch (e) {
+      console.error("[alrahma] backup verified but could not be placed", target, e);
+    }
+  }
+  removeQuietly(work);
+  try {
+    mirrorFiles(filesDir(), join(dir, "files"));
+  } catch (e) {
+    console.error("[alrahma] backup files mirror failed (snapshot is safe)", e);
+  }
+  try {
+    writeFileSync(
+      join(dir, "db", `${base}.json`),
+      JSON.stringify(
+        {
+          at: new Date().toISOString(),
+          day,
+          reason,
+          appVersion: process.env["ALRAHMA_VERSION"] || "dev",
+          schema: "1",
+          install: installId(),
+        },
+        null,
+        2,
+      ),
+    );
+  } catch (e) {
+    console.error("[alrahma] backup metadata could not be written (snapshot is safe)", e);
+  }
   pruneDbDir(join(dir, "db"));
   return target;
 }
@@ -272,8 +327,9 @@ export async function runBackup(reason = "manual"): Promise<BackupResult> {
   const ok: string[] = [];
   const failed: { dir: string; error: string }[] = [];
   const perDir = { ...(readSaved().perDir ?? {}) };
+  const dests = backupDestinations();
   try {
-    for (const dest of backupDestinations()) {
+    for (const dest of dests) {
       const at = new Date().toISOString();
       try {
         const file = await snapshot(dest.dir, day, reason);
@@ -288,6 +344,9 @@ export async function runBackup(reason = "manual"): Promise<BackupResult> {
       }
     }
     const error = ok.length ? (failed.length ? `فشل النسخ في ${failed.length} مكان` : null) : (failed[0]?.error ?? "لا يوجد مكان للنسخ");
+    // A destination that is gone (another USB letter, a folder removed in Settings) must not stay
+    // in the status forever.
+    for (const key of Object.keys(perDir)) if (!dests.some((d) => d.dir === key)) delete perDir[key];
     saveStatus({
       ...(ok.length ? { lastDay: day, lastAt: new Date().toISOString() } : {}),
       lastError: error,
@@ -311,10 +370,13 @@ export function backupDue(now = Date.now()): string | null {
 
 export async function startBackups() {
   if (process.env["ALRAHMA_BACKUPS"] === "0" || timer) return;
-  void runBackup(readSaved().lastDay === cairoDay() ? "start" : "daily");
+  // Opening the app no longer makes a fresh copy every time: only when a backup is due (a new day,
+  // or the data changed since the last one). On a USB stick the old behaviour multiplied copies.
+  const why = backupDue();
+  if (why) void runBackup(why);
   timer = setInterval(() => {
-    const why = backupDue();
-    if (why) void runBackup(why);
+    const next = backupDue();
+    if (next) void runBackup(next);
   }, 10 * 60 * 1000);
 }
 

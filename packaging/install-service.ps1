@@ -4,6 +4,13 @@
 $ErrorActionPreference = "Stop"
 
 $AppDir = (Resolve-Path (Join-Path $PSScriptRoot ".")).Path
+# A Windows service keeps the folder it was installed from. On a USB stick the letter changes
+# (J:, G:, E:) and the service then fails at the next boot; install from a fixed folder instead.
+$qualifier = (Split-Path -Qualifier $AppDir).TrimEnd(":")
+$disk = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$qualifier`:'" -ErrorAction SilentlyContinue
+if ($disk -and $disk.DriveType -eq 2) {
+  throw "البرنامج على فلاشة. خدمة Windows لا تعمل من فلاشة (الحرف يتغير بين الأجهزة). انسخ مجلد AlRahmaHospital إلى C:\AlRahmaHospital ثم شغّل Install-Service.cmd من هناك. التشغيل العادي من الفلاشة (AlRahmaHospital.exe) يعمل بدون خدمة."
+}
 $ServiceName = "AlRahmaHospital"
 $ServiceHome = Join-Path $env:ProgramFiles "AlRahmaHospital"
 $WinswSource = Join-Path $AppDir "AlRahmaService.exe"

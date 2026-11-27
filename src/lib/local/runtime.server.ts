@@ -5,12 +5,18 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-let started = false;
+/**
+ * The bundled build can load this module twice: once for the Nitro boot plugin and once inside the
+ * app's own server module. A module-level flag gave two advertisers and two backups; the guard
+ * belongs to the process.
+ */
+type RuntimeFlag = typeof globalThis & { __alrahmaRuntimeStarted?: boolean };
 let stopMdns: (() => void) | null = null;
 
 export async function initRuntime() {
-  if (started) return;
-  started = true;
+  const g = globalThis as RuntimeFlag;
+  if (g.__alrahmaRuntimeStarted) return;
+  g.__alrahmaRuntimeStarted = true;
   const { dataDir, db } = await import("./db.server");
   mkdirSync(join(dataDir(), "logs"), { recursive: true });
   mkdirSync(join(dataDir(), "files"), { recursive: true });
