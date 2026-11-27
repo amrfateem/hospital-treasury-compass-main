@@ -7,11 +7,19 @@
 // the build fails. Never add compression (compressPublicAssets, vite-plugin-compression):
 // hosting already compresses at the edge.
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+
+/**
+ * Runs our startup plugin when the server process starts (see src/nitro/runtime.ts): Nitro loads
+ * the app itself lazily on the first request, and the Windows service never makes one.
+ * The Lovable config forwards these options verbatim to nitro(); its type only names a few keys.
+ */
+const nitroBoot = { preset: "node-server", plugins: [fileURLToPath(new URL("./src/nitro/runtime.ts", import.meta.url))] };
 
 export default defineConfig({
   // The portable app runs on Node (Tauri sidecar), not Cloudflare.
-  nitro: { preset: "node-server" },
+  nitro: nitroBoot as unknown as { preset?: string },
   vite: {
     server: {
       watch: {

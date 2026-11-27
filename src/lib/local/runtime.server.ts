@@ -20,11 +20,8 @@ export async function initRuntime() {
   const host = process.env["ALRAHMA_HOST"] || "alrahma.local";
   if (process.env["ALRAHMA_MDNS"] !== "0") {
     try {
-      const { Bonjour } = await import("bonjour-service");
-      const bonjour = new Bonjour();
-      bonjour.publish({ name: "AlRahma Hospital", type: "http", port, host });
-      stopMdns = () => bonjour.destroy();
-      console.log(`[alrahma] advertising http://${host} on port ${port}`);
+      const { startMdns } = await import("./mdns.server");
+      stopMdns = await startMdns(host, port);
     } catch (e) {
       console.error("[alrahma] mDNS failed", e);
     }
