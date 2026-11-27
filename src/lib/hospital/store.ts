@@ -191,6 +191,7 @@ async function startFromDeviceCache(): Promise<boolean> {
       status: "ready",
       moneyReady: true,
     });
+    if (import.meta.env.DEV) console.info(`[alrahma] device cache v${cached.version} used`);
     return true;
   } catch {
     return false;
@@ -329,28 +330,28 @@ export function clearHospital() {
   void clearCache();
 }
 
-/* Keeps this device's copy up to date a moment after each confirmed change. */
+/* Keeps this device's copy up to date, at most every half hour: a 100MB IndexedDB write per save
+ * blocks the main thread for a second or more, and the change sync already covers that window. */
 let cacheTimer: ReturnType<typeof setTimeout> | null = null;
 let cachedVersion = -1;
-/**
- * A ledger this size is ~100MB in IndexedDB: writing and reading it back costs more than the
- * change sync it saves, and it blocks the main thread for seconds on every save.
- */
-const CACHE_MAX_ROWS = 20_000;
-const tooBigToCache = (db: HospitalDB) =>
-  db.patientInvoices.length + db.transactions.length > CACHE_MAX_ROWS;
+let lastCacheAt = 0;
+const CACHE_EVERY_MS = 30 * 60 * 1000;
 subscribe(() => {
   if (typeof window === "undefined") return;
   if (state.status !== "ready" || !state.me || !state.moneyReady || state.version === cachedVersion || pending) return;
-  if (cacheTimer) clearTimeout(cacheTimer);
+  if (Date.now() - lastCacheAt < CACHE_EVERY_MS) return;
+  // The timer reads the state when it fires, so a later change does not need to reschedule it.
+  if (cacheTimer) return;
+  // The first copy of a big ledger is written a minute after the screen settles, not during use.
+  const delay = lastCacheAt === 0 ? 60_000 : 2500;
   cacheTimer = setTimeout(() => {
     cacheTimer = null;
     const { db, version, me, status } = state;
     if (status !== "ready" || !me || pending || version === cachedVersion) return;
-    if (tooBigToCache(db)) return;
     cachedVersion = version;
+    lastCacheAt = Date.now();
     void writeCache({ userId: me.id, version, db, me, savedAt: Date.now() });
-  }, 2500);
+  }, delay);
 });
 
 /** Polls the local server for a new version; returns an unsubscribe function. */
