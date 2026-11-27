@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { CheckCircle2, Coins, FileDown, FileSpreadsheet, Scale, TrendingDown, TrendingUp, TriangleAlert, Wallet } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -8,13 +9,12 @@ import { PageHeader, StatCard } from "@/components/hospital/ui";
 import { EmptyRow, FilterBar, HeadRow, TableCard, Td, Th, usePdfExport } from "@/components/hospital/kit";
 import { OfficialDocument, SignatureBlock } from "@/components/hospital/OfficialDocument";
 import { RangePicker, thisMonth, type Range } from "@/components/hospital/accounting/RangePicker";
-import { useJournal } from "@/components/hospital/accounting/drill";
 import { findDepartment } from "@/lib/hospital/constants";
 import { dateLabel, isoDate, money, monthLabel } from "@/lib/hospital/format";
-import { dailyCashFlow, incomeStatement } from "@/lib/hospital/ledger";
-import { revenueExpenseCsv, revenueExpenseReport, type Group } from "@/lib/hospital/income-expense";
+import { revenueExpenseCsv, type Group, type RevenueExpenseReport } from "@/lib/hospital/income-expense";
 import { CashDetails } from "@/components/hospital/finance/CashDetails";
-import { useHospitalDB } from "@/lib/hospital/store";
+import { getRevenueExpenses } from "@/lib/hospital/reports.functions";
+import { useHospitalDB, useHospitalSession } from "@/lib/hospital/store";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/revenues-expenses")({
@@ -46,15 +46,24 @@ function RevenuesExpensesPage() {
   const db = useHospitalDB();
   const [range, setRange] = useState<Range>(thisMonth);
   const [tab, setTab] = useState<Tab>("summary");
-  const { entries, accounts } = useJournal(range.to);
+  const { version } = useHospitalSession();
   const centerName = (id: string) => findDepartment(db.departments, id).name;
-  const report = useMemo(
-    () => revenueExpenseReport(entries, accounts, range.from, range.to, centerName),
-    [entries, accounts, range.from, range.to, db.departments], // eslint-disable-line react-hooks/exhaustive-deps
-  );
+  const { data } = useQuery({
+    queryKey: ["revenue-expenses", version, range.from, range.to],
+    queryFn: () => getRevenueExpenses({ data: { from: range.from, to: range.to } }),
+  });
+  const emptyBlock = { lines: [], byAccount: [], byCenter: [], total: 0 };
+  const report: RevenueExpenseReport = data?.report ?? {
+    revenue: emptyBlock,
+    expenses: emptyBlock,
+    petty: emptyBlock,
+    totalExpenses: 0,
+    net: 0,
+    months: [],
+  };
   // Cross-check with the income statement and the cash book for the same dates.
-  const income = useMemo(() => incomeStatement(entries, range.from, range.to), [entries, range.from, range.to]);
-  const cash = useMemo(() => dailyCashFlow(entries, range.from, range.to), [entries, range.from, range.to]);
+  const income = data?.income ?? { totalRevenue: 0, totalExpenses: 0, net: 0 };
+  const cash = data?.cash ?? { opening: 0, inflow: 0, outflow: 0, closing: 0, rows: [] };
   const matchesIncome =
     Math.abs(income.totalRevenue - report.revenue.total) < 0.01 && Math.abs(income.totalExpenses - report.totalExpenses) < 0.01;
   const pdf = usePdfExport();
@@ -246,7 +255,7 @@ function GroupCard({ title, rows, total, tone }: { title: string; rows: Group[];
   );
 }
 
-function CentersTable({ report }: { report: ReturnType<typeof revenueExpenseReport> }) {
+function CentersTable({ report }: { report: RevenueExpenseReport }) {
   const rows = useMemo(() => {
     const map = new Map<string, { id: string; label: string; revenue: number; expenses: number; petty: number }>();
     const add = (gs: Group[], k: "revenue" | "expenses" | "petty") => {
@@ -306,7 +315,7 @@ function CentersTable({ report }: { report: ReturnType<typeof revenueExpenseRepo
   );
 }
 
-function MonthsTable({ months }: { months: ReturnType<typeof revenueExpenseReport>["months"] }) {
+function MonthsTable({ months }: { months: RevenueExpenseReport["months"] }) {
   if (months.length < 2) return null;
   return (
     <section>

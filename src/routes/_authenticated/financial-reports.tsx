@@ -1,28 +1,28 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { BookOpen, FileDown, Landmark, Scale, TrendingDown, TrendingUp, Wallet } from "lucide-react";
-import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader, StatCard } from "@/components/hospital/ui";
-import { DeptSelect, EmptyRow, FilterBar, HeadRow, matches, SearchBox, TableCard, Td, Th, usePdfExport } from "@/components/hospital/kit";
+import { DeptSelect, EmptyRow, FilterBar, HeadRow, Pager, SearchBox, TableCard, Td, Th, usePdfExport } from "@/components/hospital/kit";
 import { OfficialDocument, SignatureBlock } from "@/components/hospital/OfficialDocument";
-import { DrillAmount, DrillProvider, useDrill, useJournal } from "@/components/hospital/accounting/drill";
+import { DrillAmount, DrillProvider, useAccounts, useDrill } from "@/components/hospital/accounting/drill";
 import { RangePicker, thisMonth, type Range } from "@/components/hospital/accounting/RangePicker";
 import { findDepartment } from "@/lib/hospital/constants";
 import { dateLabel, int, isoDate, money } from "@/lib/hospital/format";
 import {
-  balanceSheet,
-  dailyCashFlow,
   ENTRY_SOURCE_LABELS,
   GROUPS,
   groupOf,
-  incomeStatement,
-  trialBalance,
   type JournalEntry,
   type StatementRow,
 } from "@/lib/hospital/ledger";
-import { useHospitalDB } from "@/lib/hospital/store";
+import { getFinancialStatements } from "@/lib/hospital/reports.functions";
+import { getJournalPage } from "@/lib/hospital/journal.functions";
+import { useHospitalDB, useHospitalSession } from "@/lib/hospital/store";
 import { BranchSelect } from "@/components/hospital/BranchSelect";
 
 export const Route = createFileRoute("/_authenticated/financial-reports")({
@@ -46,22 +46,28 @@ type Tab = "income" | "balance" | "trial" | "journal" | "cash";
 
 function FinancialReportsPage() {
   const db = useHospitalDB();
+  const { version } = useHospitalSession();
   const [range, setRange] = useState<Range>(thisMonth);
   const [tab, setTab] = useState<Tab>("income");
   const [center, setCenter] = useState("all");
   const [branch, setBranch] = useState("all");
-  const { entries: allEntries } = useJournal(range.to);
-  const { entries: branchEntries, name } = useJournal(range.to, branch);
-  const entries = branch === "all" ? allEntries : branchEntries;
+  const [pdfEntries, setPdfEntries] = useState<JournalEntry[] | null>(null);
+  const { name } = useAccounts();
   const cc = center === "all" ? undefined : center;
-  const income = useMemo(() => incomeStatement(entries, range.from, range.to, cc), [entries, range, cc]);
-  // The balance sheet is always consolidated: cash moves between branches as transfers.
-  const bs = useMemo(() => balanceSheet(allEntries, range.to), [allEntries, range.to]);
-  const tb = useMemo(() => trialBalance(entries, range.from, range.to), [entries, range]);
-  const cash = useMemo(() => dailyCashFlow(entries, range.from, range.to), [entries, range]);
+  const { data } = useQuery({
+    queryKey: ["financial", version, range.from, range.to, branch, center],
+    queryFn: () =>
+      getFinancialStatements({
+        data: { from: range.from, to: range.to, branch, ...(cc ? { center: cc } : {}) },
+      }),
+  });
+  const empty = { revenue: [], expenses: [], totalRevenue: 0, totalExpenses: 0, net: 0 };
+  const income = data?.income ?? empty;
+  const bs = data?.balance ?? { assets: [], liabilities: [], equity: [], totalAssets: 0, totalLiabilities: 0, totalEquity: 0, balanced: true };
+  const tb = data?.trial ?? [];
+  const cash = data?.cash ?? { opening: 0, inflow: 0, outflow: 0, closing: 0, rows: [] };
   const pdf = usePdfExport();
-  const tabTitle: Record<Tab, string> = {
-    income: "قائمة الدخل (الأرباح والخسائر)",
+  const tabTitle: Record<Tab, string> = {    income: "قائمة الدخل (الأرباح والخسائر)",
     balance: "الميزانية العمومية (قائمة المركز المالي)",
     trial: "ميزان المراجعة",
     journal: "دفتر اليومية العامة",
@@ -76,7 +82,21 @@ function FinancialReportsPage() {
         title="القوائم المالية ودفتر الأستاذ"
         description="كل إيصال وفاتورة ومصروف وتحويل يتحول تلقائيًا لقيد يومية مزدوج. الأرقام لحظية، واضغط على أي رقم للوصول للقيود والمستند الأصلي."
         actions={
-          <Button variant="outline" disabled={pdf.busy} onClick={() => pdf.run(`${tabTitle[tab]}-${range.to}.pdf`, "تم تصدير التقرير.")}>
+          <Button
+            variant="outline"
+            disabled={pdf.busy}
+            onClick={() => {
+              if (tab !== "journal") return void pdf.run(`${tabTitle[tab]}-${range.to}.pdf`, "تم تصدير التقرير.");
+              // The printed journal shows the newest 800 entries; fetch them, then print.
+              void getJournalPage({ data: { from: range.from, to: range.to, branch, query: "", page: 0, perPage: 800 } })
+                .then(async (res) => {
+                  setPdfEntries(res.rows);
+                  await new Promise((r) => requestAnimationFrame(r));
+                  await pdf.run(`${tabTitle[tab]}-${range.to}.pdf`, "تم تصدير التقرير.");
+                })
+                .catch(() => toast.error("تعذّر تحضير دفتر اليومية."));
+            }}
+          >
             <FileDown /> {pdf.busy ? "جارٍ التصدير..." : "تصدير PDF"}
           </Button>
         }
@@ -94,7 +114,7 @@ function FinancialReportsPage() {
         <StatCard label="النقدية والبنوك آخر المدة" value={money(cash.closing)} icon={Wallet} tone="copper" hint="ج.م" />
       </div>
 
-      <DrillProvider entries={entries}>
+      <DrillProvider>
         <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)} dir="rtl">
           <TabsList className="mb-4 flex h-auto flex-wrap">
             <TabsTrigger value="income">قائمة الدخل</TabsTrigger>
@@ -182,7 +202,7 @@ function FinancialReportsPage() {
           </TabsContent>
 
           <TabsContent value="journal">
-            <JournalList entries={entries} range={range} name={name} />
+            <JournalList range={range} branch={branch} name={name} />
           </TabsContent>
 
           <TabsContent value="cash">
@@ -260,7 +280,7 @@ function FinancialReportsPage() {
           <table className="doc-table">
             <thead><tr data-pdf-break><th>التاريخ</th><th>المستند</th><th>البيان</th><th>الحساب</th><th>مدين</th><th>دائن</th></tr></thead>
             <tbody>
-              {entries.filter((e) => e.date >= range.from && e.date <= range.to).slice(0, 800).flatMap((e) =>
+              {(pdfEntries ?? []).flatMap((e) =>
                 e.lines.map((l, i) => (
                   <tr key={`${e.id}-${i}`} data-pdf-break>
                     <td>{i === 0 ? dateLabel(e.date) : ""}</td><td dir="ltr">{i === 0 ? e.number : ""}</td><td className="text-start">{i === 0 ? e.description : ""}</td>
@@ -372,18 +392,22 @@ function GroupRows({
   );
 }
 
-function JournalList({ entries, range, name }: { entries: JournalEntry[]; range: Range; name: (c: string) => string }) {
+function JournalList({ range, branch, name }: { range: Range; branch: string; name: (c: string) => string }) {
   const { openEntry } = useDrill();
+  const { version } = useHospitalSession();
   const [q, setQ] = useState("");
-  const rows = entries
-    .filter((e) => e.date >= range.from && e.date <= range.to && matches(q, e.number, e.description, ENTRY_SOURCE_LABELS[e.source]))
-    .reverse();
-  const shown = rows.slice(0, 300);
+  const [page, setPage] = useState(0);
+  useEffect(() => setPage(0), [q, range.from, range.to, branch]);
+  const { data } = useQuery({
+    queryKey: ["journal-page", version, range.from, range.to, branch, q, page],
+    queryFn: () => getJournalPage({ data: { from: range.from, to: range.to, branch, query: q, page } }),
+  });
+  const rows = data?.rows ?? [];
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <SearchBox value={q} onChange={setQ} placeholder="بحث برقم المستند أو البيان" className="sm:w-72" />
-        <p className="text-xs text-muted-foreground">{int(rows.length)} قيد{rows.length > shown.length ? ` — يظهر أحدث ${int(shown.length)}` : ""}</p>
+        <p className="text-xs text-muted-foreground">{int(data?.total ?? 0)} قيد</p>
       </div>
       <TableCard minWidth={820}>
         <thead>
@@ -396,7 +420,7 @@ function JournalList({ entries, range, name }: { entries: JournalEntry[]; range:
           </HeadRow>
         </thead>
         <tbody>
-          {shown.map((e) => (
+          {rows.map((e) => (
             <tr key={e.id} className="cursor-pointer border-b last:border-0 hover:bg-muted/50" onClick={() => openEntry(e)}>
               <Td num className="text-right">{dateLabel(e.date)}</Td>
               <Td className="font-mono text-xs">
@@ -410,9 +434,10 @@ function JournalList({ entries, range, name }: { entries: JournalEntry[]; range:
               <Td num className="font-semibold">{money(e.lines.reduce((s, l) => s + l.debit, 0))}</Td>
             </tr>
           ))}
-          {!shown.length && <EmptyRow cols={5} text="لا توجد قيود في هذه الفترة." />}
+          {!rows.length && <EmptyRow cols={5} text="لا توجد قيود في هذه الفترة." />}
         </tbody>
       </TableCard>
+      <Pager page={data?.page ?? 0} pages={data?.pages ?? 1} total={data?.total ?? 0} setPage={setPage} />
     </>
   );
 }

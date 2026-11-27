@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { CalendarRange, CheckCircle2, FileDown, History, Plus, Save, Trash2, Undo2, Wallet } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +10,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { PageHeader, StatCard } from "@/components/hospital/ui";
 import { DeptSelect, DocInfoGrid, FieldRow, HeadRow, TableCard, Td, Th, YEARS, usePdfExport } from "@/components/hospital/kit";
 import { OfficialDocument, SignatureBlock } from "@/components/hospital/OfficialDocument";
-import { useJournal } from "@/components/hospital/accounting/drill";
 import { findDepartment } from "@/lib/hospital/constants";
 import { dateLabel, egp, isoDate, money, monthName } from "@/lib/hospital/format";
 import {
@@ -23,9 +23,9 @@ import {
   type FiscalBudget,
   type FiscalBudgetLine,
 } from "@/lib/hospital/fiscal-budget";
-import { accountName, incomeStatement, typeOf } from "@/lib/hospital/ledger";
+import { useAccounts } from "@/components/hospital/accounting/drill";
 import { canSpendDirectly } from "@/lib/hospital/permissions";
-import { yearProfit } from "@/lib/hospital/profits";
+import { getFiscalBudgetActuals } from "@/lib/hospital/reports.functions";
 import { approveFiscalBudget, deleteFiscalBudget, newId, saveFiscalBudget, useCan, useHospitalDB, useHospitalSession } from "@/lib/hospital/store";
 import { cn } from "@/lib/utils";
 
@@ -49,7 +49,7 @@ const emptyBudget = (year: number): FiscalBudget => ({ year, status: "draft", li
 
 function FiscalBudgetPage() {
   const db = useHospitalDB();
-  const { me } = useHospitalSession();
+  const { me, version } = useHospitalSession();
   const canEdit = useCan("costCenters", "edit");
   const canApprove = !!me && canSpendDirectly(me);
   const [year, setYear] = useState(() => new Date().getFullYear());
@@ -65,10 +65,19 @@ function FiscalBudgetPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [year, stored?.updatedAt, stored?.status]);
 
-  const { entries, accounts } = useJournal(`${year}-12-31`);
-  const actual = useMemo(() => yearProfit(entries, year, typeOf), [entries, year]);
-  const prevActual = useMemo(() => yearProfit(entries, year - 1, typeOf), [entries, year]);
-  const statement = useMemo(() => incomeStatement(entries, `${year}-01-01`, `${year}-12-31`), [entries, year]);
+  const { name: accountLabel } = useAccounts();
+  const { data: actuals } = useQuery({
+    queryKey: ["fiscal-actuals", version, year],
+    queryFn: () => getFiscalBudgetActuals({ data: { year } }),
+  });
+  const emptyProfit = {
+    monthly: Array.from({ length: 12 }, () => ({ revenue: 0, expense: 0, net: 0 })),
+    byCenter: [],
+    total: { revenue: 0, expense: 0, net: 0 },
+  };
+  const actual = actuals?.actual ?? emptyProfit;
+  const prevActual = actuals?.prevActual ?? emptyProfit;
+  const statement = actuals?.statement ?? { revenue: [], expenses: [], totalRevenue: 0, totalExpenses: 0, net: 0 };
   const t = budgetTotals(draft);
   const locked = draft.status === "approved";
   const editable = canEdit && !locked;
@@ -385,11 +394,11 @@ function FiscalBudgetPage() {
         <table className="doc-table">
           <tbody>
             {statement.revenue.map((r) => (
-              <tr key={r.account} data-pdf-break><td className="text-start">{accountName(accounts, r.account)}</td><td>{money(r.amount)}</td></tr>
+              <tr key={r.account} data-pdf-break><td className="text-start">{accountLabel(r.account)}</td><td>{money(r.amount)}</td></tr>
             ))}
             <tr className="doc-total" data-pdf-break><td className="text-start">إجمالي الإيرادات</td><td>{money(statement.totalRevenue)}</td></tr>
             {statement.expenses.map((r) => (
-              <tr key={r.account} data-pdf-break><td className="text-start">{accountName(accounts, r.account)}</td><td>({money(r.amount)})</td></tr>
+              <tr key={r.account} data-pdf-break><td className="text-start">{accountLabel(r.account)}</td><td>({money(r.amount)})</td></tr>
             ))}
             <tr className="doc-total" data-pdf-break><td className="text-start">إجمالي المصروفات</td><td>({money(statement.totalExpenses)})</td></tr>
             <tr className="doc-total" data-pdf-break><td className="text-start">{statement.net >= 0 ? "صافي الربح" : "صافي الخسارة"}</td><td>{money(Math.abs(statement.net))}</td></tr>

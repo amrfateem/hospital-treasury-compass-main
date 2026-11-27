@@ -1,35 +1,30 @@
 import { Link } from "@tanstack/react-router";
 import { ExternalLink } from "lucide-react";
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { EmptyRow, HeadRow, TableCard, Td, Th } from "@/components/hospital/kit";
 import { findDepartment } from "@/lib/hospital/constants";
 import { dateLabel, money } from "@/lib/hospital/format";
+import { getAccountLedger } from "@/lib/hospital/journal.functions";
 import {
-  accountLedger,
   accountName,
-  buildJournal,
   chartOfAccounts,
   ENTRY_SOURCE_LABELS,
   GROUPS,
   sourceRoute,
   type JournalEntry,
 } from "@/lib/hospital/ledger";
-import { dbForBranch } from "@/lib/hospital/branches";
 import { useHospitalDB } from "@/lib/hospital/store";
 import { cn } from "@/lib/utils";
 
-/** The whole journal up to `asOf`, recomputed when records change. */
-export function useJournal(asOf: string, branch = "all") {
+/** The chart of accounts and its display names (small document only). */
+export function useAccounts() {
   const db = useHospitalDB();
-  const entries = useMemo(
-    () => buildJournal(dbForBranch(db, branch), asOf),
-    [db.patientInvoices, db.supplierInvoices, db.transactions, db.transfers, db.assets, db.cashboxes, db.lists, db.eInvoices, db.journalEntries, db.creditCharges, db.creditAccounts, db.customAccounts, db.advances, asOf, branch], // eslint-disable-line react-hooks/exhaustive-deps
-  );
   const accounts = useMemo(() => chartOfAccounts(db), [db.cashboxes, db.lists, db.creditAccounts, db.customAccounts]); // eslint-disable-line react-hooks/exhaustive-deps
-  return { entries, accounts, name: (code: string) => accountName(accounts, code) };
+  return { accounts, name: (code: string) => accountName(accounts, code) };
 }
 
 interface DrillTarget {
@@ -42,13 +37,13 @@ interface DrillTarget {
 const DrillCtx = createContext<{ open: (t: DrillTarget) => void; openEntry: (e: JournalEntry) => void } | null>(null);
 
 /** Wraps a report so any amount can open its account ledger, then the entry behind it. */
-export function DrillProvider({ entries, children }: { entries: JournalEntry[]; children: ReactNode }) {
+export function DrillProvider({ children }: { children: ReactNode }) {
   const [target, setTarget] = useState<DrillTarget | null>(null);
   const [entry, setEntry] = useState<JournalEntry | null>(null);
   return (
     <DrillCtx.Provider value={{ open: setTarget, openEntry: setEntry }}>
       {children}
-      <AccountSheet entries={entries} target={target} onClose={() => setTarget(null)} onEntry={setEntry} />
+      <AccountSheet target={target} onClose={() => setTarget(null)} onEntry={setEntry} />
       <EntryDialog entry={entry} onClose={() => setEntry(null)} />
     </DrillCtx.Provider>
   );
@@ -84,22 +79,30 @@ export function DrillAmount({
 }
 
 function AccountSheet({
-  entries,
   target,
   onClose,
   onEntry,
 }: {
-  entries: JournalEntry[];
   target: DrillTarget | null;
   onClose: () => void;
   onEntry: (e: JournalEntry) => void;
 }) {
   const db = useHospitalDB();
-  const accounts = useMemo(() => chartOfAccounts(db), [db]);
-  const r = useMemo(
-    () => (target ? accountLedger(entries, target.account, target.from, target.to, target.costCenter) : null),
-    [entries, target],
-  );
+  const { accounts } = useAccounts();
+  // The lines behind one amount are fetched when the sheet opens, not shipped with the report.
+  const { data: r, isFetching } = useQuery({
+    queryKey: ["account-ledger", target?.account, target?.from, target?.to, target?.costCenter],
+    queryFn: () =>
+      getAccountLedger({
+        data: {
+          account: target!.account,
+          from: target!.from,
+          to: target!.to,
+          ...(target?.costCenter ? { costCenter: target.costCenter } : {}),
+        },
+      }),
+    enabled: !!target,
+  });
   const title = target ? target.title ?? (GROUPS[target.account]?.name ?? accountName(accounts, target.account)) : "";
   return (
     <Sheet open={!!target} onOpenChange={(o) => !o && onClose()}>
@@ -112,6 +115,9 @@ function AccountSheet({
             {" — اضغط أي سطر لفتح القيد ومستنده."}
           </SheetDescription>
         </SheetHeader>
+        {!r && isFetching && (
+          <p className="px-4 pb-6 text-sm text-muted-foreground">جارٍ تحضير القيود…</p>
+        )}
         {r && (
           <div className="space-y-3 px-4 pb-6">
             <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">

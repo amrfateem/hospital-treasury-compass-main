@@ -1,16 +1,18 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { BadgePercent, CheckCircle2, HandCoins, Receipt, TrendingUp, TriangleAlert, Undo2, Wallet } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { StatCard } from "@/components/hospital/ui";
 import { DeptSelect } from "@/components/hospital/kit";
 import { RangePicker, thisMonth, type Range } from "@/components/hospital/accounting/RangePicker";
-import { useJournal } from "@/components/hospital/accounting/drill";
 import { detailView, groupView, ReportShell, SelectFilter, TopCard } from "@/components/hospital/reports/ReportKit";
 import { findDepartment } from "@/lib/hospital/constants";
 import { dateLabel, int, money } from "@/lib/hospital/format";
-import { revenueExpenseReport } from "@/lib/hospital/income-expense";
 import { revenueReport, type RevenueLine } from "@/lib/hospital/reports";
-import { useHospitalDB } from "@/lib/hospital/store";
+
+type reportShape = ReturnType<typeof revenueReport>;
+import { getRevenueReport } from "@/lib/hospital/reports.functions";
+import { useHospitalDB, useHospitalSession } from "@/lib/hospital/store";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/revenue-reports")({
@@ -32,12 +34,24 @@ function RevenueReportsPage() {
   const [range, setRange] = useState<Range>(thisMonth);
   const [department, setDepartment] = useState("all");
   const [method, setMethod] = useState("all");
-  const r = useMemo(() => revenueReport(db, { ...range, department, method }), [db, range, department, method]);
-  const { entries, accounts } = useJournal(range.to);
-  const ledgerRevenue = useMemo(
-    () => revenueExpenseReport(entries, accounts, range.from, range.to, (id) => findDepartment(db.departments, id).name).revenue.total,
-    [entries, accounts, range.from, range.to, db.departments],
-  );
+  const { version } = useHospitalSession();
+  const { data } = useQuery({
+    queryKey: ["revenue-report", version, range.from, range.to, department, method],
+    queryFn: () => getRevenueReport({ data: { from: range.from, to: range.to, department, method } }),
+  });
+  const r: reportShape = data?.report ?? {
+    lines: [],
+    refunds: [],
+    collections: [],
+    totals: { count: 0, gross: 0, discount: 0, net: 0, insurer: 0, paid: 0, remaining: 0, refunds: 0, netAfterRefunds: 0, collections: 0 },
+    byDepartment: [],
+    byService: [],
+    byDoctor: [],
+    byMethod: [],
+    byCashier: [],
+    byDay: [],
+  };
+  const ledgerRevenue = data?.ledgerRevenue ?? 0;
   const filtered = department !== "all" || method !== "all";
   const t = r.totals;
   const views = [

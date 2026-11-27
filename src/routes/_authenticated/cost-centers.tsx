@@ -1,21 +1,20 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { FileDown, ListTree, PieChart, Share2, TrendingDown, TrendingUp, Trophy } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { DrillProvider, useDrill, useJournal } from "@/components/hospital/accounting/drill";
-import { costCenterLines, ENTRY_SOURCE_LABELS, typeOf } from "@/lib/hospital/ledger";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DrillProvider, useAccounts, useDrill } from "@/components/hospital/accounting/drill";
+import { ENTRY_SOURCE_LABELS, typeOf } from "@/lib/hospital/ledger";import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DeptBadge, PageHeader, StatCard } from "@/components/hospital/ui";
 import { EmptyRow, FilterBar, HeadRow, MonthYearPicker, TableCard, Td, Th, usePdfExport } from "@/components/hospital/kit";
 import { OfficialDocument, SignatureBlock } from "@/components/hospital/OfficialDocument";
 import { findDepartment } from "@/lib/hospital/constants";
-import { allocateSharedCosts, costCenters } from "@/lib/hospital/finance";
-import { dbForBranch } from "@/lib/hospital/branches";
 import { BranchSelect } from "@/components/hospital/BranchSelect";
 import { dateLabel, int, isoDate, lastDayOfPeriod, money, monthLabel, periodOf } from "@/lib/hospital/format";
-import { useHospitalDB } from "@/lib/hospital/store";
+import { getCostCenterLines, getCostCenters } from "@/lib/hospital/reports.functions";
+import { useHospitalDB, useHospitalSession } from "@/lib/hospital/store";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/cost-centers")({
@@ -37,36 +36,34 @@ export const Route = createFileRoute("/_authenticated/cost-centers")({
 
 function CostCentersPage() {
   const db = useHospitalDB();
+  const { version } = useHospitalSession();
   const [mode, setMode] = useState<"month" | "year">("month");
   const [period, setPeriod] = useState(() => periodOf(new Date()));
   const pdf = usePdfExport();
   const prefix = mode === "year" ? period.slice(0, 4) : period;
   const label = mode === "year" ? `سنة ${int(Number(prefix))}` : `شهر ${monthLabel(prefix)}`;
   const [branch, setBranch] = useState("all");
-  const r = useMemo(() => {
-    const b = dbForBranch(db, branch);
-    return costCenters(
-      {
-        invoices: b.patientInvoices,
-        supplierInvoices: b.supplierInvoices,
-        transactions: b.transactions,
-        assets: b.assets,
-      },
-      prefix,
-      db.departments.map((d) => d.id),
-    );
-  }, [db.patientInvoices, db.supplierInvoices, db.transactions, db.assets, db.departments, db.cashboxes, prefix, branch]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { data } = useQuery({
+    queryKey: ["cost-centers", version, prefix, branch],
+    queryFn: () => getCostCenters({ data: { prefix, branch } }),
+  });
+  const r = data ?? {
+    rows: [],
+    totals: { revenue: 0, expenses: 0, profit: 0, depreciation: 0 },
+    mostProfitable: null,
+    highestExpense: null,
+    alloc: { rows: [], pool: 0 },
+  };
+  const shared = useMemo(
+    () => new Set(db.departments.filter((d) => d.group === "admin" || d.group === "services" || d.id === "general").map((d) => d.id)),
+    [db.departments],
+  );
   const name = (id: string) => findDepartment(db.departments, id).name;
   const [allocate, setAllocate] = useState(false);
   const [drill, setDrill] = useState<string | null>(null);
   const from = mode === "year" ? `${prefix}-01-01` : `${prefix}-01`;
   const to = mode === "year" ? `${prefix}-12-31` : lastDayOfPeriod(prefix);
-  const journal = useJournal(to);
-  const shared = useMemo(
-    () => new Set(db.departments.filter((d) => d.group === "admin" || d.group === "services" || d.id === "general").map((d) => d.id)),
-    [db.departments],
-  );
-  const alloc = useMemo(() => allocateSharedCosts(r.rows, shared), [r.rows, shared]);
+  const alloc = r.alloc;
   const allocOf = (dept: string) => alloc.rows.find((x) => x.dept === dept);
   const maxRevenue = Math.max(1, ...r.rows.map((x) => Math.max(x.revenue, x.expenses)));
 
@@ -197,7 +194,7 @@ function CostCentersPage() {
         التحويلات بين الخزائن وتغذية النثريات لا تُحسب تكلفة — التكلفة تُحسب فقط عند الصرف الفعلي.
       </p>
 
-      <DrillProvider entries={journal.entries}>
+      <DrillProvider>
         <CostCenterSheet dept={drill} from={from} to={to} onClose={() => setDrill(null)} />
       </DrillProvider>
 
@@ -243,8 +240,12 @@ function CostCentersPage() {
 function CostCenterSheet({ dept, from, to, onClose }: { dept: string | null; from: string; to: string; onClose: () => void }) {
   const db = useHospitalDB();
   const { openEntry } = useDrill();
-  const { entries, name } = useJournal(to);
-  const lines = useMemo(() => (dept ? costCenterLines(entries, dept, from, to) : []), [entries, dept, from, to]);
+  const { accounts, name } = useAccounts();
+  const { data: lines = [] } = useQuery({
+    queryKey: ["cost-center-lines", dept, from, to],
+    queryFn: () => getCostCenterLines({ data: { dept: dept!, from, to } }),
+    enabled: !!dept,
+  });
   const rev = lines.filter((l) => typeOf(l.line.account) === "revenue").reduce((s, l) => s + l.line.credit - l.line.debit, 0);
   const exp = lines.filter((l) => typeOf(l.line.account) === "expense").reduce((s, l) => s + l.line.debit - l.line.credit, 0);
   return (

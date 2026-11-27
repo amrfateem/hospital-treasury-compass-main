@@ -11,7 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader, StatCard } from "@/components/hospital/ui";
 import { DeptSelect, EmptyRow, FieldRow, FilterBar, HeadRow, Pager, TableCard, Td, Th, usePaged } from "@/components/hospital/kit";
 import { RangePicker, thisMonth, type Range } from "@/components/hospital/accounting/RangePicker";
-import { useJournal } from "@/components/hospital/accounting/drill";
+import { useAccounts } from "@/components/hospital/accounting/drill";
 import { findDepartment } from "@/lib/hospital/constants";
 import { dateLabel, int, isoDate, money } from "@/lib/hospital/format";
 import { ACCOUNT_TYPE_LABELS, GROUPS, isControlled, type Account } from "@/lib/hospital/ledger";
@@ -53,7 +53,7 @@ function JournalPage() {
   const [range, setRange] = useState<Range>(thisMonth());
   const [editing, setEditing] = useState<ManualJournalEntry | "new" | null>(null);
   const canEdit = useCan("accounting", "add");
-  const { accounts, name } = useJournal(range.to);
+  const { accounts, name } = useAccounts();
   const list = useMemo(
     () => db.journalEntries.filter((e) => e.date >= range.from && e.date <= range.to).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt),
     [db.journalEntries, range],

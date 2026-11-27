@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { FileDown, Gem, Pencil, Plus, TrendingDown, TrendingUp, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,12 +10,11 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { PageHeader, StatCard } from "@/components/hospital/ui";
 import { DocInfoGrid, FieldRow, HeadRow, TableCard, Td, Th, YEARS, usePdfExport } from "@/components/hospital/kit";
 import { OfficialDocument, SignatureBlock } from "@/components/hospital/OfficialDocument";
-import { useJournal } from "@/components/hospital/accounting/drill";
 import { findDepartment } from "@/lib/hospital/constants";
 import { dateLabel, egp, int, isoDate, money, monthName } from "@/lib/hospital/format";
-import { typeOf } from "@/lib/hospital/ledger";
 import { canSpendDirectly } from "@/lib/hospital/permissions";
-import { DEFAULT_PROFIT_POLICY, distributeProfit, policyProblem, yearProfit, type ProfitPolicy } from "@/lib/hospital/profits";
+import { DEFAULT_PROFIT_POLICY, distributeProfit, policyProblem, type ProfitPolicy } from "@/lib/hospital/profits";
+import { getYearProfit } from "@/lib/hospital/reports.functions";
 import { saveProfitPolicy, useHospitalDB, useHospitalSession } from "@/lib/hospital/store";
 import { cn } from "@/lib/utils";
 
@@ -36,12 +36,15 @@ const pct = (part: number, whole: number) => (whole ? `${money((part / whole) * 
 
 function ProfitsPage() {
   const db = useHospitalDB();
-  const { me } = useHospitalSession();
+  const { me, version } = useHospitalSession();
   const [year, setYear] = useState(() => new Date().getFullYear());
   const [editing, setEditing] = useState<ProfitPolicy | null>(null);
   const pdf = usePdfExport();
-  const { entries } = useJournal(`${year}-12-31`);
-  const p = useMemo(() => yearProfit(entries, year, typeOf), [entries, year]);
+  const { data: profitData } = useQuery({
+    queryKey: ["year-profit", version, year],
+    queryFn: () => getYearProfit({ data: { year } }),
+  });
+  const p = profitData ?? { monthly: [], byCenter: [], total: { revenue: 0, expense: 0, net: 0 } };
   const policy = db.profitPolicies.find((x) => x.year === year) ?? DEFAULT_PROFIT_POLICY(year);
   const saved = db.profitPolicies.some((x) => x.year === year);
   const dist = distributeProfit(p.total.net, policy);

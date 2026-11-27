@@ -40,8 +40,162 @@ export const getPaymentsReport = createServerFn({ method: "POST" })
     };
   });
 
-/** Monthly and annual closing for the chosen period, computed from the server's ledger. */
-export const getClosing = createServerFn({ method: "POST" })
+/** Statement building for a branch and period: the pages no longer hold the 40 MB journal. */
+export const getFinancialStatements = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        from: z.string().max(10),
+        to: z.string().max(10),
+        branch: z.string().max(60),
+        center: z.string().max(60).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const [{ buildJournal, incomeStatement, balanceSheet, trialBalance, dailyCashFlow }, { dbForBranch }] =
+      await Promise.all([import("./ledger"), import("./branches")]);
+    const { db } = await board(context.me);
+    const entries = buildJournal(dbForBranch(db, data.branch), data.to);
+    // The balance sheet is always consolidated: cash moves between branches as transfers.
+    const all = data.branch === "all" ? entries : buildJournal(db, data.to);
+    return {
+      income: incomeStatement(entries, data.from, data.to, data.center),
+      balance: balanceSheet(all, data.to),
+      trial: trialBalance(entries, data.from, data.to),
+      cash: dailyCashFlow(entries, data.from, data.to),
+    };
+  });
+
+/** Cost-center profitability (with the optional shared-cost allocation) for one period. */
+export const getCostCenters = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ prefix: z.string().max(10), branch: z.string().max(60) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const [{ costCenters, allocateSharedCosts }, { dbForBranch }] = await Promise.all([
+      import("./finance"),
+      import("./branches"),
+    ]);
+    const { db } = await board(context.me);
+    const b = dbForBranch(db, data.branch);
+    const report = costCenters(
+      {
+        invoices: b.patientInvoices,
+        supplierInvoices: b.supplierInvoices,
+        transactions: b.transactions,
+        assets: b.assets,
+      },
+      data.prefix,
+      db.departments.map((d) => d.id),
+    );
+    const shared = new Set(
+      db.departments.filter((d) => d.group === "admin" || d.group === "services" || d.id === "general").map((d) => d.id),
+    );
+    return { ...report, alloc: allocateSharedCosts(report.rows, shared) };
+  });
+
+/** The revenue and expense lines of one cost centre (its drill-down sheet). */
+export const getCostCenterLines = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ dept: z.string().max(60), from: z.string().max(10), to: z.string().max(10) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const [{ buildJournal, costCenterLines }, { dbForBranch }] = await Promise.all([
+      import("./ledger"),
+      import("./branches"),
+    ]);
+    const { db } = await board(context.me);
+    return costCenterLines(buildJournal(dbForBranch(db, "all"), data.to), data.dept, data.from, data.to);
+  });
+
+/** The year's profit split by month and cost centre (same numbers as the income statement). */
+export const getYearProfit = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((d: unknown) => z.object({ year: z.number().int().min(2000).max(2100) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const [{ buildJournal, typeOf }, { yearProfit }, { dbForBranch }] = await Promise.all([
+      import("./ledger"),
+      import("./profits"),
+      import("./branches"),
+    ]);
+    const { db } = await board(context.me);
+    const entries = buildJournal(dbForBranch(db, "all"), `${data.year}-12-31`);
+    return yearProfit(entries, data.year, typeOf);
+  });
+
+/** Revenue report for a period (its detail lines included), with the ledger cross-check. */
+export const getRevenueReport = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        from: z.string().max(10),
+        to: z.string().max(10),
+        department: z.string().max(60),
+        method: z.string().max(60),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const [{ revenueReport }, { revenueExpenseReport }, { buildJournal, chartOfAccounts }, { dbForBranch }] =
+      await Promise.all([import("./reports"), import("./income-expense"), import("./ledger"), import("./branches")]);
+    const { db } = await board(context.me);
+    const branch = dbForBranch(db, "all");
+    const entries = buildJournal(branch, data.to);
+    const accounts = chartOfAccounts(db);
+    return {
+      report: revenueReport(db, { from: data.from, to: data.to, department: data.department, method: data.method }),
+      ledgerRevenue: revenueExpenseReport(entries, accounts, data.from, data.to, (id) => id).revenue.total,
+    };
+  });
+
+/** Income, expenses and petty spending by account and centre, plus its two cross-checks. */
+export const getRevenueExpenses = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((d: unknown) => z.object({ from: z.string().max(10), to: z.string().max(10) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const [{ revenueExpenseReport }, { buildJournal, chartOfAccounts, incomeStatement, dailyCashFlow }, { dbForBranch }, { findDepartment }] =
+      await Promise.all([
+        import("./income-expense"),
+        import("./ledger"),
+        import("./branches"),
+        import("./constants"),
+      ]);
+    const { db } = await board(context.me);
+    const entries = buildJournal(dbForBranch(db, "all"), data.to);
+    return {
+      report: revenueExpenseReport(entries, chartOfAccounts(db), data.from, data.to, (id) =>
+        findDepartment(db.departments, id).name,
+      ),
+      income: incomeStatement(entries, data.from, data.to),
+      cash: dailyCashFlow(entries, data.from, data.to),
+    };
+  });
+
+/** Actual results behind a fiscal budget: this year, last year, and the income statement. */
+export const getFiscalBudgetActuals = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((d: unknown) => z.object({ year: z.number().int().min(2000).max(2100) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const [{ buildJournal, typeOf, incomeStatement }, { yearProfit }, { dbForBranch }] = await Promise.all([
+      import("./ledger"),
+      import("./profits"),
+      import("./branches"),
+    ]);
+    const { db } = await board(context.me);
+    const entries = buildJournal(dbForBranch(db, "all"), `${data.year}-12-31`);
+    return {
+      actual: yearProfit(entries, data.year, typeOf),
+      prevActual: yearProfit(entries, data.year - 1, typeOf),
+      statement: incomeStatement(entries, `${data.year}-01-01`, `${data.year}-12-31`),
+    };
+  });
+
+/** Monthly and annual closing for the chosen period, computed from the server's ledger. */export const getClosing = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) => z.object({ period: z.string().max(10), year: z.number().int().min(2000).max(2100) }).parse(d))
   .handler(async ({ data, context }) => {
