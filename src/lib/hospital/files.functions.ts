@@ -6,6 +6,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAuth } from "./auth-middleware";
+import { textId } from "./id-schema";
 import type { StoredFile } from "./files.server";
 
 export type { StoredFile };
@@ -64,7 +65,7 @@ export const listFiles = createServerFn({ method: "POST" })
 
 export const deleteStoredFile = createServerFn({ method: "POST" })
   .middleware([requireAuth])
-  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .inputValidator((d: unknown) => z.object({ id: textId }).parse(d))
   .handler(async ({ data, context }) => {
     const { remove } = await import("./files.server");
     remove(context.me, data.id);

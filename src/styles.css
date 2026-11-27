@@ -485,6 +485,8 @@
   html {
     /* Keep the page scrollbar in place when Radix locks scrolling for a menu/dialog. */
     overflow-y: scroll;
+    /* A dropdown or dialog near the edge must never scroll the page sideways. */
+    overflow-x: clip;
     scrollbar-gutter: stable;
   }
   body {

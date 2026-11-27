@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAuth } from "@/lib/hospital/auth-middleware";
+import { textId } from "@/lib/hospital/id-schema";
 import { can } from "@/lib/hospital/permissions";
 import { patientMoney, type PatientMoney } from "@/lib/hospital/patient-money";
 
@@ -10,15 +11,17 @@ import { patientMoney, type PatientMoney } from "@/lib/hospital/patient-money";
  */
 export const getPatientMoney = createServerFn({ method: "POST" })
   .middleware([requireAuth])
-  .inputValidator((d: unknown) => z.object({ ids: z.array(z.string().uuid()).max(200) }).parse(d))
+  .inputValidator((d: unknown) => z.object({ ids: z.array(textId).max(200) }).parse(d))
   .handler(async ({ data, context }): Promise<Record<string, PatientMoney>> => {
     const me = context.me;
     if (!can(me, "patients", "view") && !can(me, "billing", "view"))
       throw new Error("ليست لديك صلاحية لهذه العملية.");
     if (!data.ids.length) return {};
     const { readState } = await import("@/lib/hospital/state.server");
+    const { viewFor } = await import("@/lib/hospital/ops");
     const { db } = await readState();
-    return patientMoney(db, data.ids);
+    // Desk staff must not see other desks' collections; viewFor already redacts them.
+    return patientMoney(viewFor(db, me), data.ids);
   });
 
 export interface Debtor extends PatientMoney {
@@ -36,7 +39,9 @@ export const getPatientDebtors = createServerFn({ method: "POST" })
     if (!can(me, "patients", "view") && !can(me, "billing", "view"))
       throw new Error("ليست لديك صلاحية لهذه العملية.");
     const { readState } = await import("@/lib/hospital/state.server");
-    const { db } = await readState();
+    const { viewFor } = await import("@/lib/hospital/ops");
+    const { db: full } = await readState();
+    const db = viewFor(full, me);
     const accounts = db.creditAccounts.filter((a) => a.id.startsWith("pt-") && a.patientId);
     const money = patientMoney(db, accounts.map((a) => a.patientId!));
     const mrn = new Map<string, string>();

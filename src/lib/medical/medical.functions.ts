@@ -7,6 +7,7 @@ import { z } from "zod";
 import { all, get, nextCounter, run, transaction } from "@/lib/local/db.server";
 import { requireAuth } from "@/lib/hospital/auth-middleware";
 import { requireLevel } from "@/lib/hospital/access";
+import { textId } from "@/lib/hospital/id-schema";
 import { labComplete, type Appointment, type LabOrder, type Patient, type Visit } from "./model";
 
 const text = (max = 500) => z.string().max(max).nullable().transform((v) => (v && v.trim() ? v.trim() : null));
@@ -174,7 +175,7 @@ export const findPatientsForBooking = createServerFn({ method: "POST" })
 
 export const getPatientFile = createServerFn({ method: "POST" })
   .middleware([requireAuth])
-  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .inputValidator((d: unknown) => z.object({ id: textId }).parse(d))
   .handler(async ({ data, context }) => {
     await requireLevel(context, "patients", "view");
     const patient = get<PatientRow>("SELECT * FROM patients WHERE id = ?", data.id);
@@ -204,7 +205,7 @@ export const getPatientFile = createServerFn({ method: "POST" })
   });
 
 const PatientSchema = z.object({
-  id: z.string().uuid().optional(),
+  id: textId.optional(),
   fullName: z.string().trim().min(2).max(120),
   nationalId: z.string().regex(/^\d{14}$/).nullable(),
   birthDate: isoDate.nullable(),
@@ -316,8 +317,8 @@ export const saveVisit = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
     z
       .object({
-        id: z.string().uuid().optional(),
-        patientId: z.string().uuid(),
+        id: textId.optional(),
+        patientId: textId,
         visitDate: isoDate,
         department: z.string().max(60),
         doctorId: z.string().max(64).nullable(),
@@ -410,8 +411,8 @@ export const saveAppointment = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
     z
       .object({
-        id: z.string().uuid().optional(),
-        patientId: z.string().uuid(),
+        id: textId.optional(),
+        patientId: textId,
         doctorId: z.string().max(64).nullable(),
         department: z.string().max(60),
         startsAt: z.string().datetime({ offset: true }),
@@ -488,7 +489,7 @@ export const saveAppointment = createServerFn({ method: "POST" })
 export const setAppointmentStatus = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) =>
-    z.object({ id: z.string().uuid(), status: z.enum(["booked", "arrived", "done", "cancelled", "no_show"]) }).parse(d),
+    z.object({ id: textId, status: z.enum(["booked", "arrived", "done", "cancelled", "no_show"]) }).parse(d),
   )
   .handler(async ({ data, context }) => {
     await requireLevel(context, "appointments", "add");
@@ -534,8 +535,8 @@ export const saveLabOrder = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
     z
       .object({
-        id: z.string().uuid().optional(),
-        patientId: z.string().uuid(),
+        id: textId.optional(),
+        patientId: textId,
         doctorId: z.string().max(64).nullable(),
         tests: z.array(LabTestSchema).min(1).max(60),
         notes: text(1000),
