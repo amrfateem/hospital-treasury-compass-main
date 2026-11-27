@@ -3,7 +3,7 @@
  * Every server function talks to this module; the browser never opens it.
  */
 import { DatabaseSync, type StatementSync } from "node:sqlite";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { dataDir, dbFile } from "./paths.server";
 import { prepareDatabaseFile } from "./recovery.server";
@@ -231,6 +231,10 @@ export function db(): DatabaseSync {
     prepareDatabaseFile();
   } catch (e) {
     console.error("[alrahma] database check failed", e);
+    // Never carry on into a brand-new empty database when the real file could not be restored:
+    // the app would look healthy and every entry would go into a file nobody planned to use.
+    if (!existsSync(dbFile()))
+      throw new Error("تعذّر فتح قاعدة البيانات ولا توجد نسخة احتياطية لاستعادتها.");
   }
   const d = new DatabaseSync(dbFile());
   d.exec("PRAGMA journal_mode = WAL");

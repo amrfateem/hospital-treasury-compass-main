@@ -1,7 +1,7 @@
 import { existsSync, statSync, unlinkSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { randomBytes, randomUUID } from "node:crypto";
-import { all, filesDir, get, run } from "@/lib/local/db.server";
+import { all, filesDir, get, run, transaction } from "@/lib/local/db.server";
 import { requireLevel } from "./access";
 import type { Me } from "./me";
 import type { Section } from "./permissions";
@@ -69,8 +69,8 @@ export function confirmUpload(
   if (!data.path.startsWith(`${data.ownerKind}/${data.ownerId}/`)) throw new Error("مسار ملف غير صحيح.");
   const full = safeFilePath(data.path);
   if (!existsSync(full) || statSync(full).size < 1) throw new Error("لم يكتمل رفع الملف.");
-  if (data.replace) {
-    const old = data.refId
+  const old = data.replace
+    ? data.refId
       ? all<{ id: string; path: string }>(
           "SELECT id, path FROM stored_files WHERE owner_kind = ? AND owner_id = ? AND kind = ? AND ref_id = ?",
           data.ownerKind,
@@ -83,32 +83,39 @@ export function confirmUpload(
           data.ownerKind,
           data.ownerId,
           data.kind,
-        );
-    for (const f of old) {
-      try {
-        unlinkSync(safeFilePath(f.path));
-      } catch {
-        /* missing */
-      }
-      run("DELETE FROM stored_files WHERE id = ?", f.id);
+        )
+    : [];
+  const id = randomUUID();
+  // Replace the row set in one transaction: a crash mid-replace must not leave the contract's
+  // old row deleted with the new one missing.
+  transaction(() => {
+    if (data.replace) {
+      for (const f of old) run("DELETE FROM stored_files WHERE id = ?", f.id);
+    }
+    run(
+      `INSERT INTO stored_files (id, owner_kind, owner_id, kind, ref_id, path, file_name, mime_type, size_bytes, uploaded_by, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id,
+      data.ownerKind,
+      data.ownerId,
+      data.kind,
+      data.refId,
+      data.path,
+      data.fileName,
+      data.mimeType,
+      data.size,
+      me.id,
+      new Date().toISOString(),
+    );
+  });
+  // Old files leave the disk only after their rows are gone.
+  for (const f of old) {
+    try {
+      unlinkSync(safeFilePath(f.path));
+    } catch {
+      /* missing */
     }
   }
-  const id = randomUUID();
-  run(
-    `INSERT INTO stored_files (id, owner_kind, owner_id, kind, ref_id, path, file_name, mime_type, size_bytes, uploaded_by, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    id,
-    data.ownerKind,
-    data.ownerId,
-    data.kind,
-    data.refId,
-    data.path,
-    data.fileName,
-    data.mimeType,
-    data.size,
-    me.id,
-    new Date().toISOString(),
-  );
   return { id };
 }
 

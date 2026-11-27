@@ -30,7 +30,9 @@ export async function initRuntime() {
     }
   }
   const { startBackups } = await import("./backup.server");
-  await startBackups();
+  // The first backup of the day reads the whole database; starting it a minute late keeps the
+  // first device's login fast instead of competing with it.
+  setTimeout(() => void startBackups(), 60_000);
 
   const shutdown = () => {
     stopMdns?.();

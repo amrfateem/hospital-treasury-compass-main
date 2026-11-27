@@ -16,7 +16,7 @@ async function afterOp(op: string, args: unknown, before: HospitalDB) {
   if (!a.approve) return;
   const req = before.patientDeleteRequests.find((r) => r.id === a.id);
   if (!req) return;
-  const [{ all, run }, { unlinkSync }, { safeFilePath }] = await Promise.all([
+  const [{ all, run, transaction }, { unlinkSync }, { safeFilePath }] = await Promise.all([
     import("@/lib/local/db.server"),
     import("node:fs"),
     import("@/lib/hospital/files.server"),
@@ -25,15 +25,19 @@ async function afterOp(op: string, args: unknown, before: HospitalDB) {
     "SELECT id, path FROM stored_files WHERE owner_kind = 'patient' AND owner_id = ?",
     req.patientId,
   );
+  // The rows go in one transaction; the files leave afterwards, so a crash never leaves rows
+  // deleted while a second copy of the same rows is still committed.
+  transaction(() => {
+    for (const f of files) run("DELETE FROM stored_files WHERE id = ?", f.id);
+    run("DELETE FROM patients WHERE id = ?", req.patientId);
+  });
   for (const f of files) {
     try {
       unlinkSync(safeFilePath(f.path));
     } catch {
       /* missing file is fine */
     }
-    run("DELETE FROM stored_files WHERE id = ?", f.id);
   }
-  run("DELETE FROM patients WHERE id = ?", req.patientId);
 }
 
 /** Whether an op with this audit id was already saved (recent log in the document, else the full log). */
