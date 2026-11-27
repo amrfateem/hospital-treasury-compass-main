@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AlarmClock, Building2, FileDown, HandCoins, Pencil, Plus, ReceiptText, Trash2, UserRound, Wallet } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -13,7 +14,8 @@ import { PageHeader, StatCard } from "@/components/hospital/ui";
 import { BoxSelect, DeptSelect, EmptyRow, FieldRow, FilterBar, HeadRow, MethodSelect, Pager, SearchBox, TableCard, Td, Th, matches, usePaged, usePdfExport } from "@/components/hospital/kit";
 import { OfficialDocument, SignatureBlock } from "@/components/hospital/OfficialDocument";
 import { GENERAL_DEPT_ID } from "@/lib/hospital/constants";
-import { accountSummary, collectionsOf, creditStatement, dueSchedule, makeInstallments, type AccountSummary } from "@/lib/hospital/credit";
+import { accountSummary, makeInstallments, type AccountSummary } from "@/lib/hospital/credit";
+import { getCreditAccount, getReceivables } from "@/lib/hospital/receipts.functions";
 import { dateLabel, egp, int, isoDate, money } from "@/lib/hospital/format";
 import {
   collectCredit,
@@ -25,6 +27,7 @@ import {
   saveCreditCharge,
   useCan,
   useHospitalDB,
+  useHospitalSession,
 } from "@/lib/hospital/store";
 import type { CreditAccount } from "@/lib/hospital/model";
 import { cn } from "@/lib/utils";
@@ -47,6 +50,7 @@ type Filter = "all" | "patient" | "company" | "late";
 
 function ReceivablesPage() {
   const db = useHospitalDB();
+  const { version } = useHospitalSession();
   const today = isoDate(new Date());
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
@@ -56,10 +60,11 @@ function ReceivablesPage() {
   const [collecting, setCollecting] = useState<AccountSummary | null>(null);
   const canEdit = useCan("receivables", "add");
 
-  const rows = useMemo(
-    () => db.creditAccounts.map((a) => accountSummary(db, a, today)).sort((a, b) => b.overdue - a.overdue || b.balance - a.balance),
-    [db, today],
-  );
+  const { data } = useQuery({
+    queryKey: ["receivables", version],
+    queryFn: () => getReceivables(),
+  });
+  const rows = data?.rows ?? [];
   const shown = rows.filter(
     (r) =>
       matches(q, r.account.name, r.account.phone, r.account.nationalId) &&
@@ -67,7 +72,7 @@ function ReceivablesPage() {
   );
   const month = today.slice(0, 7);
   const paged = usePaged(shown, `${q}|${filter}`);
-  const collectedMonth = db.transactions.filter((t) => t.source === "collection" && t.date.startsWith(month)).reduce((s, t) => s + t.amount, 0);
+  const collectedMonth = data?.collectedThisMonth ?? 0;
   const totalBal = rows.reduce((s, r) => s + r.balance, 0);
   const totalLate = rows.reduce((s, r) => s + r.overdue, 0);
   const open = rows.find((r) => r.account.id === openId) ?? null;
@@ -345,12 +350,18 @@ function AccountSheet({
   canEdit: boolean;
 }) {
   const db = useHospitalDB();
+  const { version } = useHospitalSession();
   const today = isoDate(new Date());
   const pdf = usePdfExport();
   const a = summary?.account;
-  const st = useMemo(() => (a ? creditStatement(db, a) : null), [db, a]);
-  const sched = useMemo(() => (a ? dueSchedule(db, a, today) : []), [db, a, today]);
-  const cols = useMemo(() => (a ? collectionsOf(db, a.id) : []), [db, a]);
+  const { data: detail } = useQuery({
+    queryKey: ["credit-account", a?.id, version],
+    queryFn: () => getCreditAccount({ data: { id: a!.id } }),
+    enabled: !!a,
+  });
+  const st = detail?.statement ?? null;
+  const sched = detail?.schedule ?? [];
+  const cols = detail?.collections ?? [];
   const charges = a ? db.creditCharges.filter((c) => c.accountId === a.id) : [];
   return (
     <Sheet open={!!summary} onOpenChange={(o) => !o && onClose()}>

@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { BedDouble, LogOut, Plus, Receipt, Trash2, Wallet } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DeptBadge, PageHeader, StatCard } from "@/components/hospital/ui";
@@ -8,8 +9,8 @@ import { EmptyRow, HeadRow, matches, SearchBox, TableCard, Td, Th } from "@/comp
 import { AdmissionAccount } from "@/components/hospital/admissions/AdmissionAccount";
 import { NewAdmissionDialog } from "@/components/hospital/admissions/NewAdmissionDialog";
 import { dateLabel, int, isoDate, money, periodOf } from "@/lib/hospital/format";
-import { admissionBill, depositsOf } from "@/lib/hospital/inpatient";
-import { deleteAdmission, useCan, useHospitalDB } from "@/lib/hospital/store";
+import { getAdmissions } from "@/lib/hospital/receipts.functions";
+import { deleteAdmission, useCan, useHospitalDB, useHospitalSession } from "@/lib/hospital/store";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/admissions")({
@@ -28,6 +29,7 @@ export const Route = createFileRoute("/_authenticated/admissions")({
 
 function AdmissionsPage() {
   const db = useHospitalDB();
+  const { version } = useHospitalSession();
   const canAdd = useCan("billing", "add");
   const [show, setShow] = useState<"open" | "discharged">("open");
   const [query, setQuery] = useState("");
@@ -36,18 +38,18 @@ function AdmissionsPage() {
   const today = isoDate(new Date());
   const month = periodOf(new Date());
 
-  const rows = useMemo(
-    () =>
-      db.admissions
-        .filter((a) => a.status === show && matches(query, a.patientName, a.number, a.patientMrn, a.room))
-        .map((a) => ({ a, bill: admissionBill(a, today), deposits: depositsOf(db.transactions, a.id) }))
-        .sort((x, y) => (show === "open" ? x.a.date.localeCompare(y.a.date) : (y.a.dischargeDate ?? "").localeCompare(x.a.dischargeDate ?? ""))),
-    [db.admissions, db.transactions, show, query, today],
-  );
-  const openOnes = db.admissions.filter((a) => a.status === "open");
-  const held = openOnes.reduce((s, a) => s + depositsOf(db.transactions, a.id), 0);
-  const running = openOnes.reduce((s, a) => s + admissionBill(a, today).patientShare, 0);
-  const outThisMonth = db.admissions.filter((a) => a.status === "discharged" && a.dischargeDate?.startsWith(month)).length;
+  const { data } = useQuery({
+    queryKey: ["admissions", version],
+    queryFn: () => getAdmissions(),
+  });
+  const all = data ?? [];
+  const rows = all
+    .filter(({ admission: a }) => a.status === show && matches(query, a.patientName, a.number, a.patientMrn, a.room))
+    .sort((x, y) => (show === "open" ? x.admission.date.localeCompare(y.admission.date) : (y.admission.dischargeDate ?? "").localeCompare(x.admission.dischargeDate ?? "")));
+  const openOnes = all.filter(({ admission: a }) => a.status === "open");
+  const held = openOnes.reduce((s, r) => s + r.deposits, 0);
+  const running = openOnes.reduce((s, r) => s + r.bill.patientShare, 0);
+  const outThisMonth = all.filter(({ admission: a }) => a.status === "discharged" && a.dischargeDate?.startsWith(month)).length;
 
   return (
     <div className="mx-auto max-w-7xl">
@@ -103,9 +105,8 @@ function AdmissionsPage() {
           </HeadRow>
         </thead>
         <tbody>
-          {rows.map(({ a, bill, deposits }) => {
+          {rows.map(({ admission: a, bill, deposits, invoice: inv }) => {
             const rest = bill.patientShare - deposits;
-            const inv = a.invoiceId ? db.patientInvoices.find((i) => i.id === a.invoiceId) : undefined;
             return (
               <tr key={a.id} className="cursor-pointer border-b last:border-0 hover:bg-muted/50" onClick={() => setCurrent(a.id)}>
                 <Td className="font-mono text-xs">

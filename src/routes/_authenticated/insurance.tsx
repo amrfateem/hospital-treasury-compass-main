@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { BadgePercent, CheckCircle2, Clock, FileDown, RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,10 +30,12 @@ import {
   matches,
   MethodSelect,
   MonthYearPicker,
+  Pager,
   SearchBox,
   TableCard,
   Td,
   Th,
+  usePaged,
   usePdfExport,
 } from "@/components/hospital/kit";
 import { OfficialDocument, SignatureBlock } from "@/components/hospital/OfficialDocument";
@@ -45,8 +48,10 @@ import {
   uncollectInsurer,
   useCan,
   useHospitalDB,
+  useHospitalSession,
   type PatientInvoice,
 } from "@/lib/hospital/store";
+import { getInsuredInvoices } from "@/lib/hospital/receipts.functions";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/insurance")({
@@ -70,6 +75,7 @@ type Status = "all" | "due" | "collected";
 
 function InsurancePage() {
   const db = useHospitalDB();
+  const { version } = useHospitalSession();
   const canAdd = useCan("insurance", "add");
   const canEdit = useCan("insurance");
   const [period, setPeriod] = useState("all");
@@ -79,15 +85,11 @@ function InsurancePage() {
   const [collecting, setCollecting] = useState<PatientInvoice | null>(null);
   const pdf = usePdfExport();
 
-  const all = useMemo(
-    () =>
-      db.patientInvoices
-        .filter((i) => i.payer)
-        .map((i) => ({ inv: i, a: invoiceAmounts(i) }))
-        .filter((r) => r.a.insurerShare > 0)
-        .sort((x, y) => x.inv.date.localeCompare(y.inv.date)),
-    [db.patientInvoices],
-  );
+  const { data } = useQuery({
+    queryKey: ["insured-invoices", version],
+    queryFn: () => getInsuredInvoices(),
+  });
+  const all = data ?? [];
   const inPeriod = all.filter((r) => period === "all" || r.inv.date.startsWith(period));
   const rows = inPeriod.filter(
     (r) =>
@@ -99,6 +101,7 @@ function InsurancePage() {
     list.filter(f).reduce((s, r) => s + r.a.insurerShare, 0);
   const share = sum(inPeriod, () => true);
   const collected = sum(inPeriod, (r) => !!r.inv.insurerPaid);
+  const paged = usePaged(rows, `${period}|${payer}|${status}|${query}`);
   const byPayer = useMemo(() => {
     const m = new Map<string, { count: number; share: number; collected: number; oldest: string }>();
     for (const r of inPeriod) {
@@ -202,7 +205,7 @@ function InsurancePage() {
           </HeadRow>
         </thead>
         <tbody>
-          {rows.map(({ inv, a }) => (
+          {paged.rows.map(({ inv, a }) => (
             <tr key={inv.id} className="border-b last:border-0 hover:bg-muted/50">
               <Td num className="text-right">{dateLabel(inv.date)}</Td>
               <Td className="font-mono text-xs"><span dir="ltr">{inv.number}</span></Td>
@@ -247,6 +250,7 @@ function InsurancePage() {
           {!rows.length && <EmptyRow cols={8} text="لا توجد فواتير على جهات بهذه الفلاتر." />}
         </tbody>
       </TableCard>
+      <Pager page={paged.page} pages={paged.pages} total={paged.total} setPage={paged.setPage} />
 
       <CollectDialog inv={collecting} onClose={() => setCollecting(null)} />
 
