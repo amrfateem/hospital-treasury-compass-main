@@ -622,7 +622,12 @@ export function dispatch<K extends OpName>(name: K, args: OpArgs<K>): boolean {
   lastNow = now;
   const today = isoDate(new Date(now));
   if (MONEY_OPS.has(name)) {
-    void dispatchRemote(name, args);
+    // The server applies it and answers with the saved version; refetch so this screen and the
+    // small document (shifts, reviews, requests) show the result at once.
+    void dispatchRemote(name, args).then((r) => {
+      if (!r.ok) toast.error(r.error);
+      else if (!r.queued) void syncChanges();
+    });
     return true;
   }
   try {
