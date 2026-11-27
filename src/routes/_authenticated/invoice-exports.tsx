@@ -107,6 +107,8 @@ function ExportsPage() {
   });
   const rows = exportData?.invoices ?? [];
   const overflow = (exportData?.total ?? 0) > rows.length;
+  /** The cap only blocks "export everything matching"; a hand-picked subset is fine. */
+  const blocked = overflow && !picked.size;
   const paged = usePaged(rows, f);
   const selection = picked.size ? rows.filter((r) => picked.has(r.id)) : rows;
   const totals = deskTotals(selection);
@@ -312,17 +314,17 @@ function ExportsPage() {
           <section className="ledger-card mb-4 flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <p className="font-semibold">
-                تصدير {picked.size ? `${int(picked.size)} فاتورة مختارة` : `كل الفواتير المطابقة (${int(rows.length)})`}
+                تصدير {picked.size ? `${int(picked.size)} فاتورة مختارة` : `كل الفواتير المطابقة (${int(exportData?.total ?? rows.length)})`}
               </p>
               <p className="text-xs text-muted-foreground">
                 {picked.size ? "ألغِ الاختيار لتصدير كل النتائج." : "اختر فواتير بعينها من الجدول لتصديرها فقط."}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Button onClick={() => exportExcel()} disabled={busy || !selection.length || overflow}>
+              <Button onClick={() => exportExcel()} disabled={busy || !selection.length || blocked}>
                 <FileSpreadsheet /> Excel
               </Button>
-              <Button variant="secondary" onClick={() => exportReport()} disabled={busy || !selection.length || overflow}>
+              <Button variant="secondary" onClick={() => exportReport()} disabled={busy || !selection.length || blocked}>
                 <FileText /> تقرير PDF مجمّع
               </Button>
               <div className="flex items-center gap-1 rounded-md border p-0.5">
@@ -333,7 +335,7 @@ function ExportsPage() {
                     <SelectItem value="a4">A4</SelectItem>
                   </SelectContent>
                 </Select>
-                <Button size="sm" variant="outline" onClick={() => exportReceipts()} disabled={busy || !selection.length || overflow}>
+                <Button size="sm" variant="outline" onClick={() => exportReceipts()} disabled={busy || !selection.length || blocked}>
                   <Printer /> إيصالات PDF
                 </Button>
               </div>
@@ -468,7 +470,14 @@ function ExportsPage() {
             onReport={(e, invs) => exportReport(invs, e.filters, e.number)}
             onReceipts={(e, invs) => exportReceipts(invs, e.filters, false)}
             counts={exportCounts}
-            loadInvoices={(e) => getInvoicesByIds({ data: { ids: e.invoiceIds } })}
+            loadInvoices={async (e) => {
+              // A batch can be larger than one answer allows: read it in slices.
+              const out: PatientInvoice[] = [];
+              for (let i = 0; i < e.invoiceIds.length; i += 5000) {
+                out.push(...(await getInvoicesByIds({ data: { ids: e.invoiceIds.slice(i, i + 5000) } })));
+              }
+              return out;
+            }}
           />
         </TabsContent>
       </Tabs>

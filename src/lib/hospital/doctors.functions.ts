@@ -20,6 +20,32 @@ function labelRule(rule: { mode: "percent" | "fixed"; value: number }, source: s
 const period = z.string().max(10);
 
 /** Every doctor's dues and running account for a period, plus the month's share log. */
+/** The period's doctors' dues, account and share log, built once per person and period. */
+type DoctorPeriod = {
+  rows: {
+    id: string;
+    active: boolean;
+    name: string;
+    specialty: string;
+    departmentName: string;
+    dues: Awaited<ReturnType<typeof import("./finance")["doctorDues"]>>;
+    account: Awaited<ReturnType<typeof import("./finance")["doctorAccount"]>>;
+  }[];
+  totals: { total: number; paid: number; remaining: number; arrears: number; balance: number };
+  shareLog: {
+    key: string;
+    date: string;
+    number: string;
+    patient: string;
+    doctor: string;
+    service: string;
+    how: string;
+    amount: number | null;
+    share: number;
+  }[];
+};
+let periodCache: { key: string; value: DoctorPeriod } | null = null;
+
 export const getDoctorDues = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) =>
@@ -31,77 +57,90 @@ export const getDoctorDues = createServerFn({ method: "POST" })
       import("./search"),
       import("./constants"),
     ]);
-    const { db } = await board(context.me);
-    const invoices = await nets(db);
-    const services = db.lists.services;
-    const rows = db.doctors
-      .filter((d) => matches(data.query, d.name, d.specialty, findDepartment(db.departments, d.department).name))
-      .map((d) => ({
-        id: d.id,
-        active: d.active,
-        dues: doctorDues(d, invoices, db.doctorPayouts, data.period, services),
-        account: doctorAccount(d, invoices, db.doctorPayouts, data.period, services),
-      }))
-      .filter((r) => r.active || r.dues.total || r.dues.paid || Math.abs(r.account.balance) > 0.004);
-    const totals = rows.reduce(
-      (s, r) => ({
-        total: s.total + r.dues.total,
-        paid: s.paid + r.dues.paid,
-        remaining: s.remaining + r.dues.remaining,
-        arrears: s.arrears + r.account.arrears,
-        balance: s.balance + r.account.balance,
-      }),
-      { total: 0, paid: 0, remaining: 0, arrears: 0, balance: 0 },
-    );
-    const shareLog = db.doctors
-      .flatMap((d) =>
-        doctorStatement(d, invoices, data.period, services).flatMap((r) => [
-          ...r.lines.map((l, i) => ({
-            key: `${r.invoice.id}-${d.id}-${i}`,
-            date: r.invoice.date,
-            number: r.invoice.number,
-            patient: r.invoice.patientName,
-            doctor: d.name,
-            service: l.qty > 1 ? `${l.description} ×${int(l.qty)}` : l.description,
-            how: labelRule(l.rule, l.source),
-            amount: l.amount as number | null,
-            share: l.share,
-          })),
-          ...(r.surgery
-            ? [
-                {
-                  key: `${r.invoice.id}-${d.id}-s`,
-                  date: r.invoice.date,
-                  number: r.invoice.number,
-                  patient: r.invoice.patientName,
-                  doctor: d.name,
-                  service: `عمليات ×${int(r.surgeries)}`,
-                  how: r.role === "anesthetist" ? "أتعاب تخدير لكل عملية" : "مبلغ لكل عملية",
-                  amount: null,
-                  share: r.surgery,
-                },
-              ]
-            : []),
-          ...(r.supervision
-            ? [
-                {
-                  key: `${r.invoice.id}-${d.id}-v`,
-                  date: r.invoice.date,
-                  number: r.invoice.number,
-                  patient: r.invoice.patientName,
-                  doctor: d.name,
-                  service: `إشراف ${int(r.supervisionDays)} يوم`,
-                  how: "إشراف عن كل يوم إقامة",
-                  amount: null,
-                  share: r.supervision,
-                },
-              ]
-            : []),
-        ]),
-      )
-      .filter((l) => matches(data.logQuery, l.doctor, l.patient, l.service, l.number))
-      .sort((a, b) => b.date.localeCompare(a.date) || a.number.localeCompare(b.number));
-    return { rows, totals, shareLog };
+    const { db, version } = await board(context.me);
+    const key = `${context.me.id}|${version}|${data.period}`;
+    let periodData = periodCache?.key === key ? periodCache.value : null;
+    if (!periodData) {
+      const invoices = await nets(db);
+      const services = db.lists.services;
+      const rows = db.doctors
+        .map((d) => ({
+          id: d.id,
+          active: d.active,
+          name: d.name,
+          specialty: d.specialty,
+          departmentName: findDepartment(db.departments, d.department).name,
+          dues: doctorDues(d, invoices, db.doctorPayouts, data.period, services),
+          account: doctorAccount(d, invoices, db.doctorPayouts, data.period, services),
+        }))
+        .filter((r) => r.active || r.dues.total || r.dues.paid || Math.abs(r.account.balance) > 0.004);
+      const totals = rows.reduce(
+        (s, r) => ({
+          total: s.total + r.dues.total,
+          paid: s.paid + r.dues.paid,
+          remaining: s.remaining + r.dues.remaining,
+          arrears: s.arrears + r.account.arrears,
+          balance: s.balance + r.account.balance,
+        }),
+        { total: 0, paid: 0, remaining: 0, arrears: 0, balance: 0 },
+      );
+      const shareLog = db.doctors
+        .flatMap((d) =>
+          doctorStatement(d, invoices, data.period, services).flatMap((r) => [
+            ...r.lines.map((l, i) => ({
+              key: `${r.invoice.id}-${d.id}-${i}`,
+              date: r.invoice.date,
+              number: r.invoice.number,
+              patient: r.invoice.patientName,
+              doctor: d.name,
+              service: l.qty > 1 ? `${l.description} ×${int(l.qty)}` : l.description,
+              how: labelRule(l.rule, l.source),
+              amount: l.amount as number | null,
+              share: l.share,
+            })),
+            ...(r.surgery
+              ? [
+                  {
+                    key: `${r.invoice.id}-${d.id}-s`,
+                    date: r.invoice.date,
+                    number: r.invoice.number,
+                    patient: r.invoice.patientName,
+                    doctor: d.name,
+                    service: `عمليات ×${int(r.surgeries)}`,
+                    how: r.role === "anesthetist" ? "أتعاب تخدير لكل عملية" : "مبلغ لكل عملية",
+                    amount: null,
+                    share: r.surgery,
+                  },
+                ]
+              : []),
+            ...(r.supervision
+              ? [
+                  {
+                    key: `${r.invoice.id}-${d.id}-v`,
+                    date: r.invoice.date,
+                    number: r.invoice.number,
+                    patient: r.invoice.patientName,
+                    doctor: d.name,
+                    service: `إشراف ${int(r.supervisionDays)} يوم`,
+                    how: "إشراف عن كل يوم إقامة",
+                    amount: null,
+                    share: r.supervision,
+                  },
+                ]
+              : []),
+          ]),
+        )
+        .sort((a, b) => b.date.localeCompare(a.date) || a.number.localeCompare(b.number));
+      periodData = { rows, totals, shareLog };
+      periodCache = { key, value: periodData };
+    }
+    return {
+      rows: periodData.rows
+        .filter((r) => matches(data.query, r.name, r.specialty, r.departmentName))
+        .map(({ id, active, dues, account }) => ({ id, active, dues, account })),
+      totals: periodData.totals,
+      shareLog: periodData.shareLog.filter((l) => matches(data.logQuery, l.doctor, l.patient, l.service, l.number)),
+    };
   });
 
 /** Each doctor's shares for one day (paid at the end of the shift). */

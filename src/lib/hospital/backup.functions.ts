@@ -6,46 +6,6 @@ const directorOnly = (role: string) => {
   if (role !== "admin") throw new Error("هذه الصفحة لمدير المستشفى فقط.");
 };
 
-/** The whole document as a JSON file the director can keep (the device itself no longer holds it). */
-export const exportJsonBackup = createServerFn({ method: "POST" })
-  .middleware([requireAuth])
-  .handler(async ({ context }) => {
-    directorOnly(context.me.role);
-    const { readState } = await import("@/lib/hospital/state.server");
-    const { db } = await readState();
-    return JSON.stringify(db);
-  });
-
-/** Replaces all data with a backup file's content (owner only). */
-export const restoreJsonBackup = createServerFn({ method: "POST" })
-  .middleware([requireAuth])
-  .inputValidator((d: unknown) => z.object({ json: z.string().min(2) }).parse(d))
-  .handler(async ({ data, context }) => {
-    directorOnly(context.me.role);
-    let parsed: Record<string, unknown>;
-    try {
-      parsed = JSON.parse(data.json) as Record<string, unknown>;
-    } catch {
-      throw new Error("الملف ليس نسخة احتياطية صحيحة لهذا النظام.");
-    }
-    if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed["transactions"]) || !Array.isArray(parsed["patientInvoices"]))
-      throw new Error("الملف ليس نسخة احتياطية صحيحة لهذا النظام.");
-    const [{ runOp }, { isoDate }] = await Promise.all([import("@/lib/hospital/ops"), import("@/lib/hospital/format")]);
-    const { readState, saveState } = await import("@/lib/hospital/state.server");
-    const now = Date.now();
-    for (let attempt = 0; attempt < 6; attempt++) {
-      const { db, version } = await readState();
-      const next = runOp(db, "replaceAll", { db: parsed as unknown as typeof db }, {
-        now,
-        today: isoDate(new Date(now)),
-        actor: context.me,
-      });
-      const saved = await saveState(version, db, next);
-      if (saved !== null) return { version: saved };
-    }
-    throw new Error("السيرفر مشغول بالحفظ — جرّب الاستعادة بعد قليل.");
-  });
-
 /** Backup status for the director's settings screen. */
 export const getBackupInfo = createServerFn({ method: "POST" })
   .middleware([requireAuth])

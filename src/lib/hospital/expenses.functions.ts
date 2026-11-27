@@ -24,7 +24,7 @@ export const getExpenses = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { expensesLedger } = await import("./expenses.server");
     const { db, version } = await board(context.me);
-    const key = `${version}|${data.period}|${data.dept}|${data.cat}|${data.box}|${data.query}`;
+    const key = `${context.me.id}|${version}|${data.period}|${data.dept}|${data.cat}|${data.box}|${data.query}`;
     let ledger = cache?.key === key ? cache.ledger : null;
     if (!ledger) {
       ledger = expensesLedger(db, {

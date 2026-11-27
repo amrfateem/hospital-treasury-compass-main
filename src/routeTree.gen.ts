@@ -56,6 +56,7 @@ import { Route as AuthenticatedSupplierAccountsRouteImport } from './routes/_aut
 import { Route as AuthenticatedSuppliersRouteImport } from './routes/_authenticated/suppliers'
 import { Route as AuthenticatedTreasuryRouteImport } from './routes/_authenticated/treasury'
 import { Route as ApiAddressesRouteImport } from './routes/api/addresses'
+import { Route as ApiBackupRouteImport } from './routes/api/backup'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiHospitalStateRouteImport } from './routes/api/hospital-state'
 import { Route as ApiLegacyImportRouteImport } from './routes/api/legacy-import'
@@ -311,6 +312,11 @@ const ApiAddressesRoute = ApiAddressesRouteImport.update({
   path: '/api/addresses',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiBackupRoute = ApiBackupRouteImport.update({
+  id: '/api/backup',
+  path: '/api/backup',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiHealthRoute = ApiHealthRouteImport.update({
   id: '/api/health',
   path: '/api/health',
@@ -389,6 +395,7 @@ export interface FileRoutesByFullPath {
   '/suppliers': typeof AuthenticatedSuppliersRoute
   '/treasury': typeof AuthenticatedTreasuryRoute
   '/api/addresses': typeof ApiAddressesRoute
+  '/api/backup': typeof ApiBackupRoute
   '/api/health': typeof ApiHealthRoute
   '/api/hospital-state': typeof ApiHospitalStateRoute
   '/api/legacy-import': typeof ApiLegacyImportRoute
@@ -442,6 +449,7 @@ export interface FileRoutesByTo {
   '/suppliers': typeof AuthenticatedSuppliersRoute
   '/treasury': typeof AuthenticatedTreasuryRoute
   '/api/addresses': typeof ApiAddressesRoute
+  '/api/backup': typeof ApiBackupRoute
   '/api/health': typeof ApiHealthRoute
   '/api/hospital-state': typeof ApiHospitalStateRoute
   '/api/legacy-import': typeof ApiLegacyImportRoute
@@ -498,6 +506,7 @@ export interface FileRoutesById {
   '/_authenticated/suppliers': typeof AuthenticatedSuppliersRoute
   '/_authenticated/treasury': typeof AuthenticatedTreasuryRoute
   '/api/addresses': typeof ApiAddressesRoute
+  '/api/backup': typeof ApiBackupRoute
   '/api/health': typeof ApiHealthRoute
   '/api/hospital-state': typeof ApiHospitalStateRoute
   '/api/legacy-import': typeof ApiLegacyImportRoute
@@ -555,6 +564,7 @@ export interface FileRouteTypes {
     | '/suppliers'
     | '/treasury'
     | '/api/addresses'
+    | '/api/backup'
     | '/api/health'
     | '/api/hospital-state'
     | '/api/legacy-import'
@@ -608,6 +618,7 @@ export interface FileRouteTypes {
     | '/suppliers'
     | '/treasury'
     | '/api/addresses'
+    | '/api/backup'
     | '/api/health'
     | '/api/hospital-state'
     | '/api/legacy-import'
@@ -663,6 +674,7 @@ export interface FileRouteTypes {
     | '/_authenticated/suppliers'
     | '/_authenticated/treasury'
     | '/api/addresses'
+    | '/api/backup'
     | '/api/health'
     | '/api/hospital-state'
     | '/api/legacy-import'
@@ -676,6 +688,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   ApiAddressesRoute: typeof ApiAddressesRoute
+  ApiBackupRoute: typeof ApiBackupRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ApiHospitalStateRoute: typeof ApiHospitalStateRoute
   ApiLegacyImportRoute: typeof ApiLegacyImportRoute
@@ -1015,6 +1028,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAddressesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/backup': {
+      id: '/api/backup'
+      path: '/api/backup'
+      fullPath: '/api/backup'
+      preLoaderRoute: typeof ApiBackupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/health': {
       id: '/api/health'
       path: '/api/health'
@@ -1161,6 +1181,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   ApiAddressesRoute: ApiAddressesRoute,
+  ApiBackupRoute: ApiBackupRoute,
   ApiHealthRoute: ApiHealthRoute,
   ApiHospitalStateRoute: ApiHospitalStateRoute,
   ApiLegacyImportRoute: ApiLegacyImportRoute,

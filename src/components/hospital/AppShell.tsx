@@ -79,7 +79,7 @@ import { approvableCount } from "@/lib/hospital/approvals";
 import { cn } from "@/lib/utils";
 import { NotificationsBell, NotificationsPanel } from "@/components/hospital/notifications/NotificationsPanel";
 import { ServerAddress } from "@/components/hospital/ServerAddress";
-import { acknowledgeRecovery, backupNow, getBackupInfo, restoreJsonBackup } from "@/lib/hospital/backup.functions";
+import { acknowledgeRecovery, backupNow, getBackupInfo } from "@/lib/hospital/backup.functions";
 import { BACKUP_CHANGED } from "@/lib/hospital/backup-events";
 
 type NavPath =
@@ -468,12 +468,21 @@ function LegacyImport() {
         <Button
           size="sm"
           onClick={() => {
-            void restoreJsonBackup({ data: { json: JSON.stringify(legacy) } }).then(async () => {
-              forgetLegacyDeviceData();
-              setLegacy(null);
-              await loadHospital();
-              toast.success("تم رفع بيانات الجهاز إلى السيرفر.");
-            });
+            void fetch("/api/backup", {
+              method: "POST",
+              credentials: "include",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(legacy),
+            })
+              .then(async (res) => {
+                const body = (await res.json()) as { ok?: boolean; error?: string };
+                if (!res.ok || !body.ok) throw new Error(body.error ?? "تعذّر الرفع.");
+                forgetLegacyDeviceData();
+                setLegacy(null);
+                await loadHospital();
+                toast.success("تم رفع بيانات الجهاز إلى السيرفر.");
+              })
+              .catch((e: unknown) => toast.error(e instanceof Error ? e.message : "تعذّر رفع البيانات."));
           }}
         >
           رفع البيانات

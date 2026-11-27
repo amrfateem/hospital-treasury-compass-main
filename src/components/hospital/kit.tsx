@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronsUpDown, Search } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -207,6 +207,10 @@ export function DeptSelect({
   );
 }
 
+/**
+ * Search input for the filter bars. It keeps what the person typed and reports it after a short
+ * pause: several screens ask the server on each change, and one request per keystroke is wasted work.
+ */
 export function SearchBox({
   value,
   onChange,
@@ -218,12 +222,21 @@ export function SearchBox({
   placeholder: string;
   className?: string;
 }) {
+  const [text, setText] = useState(value);
+  const timer = useRef<number | null>(null);
+  useEffect(() => setText(value), [value]);
+  useEffect(() => () => { if (timer.current) window.clearTimeout(timer.current); }, []);
   return (
     <div className={cn("relative w-full", className)}>
       <Search className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" />
       <Input
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
+        value={text}
+        onChange={(e) => {
+          const next = e.target.value;
+          setText(next);
+          if (timer.current) window.clearTimeout(timer.current);
+          timer.current = window.setTimeout(() => onChange(next), 250);
+        }}
         placeholder={placeholder}
         className="h-9 bg-card pr-9"
         aria-label={placeholder}

@@ -126,6 +126,11 @@ function AccountSheet({
               <Mini label="دائن" value={r.credit} />
               <Mini label="رصيد آخر المدة" value={r.closing} strong />
             </div>
+            {r.totalRows > r.rows.length && (
+              <p className="rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                يظهر أحدث {money(r.rows.length)} سطر من {money(r.totalRows)} — الأرصدة أعلاه محسوبة على كل الحركة. ضيّق الفترة لرؤية الأقدم.
+              </p>
+            )}
             <TableCard minWidth={640}>
               <thead>
                 <HeadRow>

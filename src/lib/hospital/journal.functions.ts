@@ -24,7 +24,10 @@ export const getAccountLedger = createServerFn({ method: "POST" })
     ]);
     const { db } = await board(context.me);
     const entries = buildJournal(dbForBranch(db, data.branch ?? "all"), data.to);
-    return accountLedger(entries, data.account, data.from, data.to, data.costCenter);
+    const ledger = accountLedger(entries, data.account, data.from, data.to, data.costCenter);
+    // A year of cash lines is a huge answer: show the newest rows, keep the totals exact.
+    const CAP = 2000;
+    return { ...ledger, rows: ledger.rows.slice(-CAP), totalRows: ledger.rows.length };
   });
 
 /** One page of the journal (newest first), for the journal tab and its printed report. */

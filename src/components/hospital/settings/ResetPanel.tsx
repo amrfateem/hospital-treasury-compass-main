@@ -24,7 +24,6 @@ import {
   useHospitalSession,
   type ResetMode,
 } from "@/lib/hospital/store";
-import { exportJsonBackup, restoreJsonBackup } from "@/lib/hospital/backup.functions";
 import { loadHospital } from "@/lib/hospital/store";
 
 const CONFIRM_WORD = "تصفير";
@@ -47,8 +46,12 @@ export function ResetPanel() {
   ];
 
   async function download() {
-    const json = await exportJsonBackup();
-    const blob = new Blob([json], { type: "application/json" });
+    const res = await fetch("/api/backup", { credentials: "include" });
+    if (!res.ok) {
+      toast.error("تعذّر تنزيل النسخة الاحتياطية — هذه الصفحة لمدير المستشفى.");
+      return;
+    }
+    const blob = await res.blob();
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `نسخة-احتياطية-المستشفى-${isoDate(new Date())}.json`;
@@ -59,7 +62,14 @@ export function ResetPanel() {
 
   async function upload(file: File) {
     try {
-      await restoreJsonBackup({ data: { json: await file.text() } });
+      const res = await fetch("/api/backup", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: await file.text(),
+      });
+      const body = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !body.ok) throw new Error(body.error ?? "تعذّرت الاستعادة.");
       await loadHospital();
       toast.success("تمت استعادة النسخة الاحتياطية.");
     } catch {

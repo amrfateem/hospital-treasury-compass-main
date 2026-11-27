@@ -35,7 +35,7 @@ export const getInvoiceBriefs = createServerFn({ method: "POST" })
 /** Whole receipts by id (re-downloading an export batch). */
 export const getInvoicesByIds = createServerFn({ method: "POST" })
   .middleware([requireAuth])
-  .inputValidator((d: unknown) => z.object({ ids: z.array(z.string().max(60)).max(20_000) }).parse(d))
+  .inputValidator((d: unknown) => z.object({ ids: z.array(z.string().max(60)).max(5_000) }).parse(d))
   .handler(async ({ data, context }) => {
     const { db } = await board(context.me);
     const wanted = new Set(data.ids);

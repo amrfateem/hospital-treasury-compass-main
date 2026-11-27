@@ -23,7 +23,7 @@ export const getPetty = createServerFn({ method: "POST" })
       import("./format"),
     ]);
     const { db, version } = await board(context.me);
-    const key = `${version}|${data.period}|${data.query}`;
+    const key = `${context.me.id}|${version}|${data.period}|${data.query}`;
     let ledger = cache?.key === key ? cache.ledger : null;
     if (!ledger) {
       ledger = pettyLedger(db, { period: data.period, query: data.query, currentPeriod: periodOf(new Date()) });

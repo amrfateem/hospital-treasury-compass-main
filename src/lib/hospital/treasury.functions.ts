@@ -25,7 +25,7 @@ export const getTreasury = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { treasuryLedger } = await import("./treasury.server");
     const { db, version } = await board(context.me);
-    const key = `${version}|${data.period}|${data.dept}|${data.kind}|${data.query}|${data.scope}`;
+    const key = `${context.me.id}|${version}|${data.period}|${data.dept}|${data.kind}|${data.query}|${data.scope}`;
     let ledger = ledgerCache?.key === key ? ledgerCache.ledger : null;
     if (!ledger) {
       const boxName = (id: string) => db.cashboxes.find((b) => b.id === id)?.name ?? "الخزينة";
