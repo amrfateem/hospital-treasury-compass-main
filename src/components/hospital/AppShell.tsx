@@ -77,7 +77,10 @@ import {
 import { can, type PermActor, type Section } from "@/lib/hospital/permissions";
 import { approvableCount } from "@/lib/hospital/approvals";
 import { cn } from "@/lib/utils";
-import { NotificationsBell, NotificationsPanel } from "@/components/hospital/notifications/NotificationsPanel";
+import {
+  NotificationsBell,
+  NotificationsPanel,
+} from "@/components/hospital/notifications/NotificationsPanel";
 import { ServerAddress } from "@/components/hospital/ServerAddress";
 import { acknowledgeRecovery, backupNow, getBackupInfo } from "@/lib/hospital/backup.functions";
 import { BACKUP_CHANGED } from "@/lib/hospital/backup-events";
@@ -151,12 +154,32 @@ const NAV: { group: string; icon: LucideIcon; items: NavItem[] }[] = [
     icon: Receipt,
     items: [
       { to: "/billing", label: "إيصالات المرضى", icon: Receipt, sections: ["billing"] },
-      { to: "/admissions", label: "المريض المقيم (دخول وخروج)", icon: BedDouble, sections: ["billing"] },
-      { to: "/patients", label: "ملفات المرضى والمتبقي", icon: FolderHeart, sections: ["patients"] },
-      { to: "/appointments", label: "المواعيد والحجوزات", icon: CalendarClock, sections: ["appointments"] },
+      {
+        to: "/admissions",
+        label: "المريض المقيم (دخول وخروج)",
+        icon: BedDouble,
+        sections: ["billing"],
+      },
+      {
+        to: "/patients",
+        label: "ملفات المرضى والمتبقي",
+        icon: FolderHeart,
+        sections: ["patients"],
+      },
+      {
+        to: "/appointments",
+        label: "المواعيد والحجوزات",
+        icon: CalendarClock,
+        sections: ["appointments"],
+      },
       { to: "/lab", label: "طلبات ونتائج المعمل", icon: FlaskConical, sections: ["lab"] },
       { to: "/refunds", label: "مرتجعات المرضى", icon: Undo2, sections: ["billing"] },
-      { to: "/file-handover", label: "سركي تسليم الملفات", icon: FileStack, sections: ["fileHandover"] },
+      {
+        to: "/file-handover",
+        label: "سركي تسليم الملفات",
+        icon: FileStack,
+        sections: ["fileHandover"],
+      },
     ],
   },
   {
@@ -164,7 +187,12 @@ const NAV: { group: string; icon: LucideIcon; items: NavItem[] }[] = [
     icon: Stethoscope,
     items: [
       { to: "/doctors", label: "الأطباء ومستحقاتهم", icon: Stethoscope, sections: ["doctors"] },
-      { to: "/services", label: "خدمات الأقسام وأسعارها", icon: ListChecks, sections: ["settings", "billing"] },
+      {
+        to: "/services",
+        label: "خدمات الأقسام وأسعارها",
+        icon: ListChecks,
+        sections: ["settings", "billing"],
+      },
     ],
   },
   {
@@ -173,7 +201,12 @@ const NAV: { group: string; icon: LucideIcon; items: NavItem[] }[] = [
     items: [
       { to: "/treasury", label: "الخزائن وحركة النقدية", icon: Wallet, sections: ["treasury"] },
       { to: "/shifts", label: "الورديات وتقفيل الشيفت", icon: Timer, sections: ["shifts"] },
-      { to: "/daily-closing", label: "الإقفال اليومي للخزينة", icon: CalendarCheck, sections: ["treasury"] },
+      {
+        to: "/daily-closing",
+        label: "الإقفال اليومي للخزينة",
+        icon: CalendarCheck,
+        sections: ["treasury"],
+      },
       { to: "/bank", label: "البنوك والمطابقة", icon: Landmark, sections: ["bank"] },
     ],
   },
@@ -181,9 +214,24 @@ const NAV: { group: string; icon: LucideIcon; items: NavItem[] }[] = [
     group: "التأمين والآجل والفواتير",
     icon: BadgePercent,
     items: [
-      { to: "/insurance", label: "مستحقات التأمين والتعاقدات", icon: BadgePercent, sections: ["insurance"] },
-      { to: "/receivables", label: "حسابات المرضى والشركات (الآجل)", icon: HandCoins, sections: ["receivables"] },
-      { to: "/e-invoicing", label: "الفاتورة الإلكترونية والضرائب", icon: FileBadge, sections: ["eInvoicing"] },
+      {
+        to: "/insurance",
+        label: "مستحقات التأمين والتعاقدات",
+        icon: BadgePercent,
+        sections: ["insurance"],
+      },
+      {
+        to: "/receivables",
+        label: "حسابات المرضى والشركات (الآجل)",
+        icon: HandCoins,
+        sections: ["receivables"],
+      },
+      {
+        to: "/e-invoicing",
+        label: "الفاتورة الإلكترونية والضرائب",
+        icon: FileBadge,
+        sections: ["eInvoicing"],
+      },
       { to: "/invoice-exports", label: "تصدير الفواتير", icon: FileOutput, sections: ["billing"] },
     ],
   },
@@ -195,7 +243,12 @@ const NAV: { group: string; icon: LucideIcon; items: NavItem[] }[] = [
       { to: "/petty-cash", label: "النثريات", icon: Coins, sections: ["pettyCash"] },
       { to: "/orders", label: "أوامر الصرف والطلبيات", icon: PackageCheck, sections: ["orders"] },
       { to: "/suppliers", label: "مشتريات الموردين", icon: Truck, sections: ["suppliers"] },
-      { to: "/supplier-accounts", label: "كشف حساب الموردين", icon: ClipboardList, sections: ["supplierAccounts"] },
+      {
+        to: "/supplier-accounts",
+        label: "كشف حساب الموردين",
+        icon: ClipboardList,
+        sections: ["supplierAccounts"],
+      },
     ],
   },
   {
@@ -220,33 +273,83 @@ const NAV: { group: string; icon: LucideIcon; items: NavItem[] }[] = [
     group: "التقارير والأرباح",
     icon: BarChart3,
     items: [
-      { to: "/revenues-expenses", label: "الإيرادات والمصروفات بالتفصيل", icon: Scale, sections: ["accounting", "expenses"] },
+      {
+        to: "/revenues-expenses",
+        label: "الإيرادات والمصروفات بالتفصيل",
+        icon: Scale,
+        sections: ["accounting", "expenses"],
+      },
       { to: "/revenue-reports", label: "تقارير الإيرادات", icon: BarChart3, sections: ["reports"] },
-      { to: "/payment-reports", label: "تقارير المدفوعات", icon: ReceiptText, sections: ["reports"] },
+      {
+        to: "/payment-reports",
+        label: "تقارير المدفوعات",
+        icon: ReceiptText,
+        sections: ["reports"],
+      },
       { to: "/petty-reports", label: "تقارير النثريات", icon: HandHelping, sections: ["reports"] },
       { to: "/profits", label: "أرباح المستشفى", icon: Gem, sections: ["reports"] },
-      { to: "/cost-centers", label: "مراكز التكلفة والربحية", icon: PieChart, sections: ["costCenters"] },
+      {
+        to: "/cost-centers",
+        label: "مراكز التكلفة والربحية",
+        icon: PieChart,
+        sections: ["costCenters"],
+      },
     ],
   },
   {
     group: "الحسابات العامة والإقفال",
     icon: BookOpen,
     items: [
-      { to: "/financial-reports", label: "القوائم المالية ودفتر الأستاذ", icon: BookOpen, sections: ["accounting"] },
-      { to: "/journal", label: "القيود اليدوية ودليل الحسابات", icon: NotebookPen, sections: ["accounting"] },
-      { to: "/budget", label: "الموازنة التقديرية للأقسام", icon: Target, sections: ["costCenters"] },
-      { to: "/fiscal-budget", label: "ميزانية السنة المالية", icon: CalendarRange, sections: ["costCenters"] },
-      { to: "/closing", label: "التقفيل الشهري والسنوي", icon: CalendarCheck2, sections: ["closing"] },
+      {
+        to: "/financial-reports",
+        label: "القوائم المالية ودفتر الأستاذ",
+        icon: BookOpen,
+        sections: ["accounting"],
+      },
+      {
+        to: "/journal",
+        label: "القيود اليدوية ودليل الحسابات",
+        icon: NotebookPen,
+        sections: ["accounting"],
+      },
+      {
+        to: "/budget",
+        label: "الموازنة التقديرية للأقسام",
+        icon: Target,
+        sections: ["costCenters"],
+      },
+      {
+        to: "/fiscal-budget",
+        label: "ميزانية السنة المالية",
+        icon: CalendarRange,
+        sections: ["costCenters"],
+      },
+      {
+        to: "/closing",
+        label: "التقفيل الشهري والسنوي",
+        icon: CalendarCheck2,
+        sections: ["closing"],
+      },
     ],
   },
   {
     group: "الرقابة والإعدادات",
     icon: ShieldCheck,
     items: [
-      { to: "/review", label: "المراجعة والاعتمادات", icon: FileSearch, sections: ["review", "approvals"] },
+      {
+        to: "/review",
+        label: "المراجعة والاعتمادات",
+        icon: FileSearch,
+        sections: ["review", "approvals"],
+      },
       { to: "/control", label: "الرقابة ومنع التلاعب", icon: ShieldAlert, sections: ["approvals"] },
       { to: "/permissions", label: "صلاحيات المستخدمين", icon: ShieldCheck, sections: ["system"] },
-      { to: "/settings", label: "الإعدادات والنسخ الاحتياطي", icon: Settings, sections: ["settings"] },
+      {
+        to: "/settings",
+        label: "الإعدادات والنسخ الاحتياطي",
+        icon: Settings,
+        sections: ["settings"],
+      },
     ],
   },
 ];
@@ -312,7 +415,9 @@ function NavList({
   const q = query.trim();
   const groups = NAV.map((g) => ({
     ...g,
-    items: g.items.filter((i) => visible(me, i) && (!q || i.label.includes(q) || g.group.includes(q))),
+    items: g.items.filter(
+      (i) => visible(me, i) && (!q || i.label.includes(q) || g.group.includes(q)),
+    ),
   })).filter((g) => g.items.length > 0);
   const total = groups.reduce((s, g) => s + g.items.length, 0);
 
@@ -352,7 +457,12 @@ function NavList({
                   <GroupIcon className="size-4 shrink-0 opacity-70" />
                   <span className="flex-1 text-right">{g.group}</span>
                   {!open && !!badge && <span className="nav-badge num">{badge}</span>}
-                  <ChevronDown className={cn("size-4 shrink-0 opacity-60 transition-transform", open && "rotate-180")} />
+                  <ChevronDown
+                    className={cn(
+                      "size-4 shrink-0 opacity-60 transition-transform",
+                      open && "rotate-180",
+                    )}
+                  />
                 </button>
               )}
               {open && (
@@ -379,10 +489,15 @@ function NavList({
                               active ? "bg-sidebar-primary" : "bg-transparent",
                             )}
                           />
-                          <Icon className={cn("size-4.5 shrink-0", active && "text-sidebar-primary")} />
+                          <Icon
+                            className={cn("size-4.5 shrink-0", active && "text-sidebar-primary")}
+                          />
                           <span className="flex-1">{item.label}</span>
                           {!!badges?.[item.to] && (
-                            <span className="nav-badge num" aria-label={`${badges[item.to]} طلب بانتظار اعتمادك`}>
+                            <span
+                              className="nav-badge num"
+                              aria-label={`${badges[item.to]} طلب بانتظار اعتمادك`}
+                            >
                               {badges[item.to]}
                             </span>
                           )}
@@ -395,7 +510,11 @@ function NavList({
             </div>
           );
         })}
-        {!total && <p className="px-3 py-6 text-center text-xs text-sidebar-foreground/60">لا توجد صفحة بهذا الاسم.</p>}
+        {!total && (
+          <p className="px-3 py-6 text-center text-xs text-sidebar-foreground/60">
+            لا توجد صفحة بهذا الاسم.
+          </p>
+        )}
       </div>
     </nav>
   );
@@ -482,7 +601,9 @@ function LegacyImport() {
                 await loadHospital();
                 toast.success("تم رفع بيانات الجهاز إلى السيرفر.");
               })
-              .catch((e: unknown) => toast.error(e instanceof Error ? e.message : "تعذّر رفع البيانات."));
+              .catch((e: unknown) =>
+                toast.error(e instanceof Error ? e.message : "تعذّر رفع البيانات."),
+              );
           }}
         >
           رفع البيانات
@@ -579,7 +700,9 @@ function BackupHealthAlert() {
           );
         } else if (i.destinations.some((d) => d.lastError)) {
           setAction("backup");
-          setProblem("النسخ الاحتياطي فشل في مكان من الأماكن — اضغط «نسخ الآن» أو افتح الإعدادات وشوف التفاصيل.");
+          setProblem(
+            "النسخ الاحتياطي فشل في مكان من الأماكن — اضغط «نسخ الآن» أو افتح الإعدادات وشوف التفاصيل.",
+          );
         } else {
           setAction(null);
           setProblem(null);
@@ -617,7 +740,10 @@ function BackupHealthAlert() {
     setBusy(true);
     void backupNow()
       .then((r) => {
-        if (r.failed.length) toast.warning(`اتحفظت في ${r.saved} مكان، وفشلت في ${r.failed.length}: ${r.failed[0]?.error ?? ""}`);
+        if (r.failed.length)
+          toast.warning(
+            `اتحفظت في ${r.saved} مكان، وفشلت في ${r.failed.length}: ${r.failed[0]?.error ?? ""}`,
+          );
         else toast.success(`تم النسخ الاحتياطي في ${r.saved} مكان.`);
         window.dispatchEvent(new Event(BACKUP_CHANGED));
       })
@@ -667,7 +793,8 @@ function ApprovalAlert({ onOpen }: { onOpen: () => void }) {
     >
       <ShieldCheck className="size-4 shrink-0 text-copper" />
       <span className="flex-1">
-        عندك <b className="num">{count}</b> طلب بانتظار اعتمادك (صرف، نثريات، طلبيات، مخزن، إيصالات، حذف ملفات).
+        عندك <b className="num">{count}</b> طلب بانتظار اعتمادك (صرف، نثريات، طلبيات، مخزن، إيصالات،
+        حذف ملفات).
       </span>
       <span className="text-xs font-semibold text-primary">فتح الإشعارات</span>
     </button>
@@ -675,8 +802,17 @@ function ApprovalAlert({ onOpen }: { onOpen: () => void }) {
 }
 
 /** Pages that read only the small document or SQL tables, so they open while receipts still load. */
-const NO_MONEY_PREFIXES = ["/patients", "/staff", "/settings", "/devices", "/appointments", "/services", "/permissions"];
-const needsMoney = (path: string) => !NO_MONEY_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`));
+const NO_MONEY_PREFIXES = [
+  "/patients",
+  "/staff",
+  "/settings",
+  "/devices",
+  "/appointments",
+  "/services",
+  "/permissions",
+];
+const needsMoney = (path: string) =>
+  !NO_MONEY_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`));
 
 export function AppShell({ children, onSignOut }: { children: ReactNode; onSignOut: () => void }) {
   const [open, setOpen] = useState(false);
@@ -725,7 +861,10 @@ export function AppShell({ children, onSignOut }: { children: ReactNode; onSignO
           <span className="flex-1 truncate font-display font-bold text-sidebar-accent-foreground">
             {HOSPITAL.name}
           </span>
-          <ServerAddress compact className="text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground" />
+          <ServerAddress
+            compact
+            className="text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+          />
           <SyncBadge compact />
           <NotificationsBell
             onOpen={openNotifications}
@@ -736,7 +875,9 @@ export function AppShell({ children, onSignOut }: { children: ReactNode; onSignO
           <span className="stat-icon size-8 text-primary">
             <current.icon className="size-4" />
           </span>
-          <span className="flex-1 truncate text-sm font-semibold text-foreground">{current.label}</span>
+          <span className="flex-1 truncate text-sm font-semibold text-foreground">
+            {current.label}
+          </span>
           <ServerAddress />
           <SyncBadge />
           <span className="h-5 w-px bg-border" />
@@ -765,7 +906,8 @@ export function AppShell({ children, onSignOut }: { children: ReactNode; onSignO
           {addOnly && (
             <div className="mb-6 flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-4 py-2.5 text-sm">
               <Eye className="size-4 shrink-0 text-primary" />
-              صلاحيتك على هذا القسم: عرض وإضافة — يمكنك تسجيل الجديد فقط، والتعديل أو الحذف سيتم رفضه.
+              صلاحيتك على هذا القسم: عرض وإضافة — يمكنك تسجيل الجديد فقط، والتعديل أو الحذف سيتم
+              رفضه.
             </div>
           )}
           {children}

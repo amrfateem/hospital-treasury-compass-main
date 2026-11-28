@@ -43,15 +43,25 @@ export function collectSql(range: ClearRange): SqlRows {
     const day = dayOfValue(v);
     return day !== null && day >= range.from && day <= range.to;
   };
-  const patients = (all("SELECT * FROM patients") as Record<string, unknown>[]).filter((p) => inside(p["created_at"]));
+  const patients = (all("SELECT * FROM patients") as Record<string, unknown>[]).filter((p) =>
+    inside(p["created_at"]),
+  );
   const patientIds = new Set(patients.map((p) => String(p["id"])));
   return {
     patients,
-    medical_visits: (all("SELECT * FROM medical_visits") as Record<string, unknown>[]).filter((v) => inside(v["visit_date"])),
-    lab_orders: (all("SELECT * FROM lab_orders") as Record<string, unknown>[]).filter((l) => inside(l["ordered_at"])),
-    appointments: (all("SELECT * FROM appointments") as Record<string, unknown>[]).filter((a) => inside(a["starts_at"])),
+    medical_visits: (all("SELECT * FROM medical_visits") as Record<string, unknown>[]).filter((v) =>
+      inside(v["visit_date"]),
+    ),
+    lab_orders: (all("SELECT * FROM lab_orders") as Record<string, unknown>[]).filter((l) =>
+      inside(l["ordered_at"]),
+    ),
+    appointments: (all("SELECT * FROM appointments") as Record<string, unknown>[]).filter((a) =>
+      inside(a["starts_at"]),
+    ),
     stored_files: (all("SELECT * FROM stored_files") as Record<string, unknown>[]).filter(
-      (f) => inside(f["created_at"]) || (f["owner_kind"] === "patient" && patientIds.has(String(f["owner_id"]))),
+      (f) =>
+        inside(f["created_at"]) ||
+        (f["owner_kind"] === "patient" && patientIds.has(String(f["owner_id"]))),
     ),
   };
 }
@@ -63,7 +73,9 @@ const sqlGroups = (rows: SqlRows): ClearedGroup[] =>
 
 /** Closed fiscal years never change, so a range that touches one is refused before any save. */
 export function closedYearInRange(db: HospitalDB, range: ClearRange): number | null {
-  const closed = new Set((db.fiscalYears ?? []).filter((f) => f.status === "closed").map((f) => f.year));
+  const closed = new Set(
+    (db.fiscalYears ?? []).filter((f) => f.status === "closed").map((f) => f.year),
+  );
   for (let y = Number(range.from.slice(0, 4)); y <= Number(range.to.slice(0, 4)); y++) {
     if (closed.has(y)) return y;
   }
@@ -98,7 +110,8 @@ export interface ClearApplied {
 export async function applyPeriodClear(me: Me, range: ClearRange): Promise<ClearApplied> {
   const { db, version } = await readState();
   const closed = closedYearInRange(db, range);
-  if (closed !== null) throw new Error(`سنة ${closed} مقفلة — لا يمكن حذف بياناتها. أعد فتح السنة أولًا.`);
+  if (closed !== null)
+    throw new Error(`سنة ${closed} مقفلة — لا يمكن حذف بياناتها. أعد فتح السنة أولًا.`);
 
   const result = clearPeriod(db, range);
   const sql = collectSql(range);
@@ -107,7 +120,9 @@ export async function applyPeriodClear(me: Me, range: ClearRange): Promise<Clear
 
   // Nothing leaves without a copy of the database from just before it (the sandbox has none: the
   // live database is the copy's source and is untouched).
-  const backup = isTestMode() ? { ok: ["test-mode"], error: null } : await runBackup("before-clear");
+  const backup = isTestMode()
+    ? { ok: ["test-mode"], error: null }
+    : await runBackup("before-clear");
   if (!backup.ok.length) {
     throw new Error(
       backup.error

@@ -83,7 +83,11 @@ async function run<T>(
 }
 
 export async function readCache(userId: string): Promise<CachedState | null> {
-  const { value } = await run(STORE, "readonly", (s) => s.get(userId) as IDBRequest<CachedState | undefined>);
+  const { value } = await run(
+    STORE,
+    "readonly",
+    (s) => s.get(userId) as IDBRequest<CachedState | undefined>,
+  );
   return value && value.userId === userId && typeof value.version === "number" ? value : null;
 }
 
@@ -151,4 +155,5 @@ export function outboxFor(userId: string, list: OutboxEntry[]): OutboxEntry[] {
 }
 
 /** The audit-log id the server records for an op (ops.ts runOp) — used to skip a resent op. */
-export const opAuditId = (e: Pick<OutboxEntry, "now" | "userId" | "op">) => `log-${e.now}-${e.userId}-${e.op}`;
+export const opAuditId = (e: Pick<OutboxEntry, "now" | "userId" | "op">) =>
+  `log-${e.now}-${e.userId}-${e.op}`;

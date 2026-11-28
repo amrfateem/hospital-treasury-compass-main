@@ -1,4 +1,12 @@
-import { CalendarX2, Database, Download, FlaskConical, Loader2, RotateCcw, Upload } from "lucide-react";
+import {
+  CalendarX2,
+  Database,
+  Download,
+  FlaskConical,
+  Loader2,
+  RotateCcw,
+  Upload,
+} from "lucide-react";
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -48,7 +56,10 @@ interface Preview {
 export function ResetPanel() {
   const db = useHospitalDB();
   const { me, version, test } = useHospitalSession();
-  const { data: totals } = useQuery({ queryKey: ["data-counts", version], queryFn: () => getDataCounts() });
+  const { data: totals } = useQuery({
+    queryKey: ["data-counts", version],
+    queryFn: () => getDataCounts(),
+  });
   const owner = me?.role === "admin";
   const [mode, setMode] = useState<ResetMode | null>(null);
   const [typed, setTyped] = useState("");
@@ -58,7 +69,9 @@ export function ResetPanel() {
   const [previewTyped, setPreviewTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const restoreDbRef = useRef<HTMLInputElement>(null);
-  const [dbUpload, setDbUpload] = useState<{ file: File; typed: string; progress: number } | null>(null);
+  const [dbUpload, setDbUpload] = useState<{ file: File; typed: string; progress: number } | null>(
+    null,
+  );
 
   const counts: [string, number][] = [
     ["موظف", db.employees.length],
@@ -140,12 +153,19 @@ export function ResetPanel() {
   }
 
   async function toggleTestMode(next: boolean) {
-    if (!next && !window.confirm("سيتم حذف كل ما سُجّل في وضع التجربة والرجوع للبيانات الحقيقية. متابعة؟"))
+    if (
+      !next &&
+      !window.confirm("سيتم حذف كل ما سُجّل في وضع التجربة والرجوع للبيانات الحقيقية. متابعة؟")
+    )
       return;
     setBusy(true);
     try {
       await setTestModeNow({ data: next });
-      toast.success(next ? "وضع التجربة يعمل — كل ما يُسجَّل الآن مؤقت." : "تم إيقاف وضع التجربة وحذف بياناتها.");
+      toast.success(
+        next
+          ? "وضع التجربة يعمل — كل ما يُسجَّل الآن مؤقت."
+          : "تم إيقاف وضع التجربة وحذف بياناتها.",
+      );
       window.location.reload();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "تعذّر تغيير الوضع.");
@@ -155,24 +175,29 @@ export function ResetPanel() {
 
   /** Uploads with progress: the file is usually hundreds of megabytes. */
   function sendDatabase(file: File) {
-    return new Promise<{ ok?: boolean; error?: string; invoices?: number; movements?: number; patients?: number }>(
-      (resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        xhr.open("POST", "/api/restore-db");
-        xhr.upload.onprogress = (e) => {
-          if (e.lengthComputable) setDbUpload((s) => (s ? { ...s, progress: Math.round((e.loaded / e.total) * 100) } : s));
-        };
-        xhr.onload = () => {
-          try {
-            resolve(JSON.parse(xhr.responseText) as never);
-          } catch {
-            reject(new Error("تعذّرت قراءة رد السيرفر."));
-          }
-        };
-        xhr.onerror = () => reject(new Error("انقطع الاتصال أثناء الرفع."));
-        xhr.send(file);
-      },
-    );
+    return new Promise<{
+      ok?: boolean;
+      error?: string;
+      invoices?: number;
+      movements?: number;
+      patients?: number;
+    }>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", "/api/restore-db");
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable)
+          setDbUpload((s) => (s ? { ...s, progress: Math.round((e.loaded / e.total) * 100) } : s));
+      };
+      xhr.onload = () => {
+        try {
+          resolve(JSON.parse(xhr.responseText) as never);
+        } catch {
+          reject(new Error("تعذّرت قراءة رد السيرفر."));
+        }
+      };
+      xhr.onerror = () => reject(new Error("انقطع الاتصال أثناء الرفع."));
+      xhr.send(file);
+    });
   }
 
   async function restoreDatabase() {
@@ -198,7 +223,8 @@ export function ResetPanel() {
       <section className="ledger-card p-5">
         <h2 className="text-xl font-bold">النسخ الاحتياطي</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          البيانات محفوظة على سيرفر المستشفى وتظهر لحظيًا على كل الأجهزة. نزّل نسخة احتياطية دورية وقبل أي تصفير.
+          البيانات محفوظة على سيرفر المستشفى وتظهر لحظيًا على كل الأجهزة. نزّل نسخة احتياطية دورية
+          وقبل أي تصفير.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <Button onClick={download}>
@@ -239,8 +265,8 @@ export function ResetPanel() {
           <p className="mt-1 text-sm text-muted-foreground">
             يستبدل كل البيانات بملف <span className="font-mono text-xs">.sql</span> أو{" "}
             <span className="font-mono text-xs">.db</span> بنفس تركيب النظام (نسخة مصحّحة من بيانات
-            المستشفى). لا يحتاج أي تحويل: الملف يُبنى في قاعدة منفصلة ويُفحص، وتُؤخذ نسخة احتياطية من
-            الحالة الحالية قبل الاستبدال، وإن كان الملف غير سليم لا يتغيّر شيء.
+            المستشفى). لا يحتاج أي تحويل: الملف يُبنى في قاعدة منفصلة ويُفحص، وتُؤخذ نسخة احتياطية
+            من الحالة الحالية قبل الاستبدال، وإن كان الملف غير سليم لا يتغيّر شيء.
           </p>
           <div className="mt-4">
             <Button variant="outline" onClick={() => restoreDbRef.current?.click()}>
@@ -271,8 +297,8 @@ export function ResetPanel() {
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
             يحذف كل ما سُجِّل بين التاريخين فقط — الإيصالات والحركات والفواتير والورديات والحالات
-            والزيارات والتحاليل والملفات المرفوعة — ويحتفظ بالأقسام والخدمات والموظفين وملفات
-            المرضى المسجّلين قبل الفترة.
+            والزيارات والتحاليل والملفات المرفوعة — ويحتفظ بالأقسام والخدمات والموظفين وملفات المرضى
+            المسجّلين قبل الفترة.
           </p>
           <div className="mt-4 flex flex-wrap items-end gap-3">
             <div className="grid gap-1.5">
@@ -295,7 +321,12 @@ export function ResetPanel() {
                 onChange={(e) => setRange({ ...range, to: e.target.value })}
               />
             </div>
-            <Button variant="outline" className="text-destructive" disabled={busy} onClick={openPreview}>
+            <Button
+              variant="outline"
+              className="text-destructive"
+              disabled={busy}
+              onClick={openPreview}
+            >
               {busy ? <Loader2 className="animate-spin" /> : <CalendarX2 />} معاينة ما سيُحذف
             </Button>
           </div>
@@ -313,8 +344,8 @@ export function ResetPanel() {
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
             يشغّل البرنامج على نسخة من البيانات. كل ما تسجّله (إيصالات، مرضى، صرف) يظهر في كل
-            الشاشات كالمعتاد لكنه في نسخة مؤقتة، وعند إيقاف الوضع تُحذف النسخة وحدها وتبقى
-            البيانات الحقيقية كما هي. لا تُؤخذ نسخ احتياطية أثناء وضع التجربة.
+            الشاشات كالمعتاد لكنه في نسخة مؤقتة، وعند إيقاف الوضع تُحذف النسخة وحدها وتبقى البيانات
+            الحقيقية كما هي. لا تُؤخذ نسخ احتياطية أثناء وضع التجربة.
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <Button
@@ -325,46 +356,50 @@ export function ResetPanel() {
               {busy ? <Loader2 className="animate-spin" /> : <FlaskConical />}
               {test ? "إيقاف وضع التجربة وحذف بياناتها" : "تشغيل وضع التجربة"}
             </Button>
-            {test && <span className="text-xs font-semibold text-copper">الوضع يعمل الآن على هذه الأجهزة.</span>}
+            {test && (
+              <span className="text-xs font-semibold text-copper">
+                الوضع يعمل الآن على هذه الأجهزة.
+              </span>
+            )}
           </div>
         </section>
       )}
 
       {owner && (
-      <section className="ledger-card border-destructive/40 p-5">
-        <h2 className="text-xl font-bold text-destructive">تصفير النظام</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          البيانات الحالية: {counts.map(([label, n]) => `${int(n)} ${label}`).join(" • ")}
-        </p>
-        <div className="mt-4 grid gap-3 md:grid-cols-2">
-          <div className="rounded-lg border p-4">
-            <p className="font-semibold">تصفير البيانات فقط</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              يحذف الموظفين والخزينة والفواتير والأصول وترحيلات الرواتب. يحتفظ بالأقسام والبنود
-              وبيانات المستشفى ونسب الضرائب.
-            </p>
-            <Button
-              variant="outline"
-              className="mt-3 text-destructive"
-              onClick={() => setMode("data")}
-            >
-              <RotateCcw /> تصفير البيانات
-            </Button>
+        <section className="ledger-card border-destructive/40 p-5">
+          <h2 className="text-xl font-bold text-destructive">تصفير النظام</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            البيانات الحالية: {counts.map(([label, n]) => `${int(n)} ${label}`).join(" • ")}
+          </p>
+          <div className="mt-4 grid gap-3 md:grid-cols-2">
+            <div className="rounded-lg border p-4">
+              <p className="font-semibold">تصفير البيانات فقط</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                يحذف الموظفين والخزينة والفواتير والأصول وترحيلات الرواتب. يحتفظ بالأقسام والبنود
+                وبيانات المستشفى ونسب الضرائب.
+              </p>
+              <Button
+                variant="outline"
+                className="mt-3 text-destructive"
+                onClick={() => setMode("data")}
+              >
+                <RotateCcw /> تصفير البيانات
+              </Button>
+            </div>
+            <div className="rounded-lg border p-4">
+              <p className="font-semibold">تصفير كامل (ضبط المصنع)</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                يحذف كل شيء ويعيد الأقسام والبنود والإعدادات إلى الوضع الافتراضي.
+              </p>
+              <Button variant="destructive" className="mt-3" onClick={() => setMode("everything")}>
+                <RotateCcw /> تصفير كامل
+              </Button>
+            </div>
           </div>
-          <div className="rounded-lg border p-4">
-            <p className="font-semibold">تصفير كامل (ضبط المصنع)</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              يحذف كل شيء ويعيد الأقسام والبنود والإعدادات إلى الوضع الافتراضي.
-            </p>
-            <Button variant="destructive" className="mt-3" onClick={() => setMode("everything")}>
-              <RotateCcw /> تصفير كامل
-            </Button>
-          </div>
-        </div>
-        <p className="mt-3 text-xs text-muted-foreground">
-          التصفير يُطبَّق على كل أجهزة المستشفى في نفس اللحظة.
-        </p>
-      </section>
+          <p className="mt-3 text-xs text-muted-foreground">
+            التصفير يُطبَّق على كل أجهزة المستشفى في نفس اللحظة.
+          </p>
+        </section>
       )}
 
       <AlertDialog
@@ -377,8 +412,9 @@ export function ResetPanel() {
           <AlertDialogHeader className="text-right sm:text-right">
             <AlertDialogTitle>استبدال كل البيانات بالملف؟</AlertDialogTitle>
             <AlertDialogDescription>
-              {dbUpload?.file.name} — {(dbUpload ? dbUpload.file.size / 1024 / 1024 : 0).toFixed(1)} ميجابايت.
-              تُؤخذ نسخة احتياطية من الوضع الحالي أولًا، ثم يستبدل الملف كل البيانات على كل الأجهزة.
+              {dbUpload?.file.name} — {(dbUpload ? dbUpload.file.size / 1024 / 1024 : 0).toFixed(1)}{" "}
+              ميجابايت. تُؤخذ نسخة احتياطية من الوضع الحالي أولًا، ثم يستبدل الملف كل البيانات على
+              كل الأجهزة.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="grid gap-1.5">
@@ -395,9 +431,16 @@ export function ResetPanel() {
           </div>
           {dbUpload && dbUpload.progress > 0 && (
             <div className="grid gap-1 text-xs text-muted-foreground">
-              <span>{dbUpload.progress < 100 ? `جارٍ رفع الملف… ${dbUpload.progress}%` : "جارٍ الفحص والاستبدال…"}</span>
+              <span>
+                {dbUpload.progress < 100
+                  ? `جارٍ رفع الملف… ${dbUpload.progress}%`
+                  : "جارٍ الفحص والاستبدال…"}
+              </span>
               <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-                <div className="h-full bg-primary transition-all" style={{ width: `${dbUpload.progress}%` }} />
+                <div
+                  className="h-full bg-primary transition-all"
+                  style={{ width: `${dbUpload.progress}%` }}
+                />
               </div>
             </div>
           )}
@@ -411,9 +454,12 @@ export function ResetPanel() {
                 void restoreDatabase();
               }}
             >
-              {dbUpload && dbUpload.progress > 0 ? <Loader2 className="animate-spin" /> : null} استبدال البيانات
+              {dbUpload && dbUpload.progress > 0 ? <Loader2 className="animate-spin" /> : null}{" "}
+              استبدال البيانات
             </AlertDialogAction>
-            <AlertDialogCancel disabled={!!dbUpload && dbUpload.progress > 0}>تراجع</AlertDialogCancel>
+            <AlertDialogCancel disabled={!!dbUpload && dbUpload.progress > 0}>
+              تراجع
+            </AlertDialogCancel>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -473,7 +519,9 @@ export function ResetPanel() {
           </div>
           <AlertDialogFooter className="gap-2 sm:justify-start">
             <AlertDialogAction
-              disabled={busy || previewTyped.trim() !== CLEAR_WORD || (preview?.closedYear ?? null) !== null}
+              disabled={
+                busy || previewTyped.trim() !== CLEAR_WORD || (preview?.closedYear ?? null) !== null
+              }
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() => void confirmClear()}
             >

@@ -3,7 +3,15 @@ import { clearPeriod, dayOf, previewClear } from "./clear-period";
 import { emptyDB, type HospitalDB, type PatientInvoice, type Transaction } from "./model";
 
 const tx = (id: string, date: string, amount: number): Transaction =>
-  ({ id, date, kind: "in", department: "general", description: id, amount, createdAt: 1 }) as Transaction;
+  ({
+    id,
+    date,
+    kind: "in",
+    department: "general",
+    description: id,
+    amount,
+    createdAt: 1,
+  }) as Transaction;
 
 const invoice = (id: string, date: string, total: number): PatientInvoice =>
   ({
@@ -19,7 +27,11 @@ const invoice = (id: string, date: string, total: number): PatientInvoice =>
 function sample(): HospitalDB {
   const db = emptyDB();
   db.departments = [...db.departments];
-  db.transactions = [tx("t1", "2026-11-01", 100), tx("t2", "2026-11-05", 200), tx("t3", "2026-12-01", 300)];
+  db.transactions = [
+    tx("t1", "2026-11-01", 100),
+    tx("t2", "2026-11-05", 200),
+    tx("t3", "2026-12-01", 300),
+  ];
   db.patientInvoices = [invoice("i1", "2026-11-04", 150), invoice("i2", "2026-10-01", 250)];
   db.reviews = {
     t1: { status: "approved", at: 1 },
@@ -60,11 +72,12 @@ describe("clearPeriod", () => {
   });
 
   it("removes a payroll posting only when its whole month is inside the range", () => {
-    expect(clearPeriod(sample(), { from: "2026-10-01", to: "2026-10-31" }).db.payrollPostings).toEqual(["2026-12"]);
-    expect(clearPeriod(sample(), { from: "2026-10-05", to: "2026-10-20" }).db.payrollPostings).toEqual([
-      "2026-10",
-      "2026-12",
-    ]);
+    expect(
+      clearPeriod(sample(), { from: "2026-10-01", to: "2026-10-31" }).db.payrollPostings,
+    ).toEqual(["2026-12"]);
+    expect(
+      clearPeriod(sample(), { from: "2026-10-05", to: "2026-10-20" }).db.payrollPostings,
+    ).toEqual(["2026-10", "2026-12"]);
   });
 
   it("previews the same list it removes", () => {

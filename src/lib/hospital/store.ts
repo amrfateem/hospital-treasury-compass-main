@@ -114,7 +114,14 @@ interface State {
   /** The two big money collections arrive in a second request; no save runs before they do. */
 }
 
-const SERVER_SNAPSHOT: State = { db: emptyDB(), version: -1, me: null, status: "idle", test: false, epoch: null };
+const SERVER_SNAPSHOT: State = {
+  db: emptyDB(),
+  version: -1,
+  me: null,
+  status: "idle",
+  test: false,
+  epoch: null,
+};
 let state: State = SERVER_SNAPSHOT;
 const listeners = new Set<() => void>();
 const set = (patch: Partial<State>) => {
@@ -253,7 +260,11 @@ export function syncChanges(): Promise<void> {
         reloadWanted = true;
         return;
       }
-      if (res.full || res.epoch !== state.epoch || JSON.stringify(res.me) !== JSON.stringify(state.me)) {
+      if (
+        res.full ||
+        res.epoch !== state.epoch ||
+        JSON.stringify(res.me) !== JSON.stringify(state.me)
+      ) {
         await loadHospital();
         return;
       }
@@ -312,7 +323,14 @@ subscribe(() => {
     if (status !== "ready" || !me || pending || version === cachedVersion) return;
     cachedVersion = version;
     lastCacheAt = Date.now();
-    void writeCache({ userId: me.id, version, db, me, savedAt: Date.now(), epoch: epoch ?? undefined });
+    void writeCache({
+      userId: me.id,
+      version,
+      db,
+      me,
+      savedAt: Date.now(),
+      epoch: epoch ?? undefined,
+    });
   }, delay);
 });
 
@@ -418,7 +436,9 @@ function flush(): Promise<void> {
       await persisted.get(e.key);
       let res: OpAnswer;
       try {
-        res = (await applyHospitalOp({ data: { op: e.op, args: e.args, now: e.now, today: e.today } })) as OpAnswer;
+        res = (await applyHospitalOp({
+          data: { op: e.op, args: e.args, now: e.now, today: e.today },
+        })) as OpAnswer;
       } catch (err) {
         console.error(err);
         if (!isNetworkError(err) && ++serverErrors >= 5) {
@@ -463,13 +483,25 @@ function flush(): Promise<void> {
         if (waiters.has(e.key)) {
           // A server-first change: this device never applied it locally, so it must fetch it.
           reloadWanted = true;
-          settle(e.key, { ok: true, version: res.version, data: "data" in res ? res.data : undefined });
+          settle(e.key, {
+            ok: true,
+            version: res.version,
+            data: "data" in res ? res.data : undefined,
+          });
         } else {
-          settle(e.key, { ok: true, version: res.version, data: "data" in res ? res.data : undefined });
+          settle(e.key, {
+            ok: true,
+            version: res.version,
+            data: "data" in res ? res.data : undefined,
+          });
           state = { ...state, version: res.version };
         }
       } else {
-        settle(e.key, { ok: true, version: res.version, data: "data" in res ? res.data : undefined });
+        settle(e.key, {
+          ok: true,
+          version: res.version,
+          data: "data" in res ? res.data : undefined,
+        });
         reloadWanted = true;
       }
     }
@@ -485,19 +517,20 @@ function flush(): Promise<void> {
 function enqueue(e: OutboxEntry) {
   outbox.push(e);
   pending = outbox.length;
-  persisted.set(e.key, putOutbox(e).catch(() => undefined));
+  persisted.set(
+    e.key,
+    putOutbox(e).catch(() => undefined),
+  );
   setSync("saving");
   void flush();
 }
 
 export type RemoteResult =
-  | { ok: true; version: number; data?: unknown; queued?: true }
-  | { ok: false; error: string };
+  { ok: true; version: number; data?: unknown; queued?: true } | { ok: false; error: string };
 
 /** What the server answers for one op. */
 type OpAnswer =
-  | { ok: true; version: number; duplicate?: true; data?: unknown }
-  | { ok: false; error: string };
+  { ok: true; version: number; duplicate?: true; data?: unknown } | { ok: false; error: string };
 
 /** Answers waiting for the server, keyed by outbox entry. */
 const waiters = new Map<string, (r: RemoteResult) => void>();
@@ -836,7 +869,8 @@ export const deletePettyExpense = (id: string) => remote("deletePettyExpense", {
 export const requestPetty = (input: PettyInput) => remote("requestPetty", { id: newId(), input });
 export const decidePettyRequest = (id: string, approve: boolean, note?: string) =>
   remote("decidePettyRequest", { id, approve, note });
-export const payPettyRequest = (id: string, date: string) => remote("payPettyRequest", { id, date });
+export const payPettyRequest = (id: string, date: string) =>
+  remote("payPettyRequest", { id, date });
 export const deletePettyRequest = (id: string) => dispatch("deletePettyRequest", { id });
 export const reviewTransaction = (txId: string, status: "approved" | "flagged", note?: string) =>
   dispatch("reviewTransaction", { txId, status, note });
@@ -861,7 +895,8 @@ export const saveIssueOrder = (input: IssueOrderInput, existing?: { id: string }
   dispatch("saveIssueOrder", { id: existing?.id ?? newId(), input });
 export const decideIssueOrder = (id: string, approve: boolean, note?: string) =>
   dispatch("decideIssueOrder", { id, approve, note });
-export const deliverIssueOrder = (id: string, date: string) => dispatch("deliverIssueOrder", { id, date });
+export const deliverIssueOrder = (id: string, date: string) =>
+  dispatch("deliverIssueOrder", { id, date });
 export const deleteIssueOrder = (id: string) => dispatch("deleteIssueOrder", { id });
 
 /* ---------------- AI drafts, e-invoicing, banks ---------------- */
@@ -870,7 +905,8 @@ export const saveInvoiceDraft = (draft: OpArgs<"saveInvoiceDraft">["draft"]) =>
 export const deleteInvoiceDraft = (id: string) => dispatch("deleteInvoiceDraft", { id });
 export const saveEInvoice = (input: EInvoiceInput, existing?: { id: string } | null) =>
   dispatch("saveEInvoice", { id: existing?.id ?? newId(), input });
-export const setEInvoiceStatus = (a: OpArgs<"setEInvoiceStatus">) => dispatch("setEInvoiceStatus", a);
+export const setEInvoiceStatus = (a: OpArgs<"setEInvoiceStatus">) =>
+  dispatch("setEInvoiceStatus", a);
 export const deleteEInvoice = (id: string) => dispatch("deleteEInvoice", { id });
 export const saveEtaSettings = (a: OpArgs<"saveEtaSettings">) => dispatch("saveEtaSettings", a);
 export const saveBankAccount = (b: Cashbox) => dispatch("saveBankAccount", b);
@@ -884,30 +920,42 @@ export const matchBankLine = (statementId: string, lineId: string, bookIds: stri
   dispatch("matchBankLine", { statementId, lineId, bookIds });
 export const unmatchBankLine = (statementId: string, lineId: string) =>
   dispatch("unmatchBankLine", { statementId, lineId });
-export const addBankAdjustment = (a: OpArgs<"addBankAdjustment">) => dispatch("addBankAdjustment", a);
+export const addBankAdjustment = (a: OpArgs<"addBankAdjustment">) =>
+  dispatch("addBankAdjustment", a);
 export const setBankStatementStatus = (id: string, status: "open" | "reconciled") =>
   dispatch("setBankStatementStatus", { id, status });
 export const deleteBankStatement = (id: string) => dispatch("deleteBankStatement", { id });
 
 /* ---------------- Credit accounts, manual entries, budget, branches ---------------- */
-export const saveCreditAccount = (a: OpArgs<"saveCreditAccount">) => dispatch("saveCreditAccount", a);
+export const saveCreditAccount = (a: OpArgs<"saveCreditAccount">) =>
+  dispatch("saveCreditAccount", a);
 export const deleteCreditAccount = (id: string) => dispatch("deleteCreditAccount", { id });
-export const saveCreditCharge = (input: OpArgs<"saveCreditCharge">["input"], existing?: { id: string } | null) =>
-  dispatch("saveCreditCharge", { id: existing?.id ?? newId(), input });
+export const saveCreditCharge = (
+  input: OpArgs<"saveCreditCharge">["input"],
+  existing?: { id: string } | null,
+) => dispatch("saveCreditCharge", { id: existing?.id ?? newId(), input });
 export const deleteCreditCharge = (id: string) => dispatch("deleteCreditCharge", { id });
-export const collectCredit = (a: Omit<OpArgs<"collectCredit">, "id">) => dispatch("collectCredit", { ...a, id: newId() });
+export const collectCredit = (a: Omit<OpArgs<"collectCredit">, "id">) =>
+  dispatch("collectCredit", { ...a, id: newId() });
 export const deleteCreditCollection = (id: string) => dispatch("deleteCreditCollection", { id });
-export const saveJournalEntry = (input: OpArgs<"saveJournalEntry">["input"], existing?: { id: string } | null) =>
-  dispatch("saveJournalEntry", { id: existing?.id ?? newId(), input });
+export const saveJournalEntry = (
+  input: OpArgs<"saveJournalEntry">["input"],
+  existing?: { id: string } | null,
+) => dispatch("saveJournalEntry", { id: existing?.id ?? newId(), input });
 export const deleteJournalEntry = (id: string) => dispatch("deleteJournalEntry", { id });
-export const saveCustomAccount = (a: OpArgs<"saveCustomAccount">) => dispatch("saveCustomAccount", a);
+export const saveCustomAccount = (a: OpArgs<"saveCustomAccount">) =>
+  dispatch("saveCustomAccount", a);
 export const deleteCustomAccount = (code: string) => dispatch("deleteCustomAccount", { code });
 export const saveBudget = (b: OpArgs<"saveBudget">) => dispatch("saveBudget", b);
 export const saveBranch = (b: OpArgs<"saveBranch">) => dispatch("saveBranch", b);
 export const deleteBranch = (id: string) => dispatch("deleteBranch", { id });
-export const saveCurrencies = (currencies: OpArgs<"saveCurrencies">["currencies"]) => dispatch("saveCurrencies", { currencies });
+export const saveCurrencies = (currencies: OpArgs<"saveCurrencies">["currencies"]) =>
+  dispatch("saveCurrencies", { currencies });
 export const saveEmployeeFile = (a: OpArgs<"saveEmployeeFile">) => dispatch("saveEmployeeFile", a);
-export const saveContract = (input: OpArgs<"saveContract">["input"], existing?: { id: string } | null) => {
+export const saveContract = (
+  input: OpArgs<"saveContract">["input"],
+  existing?: { id: string } | null,
+) => {
   const id = existing?.id ?? newId();
   return dispatch("saveContract", { id, input }) ? id : null;
 };
@@ -927,7 +975,8 @@ export async function decidePatientDelete(id: string, approve: boolean) {
   return true;
 }
 export const closeFiscalYear = (year: number) => dispatch("closeFiscalYear", { year });
-export const reopenFiscalYear = (year: number, reason: string) => dispatch("reopenFiscalYear", { year, reason });
+export const reopenFiscalYear = (year: number, reason: string) =>
+  dispatch("reopenFiscalYear", { year, reason });
 export const closeCashDay = (date: string, counted: number, note?: string, boxId = "main") =>
   dispatch("closeCashDay", { id: `dc-${boxId}-${date}-${newId()}`, date, boxId, counted, note });
 export const requestDayReopen = (date: string, reason: string, boxId = "main") =>
@@ -946,8 +995,10 @@ export const updateAdmission = (id: string, patch: OpArgs<"updateAdmission">["pa
 export const addAdmissionDeposit = (a: Omit<OpArgs<"addAdmissionDeposit">, "id">) =>
   dispatch("addAdmissionDeposit", { id: newId(), ...a });
 export const deleteAdmissionDeposit = (id: string) => dispatch("deleteAdmissionDeposit", { id });
-export const addAdmissionCharge = (admissionId: string, charge: Omit<OpArgs<"addAdmissionCharge">["charge"], "id">) =>
-  dispatch("addAdmissionCharge", { admissionId, charge: { id: newId(), ...charge } });
+export const addAdmissionCharge = (
+  admissionId: string,
+  charge: Omit<OpArgs<"addAdmissionCharge">["charge"], "id">,
+) => dispatch("addAdmissionCharge", { admissionId, charge: { id: newId(), ...charge } });
 export const removeAdmissionCharge = (admissionId: string, chargeId: string) =>
   dispatch("removeAdmissionCharge", { admissionId, chargeId });
 /** Discharges the patient; returns the final bill's id. */
@@ -955,7 +1006,8 @@ export function dischargeAdmission(a: Omit<OpArgs<"dischargeAdmission">, "invoic
   const invoiceId = newId();
   return dispatch("dischargeAdmission", { ...a, invoiceId }) ? invoiceId : null;
 }
-export const reopenAdmission = (admissionId: string) => dispatch("reopenAdmission", { admissionId });
+export const reopenAdmission = (admissionId: string) =>
+  dispatch("reopenAdmission", { admissionId });
 export const deleteAdmission = (id: string) => dispatch("deleteAdmission", { id });
 
 export const requestRefund = (input: OpArgs<"requestRefund">["input"]) =>
@@ -979,12 +1031,15 @@ export const setDeviceStatus = (id: string, status: OpArgs<"setDeviceStatus">["s
   dispatch("setDeviceStatus", { id, status });
 export const saveDeviceLog = (l: OpArgs<"saveDeviceLog">) => dispatch("saveDeviceLog", l);
 export const deleteDeviceLog = (id: string) => dispatch("deleteDeviceLog", { id });
-export const saveCalibrationGuide = (g: OpArgs<"saveCalibrationGuide">) => dispatch("saveCalibrationGuide", g);
+export const saveCalibrationGuide = (g: OpArgs<"saveCalibrationGuide">) =>
+  dispatch("saveCalibrationGuide", g);
 export const deleteCalibrationGuide = (id: string) => dispatch("deleteCalibrationGuide", { id });
 export const saveFileHandover = (h: OpArgs<"saveFileHandover">) => dispatch("saveFileHandover", h);
-export const receiveFileHandover = (a: OpArgs<"receiveFileHandover">) => dispatch("receiveFileHandover", a);
+export const receiveFileHandover = (a: OpArgs<"receiveFileHandover">) =>
+  dispatch("receiveFileHandover", a);
 export const deleteFileHandover = (id: string) => dispatch("deleteFileHandover", { id });
 export const saveFiscalBudget = (b: OpArgs<"saveFiscalBudget">) => dispatch("saveFiscalBudget", b);
-export const approveFiscalBudget = (year: number, approve: boolean) => dispatch("approveFiscalBudget", { year, approve });
+export const approveFiscalBudget = (year: number, approve: boolean) =>
+  dispatch("approveFiscalBudget", { year, approve });
 export const deleteFiscalBudget = (year: number) => dispatch("deleteFiscalBudget", { year });
 export const saveProfitPolicy = (p: OpArgs<"saveProfitPolicy">) => dispatch("saveProfitPolicy", p);

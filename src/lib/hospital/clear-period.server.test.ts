@@ -54,8 +54,12 @@ beforeEach(async () => {
   run(
     "INSERT INTO patients (id, mrn, full_name, created_at, updated_at) VALUES ('p-feb','MRN-2','مريض فبراير','2026-02-03T09:00:00.000Z','2026-02-03T09:00:00.000Z')",
   );
-  run("INSERT INTO medical_visits (id, patient_id, visit_date, created_at) VALUES ('v-nov','p-nov','2026-11-03','2026-11-03')");
-  run("INSERT INTO medical_visits (id, patient_id, visit_date, created_at) VALUES ('v-feb','p-feb','2026-02-03','2026-02-03')");
+  run(
+    "INSERT INTO medical_visits (id, patient_id, visit_date, created_at) VALUES ('v-nov','p-nov','2026-11-03','2026-11-03')",
+  );
+  run(
+    "INSERT INTO medical_visits (id, patient_id, visit_date, created_at) VALUES ('v-feb','p-feb','2026-02-03','2026-02-03')",
+  );
 });
 
 afterEach(() => {
@@ -81,7 +85,9 @@ describe("clearing a period on the server", () => {
     const { db } = await readState();
     expect(db.transactions.map((t) => t.id)).toEqual(["t-feb"]);
     expect(all("SELECT id FROM patients").map((r) => (r as { id: string }).id)).toEqual(["p-feb"]);
-    expect(all("SELECT id FROM medical_visits").map((r) => (r as { id: string }).id)).toEqual(["v-feb"]);
+    expect(all("SELECT id FROM medical_visits").map((r) => (r as { id: string }).id)).toEqual([
+      "v-feb",
+    ]);
     expect(result.summary.count).toBe(3);
     expect(result.summary.amount).toBe(100);
   });
@@ -114,6 +120,8 @@ describe("clearing a period on the server", () => {
   });
 
   it("refuses an empty period instead of touching anything", async () => {
-    await expect(applyPeriodClear(me, { from: "2024-01-01", to: "2024-01-31" })).rejects.toThrow("لا توجد بيانات");
+    await expect(applyPeriodClear(me, { from: "2024-01-01", to: "2024-01-31" })).rejects.toThrow(
+      "لا توجد بيانات",
+    );
   });
 });

@@ -115,10 +115,13 @@ function inspect(path: string): Omit<RestoreSummary, "kind"> {
   const d = new Sqlite(path, { readOnly: true });
   try {
     const tables = new Set(
-      (d.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]).map((r) => r.name),
+      (
+        d.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]
+      ).map((r) => r.name),
     );
     for (const needed of ["meta", "chunks", "profiles", "user_roles"]) {
-      if (!tables.has(needed)) throw new Error("الملف ليس قاعدة بيانات هذا البرنامج (جداول ناقصة).");
+      if (!tables.has(needed))
+        throw new Error("الملف ليس قاعدة بيانات هذا البرنامج (جداول ناقصة).");
     }
     const count = (table: string) => {
       if (!tables.has(table)) return 0;
@@ -129,14 +132,22 @@ function inspect(path: string): Omit<RestoreSummary, "kind"> {
     const users = count("profiles");
     if (!users) throw new Error("الملف لا يحتوي على أي حساب — لن تستطيع الدخول.");
     const admins = tables.has("user_roles")
-      ? Number((d.prepare("SELECT COUNT(*) AS c FROM user_roles WHERE role = 'admin'").get() as { c: number }).c)
+      ? Number(
+          (
+            d.prepare("SELECT COUNT(*) AS c FROM user_roles WHERE role = 'admin'").get() as {
+              c: number;
+            }
+          ).c,
+        )
       : 0;
     if (!admins) throw new Error("الملف لا يحتوي على حساب مدير — لن تستطيع الدخول إليه.");
     const check = d.prepare("PRAGMA quick_check").get() as Record<string, unknown> | undefined;
     const first = check ? Object.values(check)[0] : undefined;
     if (first !== "ok") throw new Error("الملف تالف — فحص قاعدة البيانات فشل.");
-    const version = (d.prepare("SELECT value FROM meta WHERE key = 'version'").get() as { value?: string } | undefined)
-      ?.value;
+    const version = (
+      d.prepare("SELECT value FROM meta WHERE key = 'version'").get() as
+        { value?: string } | undefined
+    )?.value;
     if (!version) throw new Error("الملف ناقص (لا يوجد رقم إصدار).");
     return {
       invoices: count("patient_invoices"),
@@ -157,14 +168,24 @@ function inspect(path: string): Omit<RestoreSummary, "kind"> {
 function prepareForLaunch(path: string, session: SessionRow | null) {
   const d = new Sqlite(path);
   try {
-    const table = d.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='sessions'").get();
-    d.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('epoch', ?)").run(String(Date.now()));
+    const table = d
+      .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='sessions'")
+      .get();
+    d.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('epoch', ?)").run(
+      String(Date.now()),
+    );
     if (table && session) {
       const exists = d.prepare("SELECT 1 FROM profiles WHERE id = ?").get(session.user_id);
       if (exists) {
         d.prepare(
           "INSERT OR REPLACE INTO sessions (token_hash, user_id, created_at, expires_at, last_seen_at) VALUES (?, ?, ?, ?, ?)",
-        ).run(session.token_hash, session.user_id, session.created_at, session.expires_at, Date.now());
+        ).run(
+          session.token_hash,
+          session.user_id,
+          session.created_at,
+          session.expires_at,
+          Date.now(),
+        );
       }
     }
     d.exec("PRAGMA wal_checkpoint(TRUNCATE)");
@@ -187,7 +208,9 @@ function currentSession(token: string | undefined): SessionRow | null {
   if (!token) return null;
   try {
     const row = db()
-      .prepare("SELECT token_hash, user_id, created_at, expires_at, last_seen_at FROM sessions WHERE token_hash = ?")
+      .prepare(
+        "SELECT token_hash, user_id, created_at, expires_at, last_seen_at FROM sessions WHERE token_hash = ?",
+      )
       .get(hashToken(token)) as SessionRow | undefined;
     return row ?? null;
   } catch {
@@ -276,7 +299,14 @@ export async function importDatabase(
   resetStateCache();
   // Opening here proves the new file runs with our code path (schema, indexes) before the UI says ok.
   db();
-  return { kind, invoices: inspected.invoices, movements: inspected.movements, patients: inspected.patients, users: inspected.users, bytes: inspected.bytes };
+  return {
+    kind,
+    invoices: inspected.invoices,
+    movements: inspected.movements,
+    patients: inspected.patients,
+    users: inspected.users,
+    bytes: inspected.bytes,
+  };
 }
 
 /** The upload itself is deleted by the route; nothing else needs it. */

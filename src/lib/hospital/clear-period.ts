@@ -136,12 +136,15 @@ export function clearPeriod(db: HospitalDB, range: ClearRange): ClearResult {
     const dropped = rows.filter((r) => inRange(dayOf(r), range));
     Object.assign(next, { [spec.name]: kept });
     removed[spec.name] = dropped;
-    if (spec.name === "transactions") for (const r of dropped) goneTransactions.add(String(r["id"]));
+    if (spec.name === "transactions")
+      for (const r of dropped) goneTransactions.add(String(r["id"]));
     groups.push({
       name: spec.name,
       label: spec.label,
       count: dropped.length,
-      amount: spec.amount ? Math.round(dropped.reduce((s, r) => s + spec.amount!(r), 0) * 100) / 100 : 0,
+      amount: spec.amount
+        ? Math.round(dropped.reduce((s, r) => s + spec.amount!(r), 0) * 100) / 100
+        : 0,
     });
   }
 
@@ -151,7 +154,12 @@ export function clearPeriod(db: HospitalDB, range: ClearRange): ClearResult {
   const keptPostings = postings.filter((p) => !postingInRange(p, range));
   if (keptPostings.length !== postings.length) {
     next.payrollPostings = keptPostings;
-    groups.push({ name: "payrollPostings", label: "ترحيلات الرواتب", count: postings.length - keptPostings.length, amount: 0 });
+    groups.push({
+      name: "payrollPostings",
+      label: "ترحيلات الرواتب",
+      count: postings.length - keptPostings.length,
+      amount: 0,
+    });
   }
 
   const reviews = db.reviews ?? {};

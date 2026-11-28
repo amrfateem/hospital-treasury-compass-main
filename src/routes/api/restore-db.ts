@@ -17,13 +17,18 @@ export const Route = createFileRoute("/api/restore-db")({
     handlers: {
       POST: async ({ request }) => {
         const { SESSION_COOKIE, userForSession } = await import("@/lib/hospital/auth.server");
-        const cookie = (request.headers.get("cookie") ?? "").split(/;\s*/).find((c) => c.startsWith(`${SESSION_COOKIE}=`));
-        const token = cookie ? decodeURIComponent(cookie.slice(SESSION_COOKIE.length + 1)) : undefined;
+        const cookie = (request.headers.get("cookie") ?? "")
+          .split(/;\s*/)
+          .find((c) => c.startsWith(`${SESSION_COOKIE}=`));
+        const token = cookie
+          ? decodeURIComponent(cookie.slice(SESSION_COOKIE.length + 1))
+          : undefined;
         const me = userForSession(token);
         if (!me) return new Response("Unauthorized", { status: 401 });
         if (me.role !== "admin") return new Response("Forbidden", { status: 403 });
         const origin = request.headers.get("origin");
-        if (origin && origin !== new URL(request.url).origin) return new Response("Forbidden", { status: 403 });
+        if (origin && origin !== new URL(request.url).origin)
+          return new Response("Forbidden", { status: 403 });
 
         const [{ licenseStatus }, { dataDir, isTestMode }] = await Promise.all([
           import("@/lib/license/license.server"),

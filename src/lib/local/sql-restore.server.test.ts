@@ -40,7 +40,9 @@ function dumpSql(path: string): string {
   try {
     const out: string[] = ["BEGIN TRANSACTION;"];
     const objects = d
-      .prepare("SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%'")
+      .prepare(
+        "SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%'",
+      )
       .all() as { type: string; name: string; sql: string }[];
     for (const o of objects) out.push(`${o.sql};`);
     for (const t of objects.filter((o) => o.type === "table")) {
@@ -73,10 +75,14 @@ function fixedCopy(): string {
   copyFileSync(dbFile(), source);
   const src = new DatabaseSync(source);
   try {
-    const row = src.prepare("SELECT data FROM chunks WHERE key = 'transactions@2026-11'").get() as { data: string };
+    const row = src.prepare("SELECT data FROM chunks WHERE key = 'transactions@2026-11'").get() as {
+      data: string;
+    };
     const list = JSON.parse(row.data) as Transaction[];
     list.push(tx("imported-2", "2026-12-01"));
-    src.prepare("UPDATE chunks SET data = ?, version = 5 WHERE key = 'transactions@2026-11'").run(JSON.stringify(list));
+    src
+      .prepare("UPDATE chunks SET data = ?, version = 5 WHERE key = 'transactions@2026-11'")
+      .run(JSON.stringify(list));
   } finally {
     src.close();
   }
@@ -119,7 +125,9 @@ describe("restoring a database file", () => {
     const { db: state, version } = await readState();
     expect(state.transactions.map((t) => t.id)).toEqual(["live-1", "imported-2"]);
     expect(version).toBeGreaterThan(0);
-    expect(get<{ value: string }>("SELECT value FROM meta WHERE key = 'epoch'")?.value).toBeTruthy();
+    expect(
+      get<{ value: string }>("SELECT value FROM meta WHERE key = 'epoch'")?.value,
+    ).toBeTruthy();
   });
 
   it("takes a plain .db file too", async () => {
@@ -130,14 +138,22 @@ describe("restoring a database file", () => {
 
   it("refuses a file that is not this program's database and keeps the live data", async () => {
     const sqlPath = join(root, "wrong.sql");
-    writeFileSync(sqlPath, "CREATE TABLE something (x TEXT);\nINSERT INTO something VALUES ('a');\n", "utf8");
+    writeFileSync(
+      sqlPath,
+      "CREATE TABLE something (x TEXT);\nINSERT INTO something VALUES ('a');\n",
+      "utf8",
+    );
     await expect(importDatabase(sqlPath, {})).rejects.toThrow("ليس قاعدة بيانات هذا البرنامج");
     expect((await readState()).db.transactions.map((t) => t.id)).toEqual(["live-1"]);
   });
 
   it("refuses a database with no admin account, so it can never lock the hospital out", async () => {
     const sqlPath = join(root, "noadmin.sql");
-    writeFileSync(sqlPath, dumpSql(fixedCopy()).replace(/INSERT INTO "user_roles" .*;\n?/g, ""), "utf8");
+    writeFileSync(
+      sqlPath,
+      dumpSql(fixedCopy()).replace(/INSERT INTO "user_roles" .*;\n?/g, ""),
+      "utf8",
+    );
     await expect(importDatabase(sqlPath, {})).rejects.toThrow("حساب");
     expect((await readState()).db.transactions.map((t) => t.id)).toEqual(["live-1"]);
   });
