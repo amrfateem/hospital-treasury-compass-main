@@ -9,7 +9,10 @@ use std::{
     os::windows::ffi::OsStrExt,
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
-    sync::Mutex,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Mutex,
+    },
     time::Duration,
 };
 
@@ -429,8 +432,43 @@ fn open_exports_folder(app: tauri::AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// Builds the application window. Called at once in client mode, and only after the local server
-/// answers in server mode — loading https before it listens gave a permanent SSL error page.
+/// Our own full-screen state: `is_fullscreen()` also reports true for a maximized window on
+/// Windows, so asking it made F11 shrink a maximized window into a small floating one.
+static FULLSCREEN: AtomicBool = AtomicBool::new(false);
+static WAS_MAXIMIZED: AtomicBool = AtomicBool::new(false);
+/// True when the shell closed the splash itself (never treat that as the user giving up).
+static SPLASH_BY_SHELL: AtomicBool = AtomicBool::new(false);
+
+/// Shows the app window and drops the splash. Used by the page's own signal and by the 25 s
+/// fallback, so neither can be mistaken for the person closing the splash.
+fn dismiss_splash(app: &tauri::AppHandle) {
+    SPLASH_BY_SHELL.store(true, Ordering::SeqCst);
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+    if let Some(splash) = app.get_webview_window("splash") {
+        let _ = splash.close();
+    }
+}
+
+fn toggle_full_screen(window: &tauri::WebviewWindow) {
+    if FULLSCREEN.load(Ordering::SeqCst) {
+        let _ = window.set_fullscreen(false);
+        if WAS_MAXIMIZED.load(Ordering::SeqCst) {
+            let _ = window.maximize();
+        }
+        FULLSCREEN.store(false, Ordering::SeqCst);
+    } else {
+        WAS_MAXIMIZED.store(window.is_maximized().unwrap_or(false), Ordering::SeqCst);
+        let _ = window.set_fullscreen(true);
+        FULLSCREEN.store(true, Ordering::SeqCst);
+    }
+}
+
+
+/// Builds the application window. It starts hidden and shows itself once its page has loaded, so
+/// the splash stays up while the database is still being read instead of flashing an error page.
 fn create_main_window(
     app: &tauri::AppHandle,
     url: tauri::Url,
@@ -444,17 +482,10 @@ fn create_main_window(
         // The app talks to its own installation over the internal certificate. Trusting the root CA
         // on every PC (the script) is an option, never a requirement.
         .additional_browser_args("--ignore-certificate-errors")
+        .visible(false)
         .on_page_load(|webview, payload| {
-            if payload.event() != PageLoadEvent::Finished {
-                return;
-            }
-            let app = webview.app_handle();
-            if let Some(w) = app.get_webview_window("main") {
-                let _ = w.show();
-                let _ = w.set_focus();
-            }
-            if let Some(splash) = app.get_webview_window("splash") {
-                let _ = splash.close();
+            if payload.event() == PageLoadEvent::Finished {
+                dismiss_splash(webview.app_handle());
             }
         });
     if server_mode {
@@ -504,22 +535,34 @@ fn create_main_window(
         });
     }
     attach_fullscreen_key(&window, app.clone());
+    // A page that never finishes loading must not leave an invisible window behind the splash.
+    let app_after = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(25));
+        let app_show = app_after.clone();
+        let _ = app_after.run_on_main_thread(move || {
+            if app_show.get_webview_window("splash").is_some() {
+                log_line("boot.log", "page did not finish loading in 25s — showing the window (F5 reloads)");
+                dismiss_splash(&app_show);
+            }
+        });
+    });
     Ok(window)
 }
 
-/// F11 toggles full screen only while this window has focus, so the key stays free for other apps.
+/// F11 toggles full screen only while the app window has focus, so F11 keeps working in Excel and
+/// browsers. Registered from the focus event (which always follows the window being shown) instead
+/// of at build time, so it never fires before the app is on screen.
 fn attach_fullscreen_key(window: &tauri::WebviewWindow, app: tauri::AppHandle) {
     let f11: Shortcut = "F11".parse().expect("F11");
-    let _ = app.global_shortcut().register(f11.clone());
     let app_for_keys = app.clone();
-    let key = f11;
     window.on_window_event(move |event| {
         if let tauri::WindowEvent::Focused(focused) = event {
             let gs = app_for_keys.global_shortcut();
             if *focused {
-                let _ = gs.register(key.clone());
+                let _ = gs.register(f11.clone());
             } else {
-                let _ = gs.unregister(key.clone());
+                let _ = gs.unregister(f11.clone());
             }
         }
     });
@@ -561,6 +604,8 @@ fn main() {
         ))
         // F11 toggles full screen while the window has focus; the JS key event does not reliably
         // reach WebView2 (Chromium keeps F11 for itself), so the shortcut is registered natively.
+        // F5 needs no handler: WebView2 reloads on F5 by itself, and a registered F5 would also
+        // fire in other programs.
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, _shortcut, event| {
@@ -568,8 +613,7 @@ fn main() {
                         return;
                     }
                     if let Some(w) = app.get_webview_window("main") {
-                        let full = w.is_fullscreen().unwrap_or(false);
-                        let _ = w.set_fullscreen(!full);
+                        toggle_full_screen(&w);
                     }
                 })
                 .build(),
@@ -603,9 +647,6 @@ fn main() {
                 }
             }
 
-            // A blank window while the database loads (535 MB off a USB can take a minute) looked
-            // like "nothing works". A frameless splash window sits on top and closes when the app
-            // page reports that it finished loading.
             let splash = r#"<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8">
 <style>
 html,body{height:100%;margin:0}
@@ -626,61 +667,86 @@ p{margin:0;color:#a7c7c3;font-size:14px}
 </div></body></html>"#;
 
             // A blank window while the database loads (535 MB off a USB can take a minute) looked
-            // like "nothing works". A frameless splash sits on top; the app window is created only
-            // when the server answers, then closes the splash once its page has loaded.
+            // like "nothing works". A maximized splash with its own title bar (close/minimize) shows
+            // at once; the app window stays hidden until its own page reports that it rendered.
             let show_on_load = !(server_mode && hidden);
             if show_on_load {
-                let splash_win = WebviewWindowBuilder::new(app, "splash", WebviewUrl::External("about:blank".parse()?))
+                // A static file, not a blank page filled by script: writing the page with eval
+                // raced the load of about:blank and left a plain white window.
+                let splash_path = dir.join("data").join("splash.html");
+                let _ = create_dir_all(dir.join("data"));
+                let _ = std::fs::write(&splash_path, splash);
+                let splash_url = tauri::Url::from_file_path(&splash_path)
+                    .unwrap_or_else(|_| "about:blank".parse().expect("about:blank"));
+                let built = WebviewWindowBuilder::new(app, "splash", WebviewUrl::External(splash_url))
                     .title("مستشفى الرحمة التخصصي")
-                    .inner_size(1440.0, 900.0)
-                    .decorations(false)
-                    .resizable(false)
-                    .skip_taskbar(true)
-                    .always_on_top(true)
-                    .build()?;
-                let _ = splash_win.eval(&format!(
-                    "(function(){{var html=`{}`;function paint(){{try{{if(document.body&&document.body.children.length===0){{document.open();document.write(html);document.close();}}}}catch(e){{}}}}paint();setTimeout(paint,400);}})();",
-                    splash
-                ));
-                let later = splash_win.clone();
-                std::thread::spawn(move || {
-                    std::thread::sleep(Duration::from_secs(75));
-                    let _ = later.eval(
-                        "var p=document.querySelector('p'); if(p){p.textContent='تعذّر تشغيل البرنامج — راجع data/logs/app.log ثم أعد فتحه.';}",
-                    );
-                });
+                    .inner_size(1100.0, 700.0)
+                    .maximized(true)
+                    .decorations(true)
+                    .resizable(true)
+                    // WebView2 takes a moment to start on a 4 GB PC; without this the window shows
+                    // plain white until the page paints.
+                    .background_color(tauri::webview::Color(7, 26, 25, 255))
+                    .build();
+                match built {
+                    Ok(splash_win) => {
+                        let _ = splash_win.maximize();
+                        // Closing the splash before the app appears means the person gave up: exit.
+                        // (The shell closes it itself once the app has loaded — that is not giving up.)
+                        let app_quit = app.handle().clone();
+                        splash_win.clone().on_window_event(move |event| {
+                            if let tauri::WindowEvent::CloseRequested { .. } = event {
+                                if !SPLASH_BY_SHELL.load(Ordering::SeqCst) {
+                                    app_quit.exit(0);
+                                }
+                            }
+                        });
+                        let later = splash_win.clone();
+                        std::thread::spawn(move || {
+                            std::thread::sleep(Duration::from_secs(75));
+                            let _ = later.eval(
+                                "var p=document.querySelector('p'); if(p){p.textContent='ما زال يعمل… أول تشغيل من فلاشة قد يأخذ دقائق. راجع data/logs/app.log إن طال.';}",
+                            );
+                        });
+                    }
+                    Err(e) => log_line("boot.log", &format!("splash failed: {e}")),
+                }
             }
 
-            match client_url.clone() {
-                Some(target) => {
-                    // Client PC: no local server to wait for.
-                    let _ = create_main_window(app.handle(), target.parse()?, server_mode, &dir)?;
-                }
-                None => {
-                    let app_wait = app.handle().clone();
-                    let dir_ready = dir.clone();
-                    let target: tauri::Url = (if tls { "https://127.0.0.1/" } else { "http://127.0.0.1/" }).parse()?;
-                    // The server is reading the database on first launch; loading the page before it
-                    // listens leaves a permanent ERR_SSL_PROTOCOL_ERROR in the window.
-                    std::thread::spawn(move || {
-                        let started = std::time::Instant::now();
-                        while started.elapsed() < Duration::from_secs(75) {
-                            if TcpStream::connect(("127.0.0.1", port)).is_ok() {
-                                let app_build = app_wait.clone();
-                                let dir_build = dir_ready.clone();
-                                let url_build = target.clone();
-                                let _ = app_wait.run_on_main_thread(move || {
-                                    if let Err(e) = create_main_window(&app_build, url_build, true, &dir_build) {
-                                        log_line("boot.log", &format!("window failed: {e}"));
-                                    }
-                                });
-                                return;
-                            }
-                            std::thread::sleep(Duration::from_millis(200));
+            let target: tauri::Url = match &client_url {
+                Some(u) => u.parse()?,
+                None => (if tls { "https://127.0.0.1/" } else { "http://127.0.0.1/" }).parse()?,
+            };
+            if show_on_load && server_mode {
+                // Loading https before the server listens ended in a permanent SSL error page, and
+                // the splash must not hide a window that never comes. Wait for the port, then open.
+                let app_wait = app.handle().clone();
+                let dir_wait = dir.clone();
+                let url_wait = target.clone();
+                std::thread::spawn(move || {
+                    let mut waited = 0u32;
+                    // Only the port this build actually serves: the plain-80 redirector from
+                    // tls-entry answers at once, so accepting it opened the window before https
+                    // existed and the page showed a connection error.
+                    while TcpStream::connect(("127.0.0.1", port)).is_err() {
+                        waited += 1;
+                        if waited >= 240 {
+                            log_line("boot.log", "server not answering after 2 min — opening anyway (F5 reloads)");
+                            break;
                         }
-                        log_line("boot.log", "server did not start within 75s");
+                        std::thread::sleep(Duration::from_millis(500));
+                    }
+                    log_line("boot.log", &format!("opening the app window after {}s", waited / 2));
+                    let app_open = app_wait.clone();
+                    let dir_open = dir_wait.clone();
+                    let _ = app_wait.run_on_main_thread(move || {
+                        if let Err(e) = create_main_window(&app_open, url_wait, true, &dir_open) {
+                            log_line("boot.log", &format!("window failed: {e}"));
+                        }
                     });
-                }
+                });
+            } else {
+                create_main_window(app.handle(), target.clone(), server_mode, &dir)?;
             }
 
             if server_mode {
