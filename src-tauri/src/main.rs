@@ -2,14 +2,14 @@
 
 use std::{
     env,
-    ffi::OsStr,    fs::{create_dir_all, OpenOptions},
+    ffi::OsStr,
+    fs::{create_dir_all, OpenOptions},
     io::Write,
     net::TcpStream,
     os::windows::ffi::OsStrExt,
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     sync::Mutex,
-    thread::sleep,
     time::Duration,
 };
 
@@ -17,10 +17,11 @@ use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
 use tauri::{
     menu::{Menu, MenuItem},
     tray::TrayIconBuilder,
-    webview::{DownloadEvent, PermissionKind, PermissionResponse},
+    webview::{DownloadEvent, PageLoadEvent, PermissionKind, PermissionResponse},
     Manager, RunEvent, WebviewUrl, WebviewWindowBuilder,
 };
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 use windows_sys::Win32::Graphics::Printing::{
     ClosePrinter, EndDocPrinter, EndPagePrinter, EnumPrintersW, GetDefaultPrinterW, OpenPrinterW,
     StartDocPrinterW, StartPagePrinter, WritePrinter, DOC_INFO_1W, PRINTER_ENUM_CONNECTIONS,
@@ -79,16 +80,6 @@ fn has_tls(dir: &Path) -> bool {
     dir.join("tls").join("server.crt").exists() && dir.join("tls").join("server.key").exists()
 }
 
-fn wait_for_server(port: u16) -> bool {
-    for _ in 0..80 {
-        if TcpStream::connect(("127.0.0.1", port)).is_ok() {
-            return true;
-        }
-        sleep(Duration::from_millis(250));
-    }
-    false
-}
-
 fn spawn_server(dir: &Path, log_path: &Path) -> Option<Child> {
     let tls = has_tls(dir);
     let port = if tls { "443" } else { "80" };
@@ -104,6 +95,11 @@ fn spawn_server(dir: &Path, log_path: &Path) -> Option<Child> {
     let data = dir.join("data");
     let browser = data.join("browser");
     let _ = create_dir_all(&browser);
+    // The log file is the server's stdout; without its folder the whole spawn silently failed and
+    // a fresh install showed an empty window ("nothing loads").
+    if let Some(parent) = log_path.parent() {
+        let _ = create_dir_all(parent);
+    }
     let mut log = OpenOptions::new()
         .create(true)
         .append(true)
@@ -125,6 +121,16 @@ fn spawn_server(dir: &Path, log_path: &Path) -> Option<Child> {
         .env("ALRAHMA_VERSION", env!("CARGO_PKG_VERSION"))
         .stdout(Stdio::from(out))
         .stderr(Stdio::from(err));
+    // TLS belongs to the shell, not to one entry file: if tls-entry.mjs is missing (an update, a
+    // half copy) the server would answer plain HTTP on 443 and the window showed an SSL error.
+    if tls {
+        if let (Ok(cert), Ok(key)) = (
+            std::fs::read_to_string(dir.join("tls").join("server.crt")),
+            std::fs::read_to_string(dir.join("tls").join("server.key")),
+        ) {
+            cmd.env("NITRO_SSL_CERT", cert).env("NITRO_SSL_KEY", key);
+        }
+    }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -423,6 +429,102 @@ fn open_exports_folder(app: tauri::AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// Builds the application window. Called at once in client mode, and only after the local server
+/// answers in server mode — loading https before it listens gave a permanent SSL error page.
+fn create_main_window(
+    app: &tauri::AppHandle,
+    url: tauri::Url,
+    server_mode: bool,
+    dir: &Path,
+) -> tauri::Result<tauri::WebviewWindow> {
+    let mut builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url))
+        .title("مستشفى الرحمة التخصصي")
+        .inner_size(1440.0, 900.0)
+        .min_inner_size(1024.0, 700.0)
+        // The app talks to its own installation over the internal certificate. Trusting the root CA
+        // on every PC (the script) is an option, never a requirement.
+        .additional_browser_args("--ignore-certificate-errors")
+        .on_page_load(|webview, payload| {
+            if payload.event() != PageLoadEvent::Finished {
+                return;
+            }
+            let app = webview.app_handle();
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
+            if let Some(splash) = app.get_webview_window("splash") {
+                let _ = splash.close();
+            }
+        });
+    if server_mode {
+        builder = builder.data_directory(dir.join("data").join("browser"));
+    }
+    builder = builder.on_permission_request(|_, kind| match kind {
+        PermissionKind::AutomaticDownloads
+            | PermissionKind::FileSystemAccess
+            | PermissionKind::ClipboardRead => PermissionResponse::Allow,
+        _ => PermissionResponse::Default,
+    });
+    builder = builder.on_download(|webview, event| {
+        match event {
+            DownloadEvent::Requested { destination, .. } => {
+                let out = exports_dir(webview.app_handle());
+                let _ = create_dir_all(&out);
+                let suggested = destination
+                    .file_name()
+                    .map(safe_file_name)
+                    .unwrap_or_else(|| "export".to_string());
+                *destination = unique_path(&out, &suggested);
+            }
+            DownloadEvent::Finished { path, success, .. } => {
+                log_line(
+                    "downloads.log",
+                    &format!(
+                        "{} {}",
+                        if success { "saved" } else { "failed" },
+                        path.as_ref()
+                            .map(|p| p.display().to_string())
+                            .unwrap_or_else(|| "-".to_string())
+                    ),
+                );
+            }
+            _ => {}
+        }
+        true
+    });
+    let window = builder.build()?;
+    if server_mode {
+        let hide_on_close = window.clone();
+        window.on_window_event(move |event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = hide_on_close.hide();
+            }
+        });
+    }
+    attach_fullscreen_key(&window, app.clone());
+    Ok(window)
+}
+
+/// F11 toggles full screen only while this window has focus, so the key stays free for other apps.
+fn attach_fullscreen_key(window: &tauri::WebviewWindow, app: tauri::AppHandle) {
+    let f11: Shortcut = "F11".parse().expect("F11");
+    let _ = app.global_shortcut().register(f11.clone());
+    let app_for_keys = app.clone();
+    let key = f11;
+    window.on_window_event(move |event| {
+        if let tauri::WindowEvent::Focused(focused) = event {
+            let gs = app_for_keys.global_shortcut();
+            if *focused {
+                let _ = gs.register(key.clone());
+            } else {
+                let _ = gs.unregister(key.clone());
+            }
+        }
+    });
+}
+
 fn main() {
     let hidden = env::args().any(|a| a == "--hidden");
     let dir = app_dir();
@@ -457,6 +559,21 @@ fn main() {
             MacosLauncher::LaunchAgent,
             Some(vec!["--hidden"]),
         ))
+        // F11 toggles full screen while the window has focus; the JS key event does not reliably
+        // reach WebView2 (Chromium keeps F11 for itself), so the shortcut is registered natively.
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _shortcut, event| {
+                    if event.state() != ShortcutState::Pressed {
+                        return;
+                    }
+                    if let Some(w) = app.get_webview_window("main") {
+                        let full = w.is_fullscreen().unwrap_or(false);
+                        let _ = w.set_fullscreen(!full);
+                    }
+                })
+                .build(),
+        )
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.show();
@@ -486,72 +603,90 @@ fn main() {
                 }
             }
 
-            let url: tauri::Url = match &client_url {
-                Some(u) => u.parse()?,
-                None => {
-                    let _ = wait_for_server(port);
-                    if tls {
-                        "https://127.0.0.1/".parse()?
-                    } else {
-                        "http://127.0.0.1/".parse()?
-                    }
-                }
-            };
+            // A blank window while the database loads (535 MB off a USB can take a minute) looked
+            // like "nothing works". A frameless splash window sits on top and closes when the app
+            // page reports that it finished loading.
+            let splash = r#"<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8">
+<style>
+html,body{height:100%;margin:0}
+body{display:grid;place-items:center;background:radial-gradient(1200px 600px at 50% -10%,#0f3d3a,#071a19 70%);color:#e8f5f3;font-family:Tajawal,"Segoe UI",Tahoma,sans-serif;text-align:center}
+.card{padding:40px 48px}
+.logo{width:66px;height:66px;margin:0 auto 18px;border-radius:18px;background:#14b8a6;color:#04201d;display:grid;place-items:center;font-size:34px;font-weight:700}
+h1{font-size:26px;margin:0 0 8px;font-weight:700}
+p{margin:0;color:#a7c7c3;font-size:14px}
+.spinner{width:34px;height:34px;margin:26px auto 0;border:3px solid rgba(255,255,255,.15);border-top-color:#2dd4bf;border-radius:50%;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.hint{margin-top:18px;font-size:12px;color:#7fa8a3}
+</style></head><body><div class="card">
+<div class="logo">&#43;</div>
+<h1>مستشفى الرحمة التخصصي</h1>
+<p>جارٍ تشغيل البرنامج…</p>
+<div class="spinner"></div>
+<p class="hint">أول تشغيل قد يستغرق دقيقة — لا تغلق النافذة.</p>
+</div></body></html>"#;
 
-            let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url))
-                .title("مستشفى الرحمة التخصصي")
-                .inner_size(1440.0, 900.0)
-                .min_inner_size(1024.0, 700.0)
-                .visible(!(server_mode && hidden));
-            if server_mode {
-                window = window.data_directory(dir.join("data").join("browser"));
+            // A blank window while the database loads (535 MB off a USB can take a minute) looked
+            // like "nothing works". A frameless splash sits on top; the app window is created only
+            // when the server answers, then closes the splash once its page has loaded.
+            let show_on_load = !(server_mode && hidden);
+            if show_on_load {
+                let splash_win = WebviewWindowBuilder::new(app, "splash", WebviewUrl::External("about:blank".parse()?))
+                    .title("مستشفى الرحمة التخصصي")
+                    .inner_size(1440.0, 900.0)
+                    .decorations(false)
+                    .resizable(false)
+                    .skip_taskbar(true)
+                    .always_on_top(true)
+                    .build()?;
+                let _ = splash_win.eval(&format!(
+                    "(function(){{var html=`{}`;function paint(){{try{{if(document.body&&document.body.children.length===0){{document.open();document.write(html);document.close();}}}}catch(e){{}}}}paint();setTimeout(paint,400);}})();",
+                    splash
+                ));
+                let later = splash_win.clone();
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_secs(75));
+                    let _ = later.eval(
+                        "var p=document.querySelector('p'); if(p){p.textContent='تعذّر تشغيل البرنامج — راجع data/logs/app.log ثم أعد فتحه.';}",
+                    );
+                });
             }
-            window = window.on_permission_request(|_, kind| match kind {
-                PermissionKind::AutomaticDownloads
-                | PermissionKind::FileSystemAccess
-                | PermissionKind::ClipboardRead => PermissionResponse::Allow,
-                _ => PermissionResponse::Default,
-            });
-            window = window.on_download(|webview, event| {
-                match event {
-                    DownloadEvent::Requested { destination, .. } => {
-                        let out = exports_dir(webview.app_handle());
-                        let _ = create_dir_all(&out);
-                        let suggested = destination
-                            .file_name()
-                            .map(safe_file_name)
-                            .unwrap_or_else(|| "export".to_string());
-                        *destination = unique_path(&out, &suggested);
-                    }
-                    DownloadEvent::Finished { path, success, .. } => {
-                        log_line(
-                            "downloads.log",
-                            &format!(
-                                "{} {}",
-                                if success { "saved" } else { "failed" },
-                                path.as_ref()
-                                    .map(|p| p.display().to_string())
-                                    .unwrap_or_else(|| "-".to_string())
-                            ),
-                        );
-                    }
-                    _ => {}
+
+            match client_url.clone() {
+                Some(target) => {
+                    // Client PC: no local server to wait for.
+                    let _ = create_main_window(app.handle(), target.parse()?, server_mode, &dir)?;
                 }
-                true
-            });
-            let window = window.build()?;
+                None => {
+                    let app_wait = app.handle().clone();
+                    let dir_ready = dir.clone();
+                    let target: tauri::Url = (if tls { "https://127.0.0.1/" } else { "http://127.0.0.1/" }).parse()?;
+                    // The server is reading the database on first launch; loading the page before it
+                    // listens leaves a permanent ERR_SSL_PROTOCOL_ERROR in the window.
+                    std::thread::spawn(move || {
+                        let started = std::time::Instant::now();
+                        while started.elapsed() < Duration::from_secs(75) {
+                            if TcpStream::connect(("127.0.0.1", port)).is_ok() {
+                                let app_build = app_wait.clone();
+                                let dir_build = dir_ready.clone();
+                                let url_build = target.clone();
+                                let _ = app_wait.run_on_main_thread(move || {
+                                    if let Err(e) = create_main_window(&app_build, url_build, true, &dir_build) {
+                                        log_line("boot.log", &format!("window failed: {e}"));
+                                    }
+                                });
+                                return;
+                            }
+                            std::thread::sleep(Duration::from_millis(200));
+                        }
+                        log_line("boot.log", "server did not start within 75s");
+                    });
+                }
+            }
 
             if server_mode {
                 if let Some(state) = app.try_state::<ServerState>() {
                     *state.child.lock().unwrap() = child;
                 }
-                let hide_on_close = window.clone();
-                window.on_window_event(move |event| {
-                    if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                        api.prevent_close();
-                        let _ = hide_on_close.hide();
-                    }
-                });
             }
 
             let open = MenuItem::with_id(app, "open", "فتح النظام", true, None::<&str>)?;
@@ -600,7 +735,6 @@ fn main() {
                 })
                 .build(app)?;
 
-            let _ = window.set_focus();
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
