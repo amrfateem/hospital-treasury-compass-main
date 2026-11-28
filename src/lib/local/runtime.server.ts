@@ -33,9 +33,10 @@ export async function initRuntime() {
     }
   }
   const { startBackups } = await import("./backup.server");
-  // The first backup of the day reads the whole database; starting it a minute late keeps the
-  // first device's login fast instead of competing with it.
-  setTimeout(() => void startBackups(), 60_000);
+  // The first backup of the day reads the whole database (and copies it to every destination).
+  // On a 4 GB PC with a slow USB that must not compete with the first logins, so it waits five
+  // minutes; the hourly check takes over from there.
+  setTimeout(() => void startBackups(), 5 * 60_000);
 
   // Once a day, make sure the SQL read model still agrees with the document.
   const checkMoney = async () => {

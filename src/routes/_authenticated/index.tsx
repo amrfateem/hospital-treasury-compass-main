@@ -11,6 +11,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
 import { DeptBadge, KindBadge } from "@/components/hospital/ui";
 import { MoneyAtAGlance } from "@/components/hospital/dashboard/MoneyAtAGlance";
 import { HOSPITAL } from "@/lib/hospital/constants";
@@ -144,7 +145,7 @@ function Dashboard() {
   const payroll = sumPayroll(
     staff.map((e) => computeMonthlyPayroll(e.fixedSalary, e.variableSalary, db.settings)),
   );
-  const { data } = useQuery({
+  const { data, isError, error, refetch } = useQuery({
     queryKey: ["dashboard", version, today],
     queryFn: () => getDashboard(),
     enabled: !!me,
@@ -152,9 +153,19 @@ function Dashboard() {
   if (!data)
     return (
       <div className="mx-auto max-w-7xl py-24 text-center">
-        <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" /> جارٍ تجهيز الملخص…
-        </p>
+        {isError ? (
+          <>
+            <p className="text-sm font-semibold">تعذّر تحميل الملخص.</p>
+            <p className="mt-1 text-xs text-muted-foreground">{error instanceof Error ? error.message : ""}</p>
+            <Button variant="outline" size="sm" className="mt-3" onClick={() => void refetch()}>
+              إعادة المحاولة
+            </Button>
+          </>
+        ) : (
+          <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" /> جارٍ تجهيز الملخص…
+          </p>
+        )}
       </div>
     );
   const deptStats = data.depts;
