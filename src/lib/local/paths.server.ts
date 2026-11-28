@@ -10,12 +10,40 @@ export function dataDir(): string {
   return process.env["ALRAHMA_DATA_DIR"] || join(process.cwd(), ".data");
 }
 
+/**
+ * Test mode ("وضع التجربة"): the server runs against a copy of the database, so every entry a
+ * person makes is thrown away when the mode ends and the real file was never touched.
+ * The flag lives in a small file, read once, so a restart during test mode reopens the copy.
+ */
+let testMode: boolean | null = null;
+
+function modeFile() {
+  return join(dataDir(), "mode.json");
+}
+
+export function isTestMode(): boolean {
+  if (testMode === null) {
+    try {
+      testMode = (JSON.parse(readFileSync(modeFile(), "utf8")) as { test?: unknown }).test === true;
+    } catch {
+      testMode = false;
+    }
+  }
+  return testMode;
+}
+
+export function setTestMode(on: boolean) {
+  testMode = on;
+  mkdirSync(dataDir(), { recursive: true });
+  writeFileSync(modeFile(), JSON.stringify({ test: on }, null, 2));
+}
+
 export function filesDir(): string {
-  return join(dataDir(), "files");
+  return join(dataDir(), isTestMode() ? "files-test" : "files");
 }
 
 export function dbFile(): string {
-  return join(dataDir(), "hospital.db");
+  return join(dataDir(), isTestMode() ? "test.db" : "hospital.db");
 }
 
 export interface BackupConfig {

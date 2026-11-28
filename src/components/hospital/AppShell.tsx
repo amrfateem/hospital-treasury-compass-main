@@ -13,6 +13,7 @@ import {
   Eye,
   FileOutput,
   FileSearch,
+  FlaskConical,
   PackageCheck,
   ShieldCheck,
   ShieldAlert,
@@ -52,7 +53,6 @@ import {
   Gem,
   CalendarRange,
   CalendarClock,
-  FlaskConical,
   ChevronDown,
   Search,
   HardDriveDownload,
@@ -529,6 +529,21 @@ function SyncBadge({ compact = false }: { compact?: boolean }) {
   );
 }
 
+/** A constant reminder that nothing typed right now will be kept. */
+function TestModeBanner() {
+  const { test } = useHospitalSession();
+  if (!test) return null;
+  return (
+    <div className="mb-6 flex items-center gap-2 rounded-lg border border-copper/50 bg-copper/10 px-4 py-2.5 text-sm">
+      <FlaskConical className="size-4 shrink-0 text-copper" />
+      <span className="flex-1">
+        وضع التجربة — كل ما يُسجَّل الآن في نسخة مؤقتة، ويُحذف عند إيقاف الوضع. البيانات الحقيقية
+        كما هي.
+      </span>
+    </div>
+  );
+}
+
 /** Warns the director when backups stopped, failed, or the database was recovered from a backup. */
 function BackupHealthAlert() {
   const [problem, setProblem] = useState<string | null>(null);
@@ -738,6 +753,7 @@ export function AppShell({ children, onSignOut }: { children: ReactNode; onSignO
 
         <main key={pathname} className="fade-up relative flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
           <LegacyImport />
+          <TestModeBanner />
           {pathname !== "/review" && <ApprovalAlert onOpen={openNotifications} />}
           {me.role === "admin" && pathname !== "/settings" && <BackupHealthAlert />}
           {readOnly && (

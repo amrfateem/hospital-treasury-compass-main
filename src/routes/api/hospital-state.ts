@@ -27,15 +27,17 @@ export const Route = createFileRoute("/api/hospital-state")({
       const headers = { "Cache-Control": "no-store", "Vary": "Cookie" };
       const viewed = viewFor(db, me);
       const { patientInvoices: _invoices, transactions: _transactions, ...core } = viewed;
+      const { isTestMode } = await import("@/lib/local/paths.server");
+      const test = isTestMode();
 
       if (input.since === undefined) {
-        return Response.json({ ok: true, me, version, db: { ...core, patientInvoices: [], transactions: [] } }, { headers });
+        return Response.json({ ok: true, me, version, test, db: { ...core, patientInvoices: [], transactions: [] } }, { headers });
       }
-      if (input.since === version) return Response.json({ ok: true, full: false, me, version, chunks: {} }, { headers });
-      if (input.since > version) return Response.json({ ok: true, full: true, me, version }, { headers });
+      if (input.since === version) return Response.json({ ok: true, full: false, me, version, test, chunks: {} }, { headers });
+      if (input.since > version) return Response.json({ ok: true, full: true, me, version, test }, { headers });
       const keys = (await changedKeysSince(input.since))?.filter((k) => !SERVER_ONLY_SET.has(parseKey(k).name));
-      if (!keys) return Response.json({ ok: true, full: true, me, version }, { headers });
-      return Response.json({ ok: true, full: false, me, version, chunks: pickChunks(viewed, keys) }, { headers });
+      if (!keys) return Response.json({ ok: true, full: true, me, version, test }, { headers });
+      return Response.json({ ok: true, full: false, me, version, test, chunks: pickChunks(viewed, keys) }, { headers });
     },
   } },
 });

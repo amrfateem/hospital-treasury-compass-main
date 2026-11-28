@@ -12,7 +12,7 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { cairoDay, db } from "./db.server";
 import { installId } from "./install.server";
-import { backupDestinations, dataDir, dbFile, filesDir, mirrorFiles, type DestinationKind } from "./paths.server";
+import { backupDestinations, dataDir, dbFile, filesDir, isTestMode, mirrorFiles, type DestinationKind } from "./paths.server";
 import { isHealthyDatabase, recoveryLog, type RecoveryEvent } from "./recovery.server";
 
 const KEEP_DAYS = 60;
@@ -321,6 +321,8 @@ export interface BackupResult {
 
 /** Runs a backup now in every destination. Used at start, hourly, daily and before updates. */
 export async function runBackup(reason = "manual"): Promise<BackupResult> {
+  // Test mode runs on a copy: a snapshot of it would look like the hospital's real data.
+  if (isTestMode()) return { ok: [], failed: [], error: "وضع التجربة" };
   if (running) return { ok: [], failed: [], error: "busy" };
   running = true;
   const day = cairoDay();
@@ -361,6 +363,7 @@ export async function runBackup(reason = "manual"): Promise<BackupResult> {
 
 /** Hourly check: back up when today has no backup yet, or something changed since the last one. */
 export function backupDue(now = Date.now()): string | null {
+  if (isTestMode()) return null;
   const s = readSaved();
   if (s.lastDay !== cairoDay(new Date(now))) return "daily";
   const last = s.lastAt ? Date.parse(s.lastAt) : 0;

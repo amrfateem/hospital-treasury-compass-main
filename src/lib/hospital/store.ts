@@ -107,10 +107,12 @@ interface State {
   version: number;
   me: Me | null;
   status: Status;
+  /** The server is running on the test copy: everything typed here is thrown away. */
+  test: boolean;
   /** The two big money collections arrive in a second request; no save runs before they do. */
 }
 
-const SERVER_SNAPSHOT: State = { db: emptyDB(), version: -1, me: null, status: "idle" };
+const SERVER_SNAPSHOT: State = { db: emptyDB(), version: -1, me: null, status: "idle", test: false };
 let state: State = SERVER_SNAPSHOT;
 const listeners = new Set<() => void>();
 const set = (patch: Partial<State>) => {
@@ -212,6 +214,7 @@ export function loadHospital(): Promise<void> {
         version: res.version,
         me: res.me,
         status: "ready",
+        test: res.test,
       });
       loading = null;
       await resumeOutbox();
@@ -255,7 +258,7 @@ export function syncChanges(): Promise<void> {
       const db = Object.keys(chunks).length
         ? normalizeDB(applyChunks(state.db, chunks) as Partial<HospitalDB>)
         : state.db;
-      set({ db, version: res.version });
+      set({ db, version: res.version, test: res.test });
     } catch (e) {
       console.error(e);
       await loadHospital();

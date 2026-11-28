@@ -2,7 +2,7 @@
 import type { Me } from "./me";
 import type { HospitalDB } from "./model";
 
-interface Base { ok: true; me: Me; version: number }
+interface Base { ok: true; me: Me; version: number; test: boolean }
 type State = Base & { db: HospitalDB };
 type Changes = Base & ({ full: true } | { full: false; chunks: Record<string, unknown> });
 
