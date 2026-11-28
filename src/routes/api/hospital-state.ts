@@ -28,16 +28,19 @@ export const Route = createFileRoute("/api/hospital-state")({
       const viewed = viewFor(db, me);
       const { patientInvoices: _invoices, transactions: _transactions, ...core } = viewed;
       const { isTestMode } = await import("@/lib/local/paths.server");
+      const { get } = await import("@/lib/local/db.server");
       const test = isTestMode();
+      // Changes when the database file is replaced (a restore); devices drop their cached copy.
+      const epoch = String(get<{ value: string }>("SELECT value FROM meta WHERE key = 'epoch'")?.value ?? "0");
 
       if (input.since === undefined) {
-        return Response.json({ ok: true, me, version, test, db: { ...core, patientInvoices: [], transactions: [] } }, { headers });
+        return Response.json({ ok: true, me, version, test, epoch, db: { ...core, patientInvoices: [], transactions: [] } }, { headers });
       }
-      if (input.since === version) return Response.json({ ok: true, full: false, me, version, test, chunks: {} }, { headers });
-      if (input.since > version) return Response.json({ ok: true, full: true, me, version, test }, { headers });
+      if (input.since === version) return Response.json({ ok: true, full: false, me, version, test, epoch, chunks: {} }, { headers });
+      if (input.since > version) return Response.json({ ok: true, full: true, me, version, test, epoch }, { headers });
       const keys = (await changedKeysSince(input.since))?.filter((k) => !SERVER_ONLY_SET.has(parseKey(k).name));
-      if (!keys) return Response.json({ ok: true, full: true, me, version, test }, { headers });
-      return Response.json({ ok: true, full: false, me, version, test, chunks: pickChunks(viewed, keys) }, { headers });
+      if (!keys) return Response.json({ ok: true, full: true, me, version, test, epoch }, { headers });
+      return Response.json({ ok: true, full: false, me, version, test, epoch, chunks: pickChunks(viewed, keys) }, { headers });
     },
   } },
 });

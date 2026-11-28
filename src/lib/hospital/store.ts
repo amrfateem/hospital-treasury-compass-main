@@ -109,10 +109,12 @@ interface State {
   status: Status;
   /** The server is running on the test copy: everything typed here is thrown away. */
   test: boolean;
+  /** Changes when the server's database is replaced, so cached chunks from the old one are dropped. */
+  epoch: string | null;
   /** The two big money collections arrive in a second request; no save runs before they do. */
 }
 
-const SERVER_SNAPSHOT: State = { db: emptyDB(), version: -1, me: null, status: "idle", test: false };
+const SERVER_SNAPSHOT: State = { db: emptyDB(), version: -1, me: null, status: "idle", test: false, epoch: null };
 let state: State = SERVER_SNAPSHOT;
 const listeners = new Set<() => void>();
 const set = (patch: Partial<State>) => {
@@ -180,6 +182,7 @@ async function startFromDeviceCache(): Promise<boolean> {
       version: cached.version,
       me: cached.me as Me,
       status: "ready",
+      epoch: cached.epoch ?? null,
     });
     if (import.meta.env.DEV) console.info(`[alrahma] device cache v${cached.version} used`);
     return true;
@@ -215,6 +218,7 @@ export function loadHospital(): Promise<void> {
         me: res.me,
         status: "ready",
         test: res.test,
+        epoch: res.epoch,
       });
       loading = null;
       await resumeOutbox();
@@ -249,7 +253,7 @@ export function syncChanges(): Promise<void> {
         reloadWanted = true;
         return;
       }
-      if (res.full || JSON.stringify(res.me) !== JSON.stringify(state.me)) {
+      if (res.full || res.epoch !== state.epoch || JSON.stringify(res.me) !== JSON.stringify(state.me)) {
         await loadHospital();
         return;
       }
@@ -304,11 +308,11 @@ subscribe(() => {
   const delay = lastCacheAt === 0 ? 60_000 : 2500;
   cacheTimer = setTimeout(() => {
     cacheTimer = null;
-    const { db, version, me, status } = state;
+    const { db, version, me, status, epoch } = state;
     if (status !== "ready" || !me || pending || version === cachedVersion) return;
     cachedVersion = version;
     lastCacheAt = Date.now();
-    void writeCache({ userId: me.id, version, db, me, savedAt: Date.now() });
+    void writeCache({ userId: me.id, version, db, me, savedAt: Date.now(), epoch: epoch ?? undefined });
   }, delay);
 });
 

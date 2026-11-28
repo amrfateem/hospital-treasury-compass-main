@@ -18,6 +18,8 @@ export interface CachedState {
   db: unknown;
   me: unknown;
   savedAt: number;
+  /** Changes when the database behind the server is replaced (a restore), forcing a full reload. */
+  epoch?: string | undefined;
 }
 
 export interface OutboxEntry {

@@ -1,4 +1,4 @@
-import { CalendarX2, Download, FlaskConical, Loader2, RotateCcw, Upload } from "lucide-react";
+import { CalendarX2, Database, Download, FlaskConical, Loader2, RotateCcw, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -57,6 +57,8 @@ export function ResetPanel() {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [previewTyped, setPreviewTyped] = useState("");
   const [busy, setBusy] = useState(false);
+  const restoreDbRef = useRef<HTMLInputElement>(null);
+  const [dbUpload, setDbUpload] = useState<{ file: File; typed: string; progress: number } | null>(null);
 
   const counts: [string, number][] = [
     ["موظف", db.employees.length],
@@ -151,6 +153,46 @@ export function ResetPanel() {
     }
   }
 
+  /** Uploads with progress: the file is usually hundreds of megabytes. */
+  function sendDatabase(file: File) {
+    return new Promise<{ ok?: boolean; error?: string; invoices?: number; movements?: number; patients?: number }>(
+      (resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", "/api/restore-db");
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable) setDbUpload((s) => (s ? { ...s, progress: Math.round((e.loaded / e.total) * 100) } : s));
+        };
+        xhr.onload = () => {
+          try {
+            resolve(JSON.parse(xhr.responseText) as never);
+          } catch {
+            reject(new Error("تعذّرت قراءة رد السيرفر."));
+          }
+        };
+        xhr.onerror = () => reject(new Error("انقطع الاتصال أثناء الرفع."));
+        xhr.send(file);
+      },
+    );
+  }
+
+  async function restoreDatabase() {
+    const pending = dbUpload;
+    if (!pending) return;
+    try {
+      const r = await sendDatabase(pending.file);
+      if (!r.ok) throw new Error(r.error ?? "تعذّرت الاستعادة.");
+      toast.success(
+        `تم استبدال البيانات: ${int(r.invoices ?? 0)} إيصال، ${int(r.movements ?? 0)} حركة، ${int(r.patients ?? 0)} ملف مريض.`,
+      );
+      setDbUpload(null);
+      // Every cached screen belongs to the old database.
+      window.location.reload();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "تعذّرت الاستعادة.");
+      setDbUpload((s) => (s ? { ...s, progress: 0 } : s));
+    }
+  }
+
   return (
     <div className="space-y-4">
       <section className="ledger-card p-5">
@@ -188,6 +230,39 @@ export function ResetPanel() {
       </section>
 
       {owner && <RestorePoints />}
+
+      {owner && (
+        <section className="ledger-card p-5">
+          <h2 className="flex items-center gap-2 text-xl font-bold">
+            <Database className="size-5 text-primary" /> استعادة قاعدة بيانات كاملة
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            يستبدل كل البيانات بملف <span className="font-mono text-xs">.sql</span> أو{" "}
+            <span className="font-mono text-xs">.db</span> بنفس تركيب النظام (نسخة مصحّحة من بيانات
+            المستشفى). لا يحتاج أي تحويل: الملف يُبنى في قاعدة منفصلة ويُفحص، وتُؤخذ نسخة احتياطية من
+            الحالة الحالية قبل الاستبدال، وإن كان الملف غير سليم لا يتغيّر شيء.
+          </p>
+          <div className="mt-4">
+            <Button variant="outline" onClick={() => restoreDbRef.current?.click()}>
+              <Upload /> اختر ملف SQL أو قاعدة بيانات
+            </Button>
+            <input
+              ref={restoreDbRef}
+              type="file"
+              accept=".sql,.db,.sqlite,application/sql,application/octet-stream"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f) setDbUpload({ file: f, typed: "", progress: 0 });
+              }}
+            />
+          </div>
+          <p className="mt-3 text-xs text-muted-foreground">
+            الملف الأكبر من بضع مئات من الميجابايت قد يحتاج دقائق. لا تغلق النافذة أثناء الاستعادة.
+          </p>
+        </section>
+      )}
 
       {owner && (
         <section className="ledger-card border-destructive/30 p-5">
@@ -291,6 +366,57 @@ export function ResetPanel() {
         </p>
       </section>
       )}
+
+      <AlertDialog
+        open={!!dbUpload}
+        onOpenChange={(o) => {
+          if (!o && dbUpload?.progress === 0) setDbUpload(null);
+        }}
+      >
+        <AlertDialogContent dir="rtl">
+          <AlertDialogHeader className="text-right sm:text-right">
+            <AlertDialogTitle>استبدال كل البيانات بالملف؟</AlertDialogTitle>
+            <AlertDialogDescription>
+              {dbUpload?.file.name} — {(dbUpload ? dbUpload.file.size / 1024 / 1024 : 0).toFixed(1)} ميجابايت.
+              تُؤخذ نسخة احتياطية من الوضع الحالي أولًا، ثم يستبدل الملف كل البيانات على كل الأجهزة.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="grid gap-1.5">
+            <Label htmlFor="restore-word">
+              للتأكيد اكتب كلمة <span className="font-bold text-destructive">استعادة</span>
+            </Label>
+            <Input
+              id="restore-word"
+              value={dbUpload?.typed ?? ""}
+              disabled={!!dbUpload && dbUpload.progress > 0}
+              onChange={(e) => setDbUpload((s) => (s ? { ...s, typed: e.target.value } : s))}
+              autoComplete="off"
+            />
+          </div>
+          {dbUpload && dbUpload.progress > 0 && (
+            <div className="grid gap-1 text-xs text-muted-foreground">
+              <span>{dbUpload.progress < 100 ? `جارٍ رفع الملف… ${dbUpload.progress}%` : "جارٍ الفحص والاستبدال…"}</span>
+              <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                <div className="h-full bg-primary transition-all" style={{ width: `${dbUpload.progress}%` }} />
+              </div>
+            </div>
+          )}
+          <AlertDialogFooter className="gap-2 sm:justify-start">
+            <AlertDialogAction
+              disabled={!dbUpload || dbUpload.typed.trim() !== "استعادة" || dbUpload.progress > 0}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={(e) => {
+                // The dialog stays open (with the progress bar) until the upload answers.
+                e.preventDefault();
+                void restoreDatabase();
+              }}
+            >
+              {dbUpload && dbUpload.progress > 0 ? <Loader2 className="animate-spin" /> : null} استبدال البيانات
+            </AlertDialogAction>
+            <AlertDialogCancel disabled={!!dbUpload && dbUpload.progress > 0}>تراجع</AlertDialogCancel>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog
         open={!!preview}
