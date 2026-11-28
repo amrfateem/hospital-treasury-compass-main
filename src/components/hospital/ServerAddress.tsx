@@ -54,7 +54,9 @@ export function ServerAddress({
   useEffect(() => {
     let alive = true;
     fetch("/api/addresses")
-      .then((r) => (r.ok ? (r.json() as Promise<Addresses>) : Promise.reject(new Error(String(r.status)))))
+      .then((r) =>
+        r.ok ? (r.json() as Promise<Addresses>) : Promise.reject(new Error(String(r.status))),
+      )
       .then((data) => {
         if (alive && data.urls?.length) setAddresses(data);
         else if (alive) setAddresses(null);
@@ -105,7 +107,11 @@ export function ServerAddress({
           title="رابط الدخول من الأجهزة الأخرى"
         >
           <Globe2 className="size-4" />
-          {!compact && <span className="text-xs font-semibold" dir="ltr">{label}</span>}
+          {!compact && (
+            <span className="text-xs font-semibold" dir="ltr">
+              {label}
+            </span>
+          )}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 p-0">
@@ -144,7 +150,8 @@ export function ServerAddress({
         <div className="flex items-start gap-2 border-t px-4 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
           <Info className="mt-0.5 size-3.5 shrink-0" />
           <span>
-            لو لم يفتح الاسم على جهاز، استخدم عنوان الشبكة. لا بد أن يكون الجهاز على نفس شبكة السيرفر.
+            لو لم يفتح الاسم على جهاز، استخدم عنوان الشبكة. لا بد أن يكون الجهاز على نفس شبكة
+            السيرفر.
           </span>
         </div>
       </PopoverContent>

@@ -7,12 +7,31 @@
  * renamed, so a power cut mid-backup never leaves a broken "latest" copy.
  */
 import type { DatabaseSync } from "node:sqlite";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, statfsSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  statfsSync,
+  writeFileSync,
+} from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { cairoDay, db } from "./db.server";
 import { installId } from "./install.server";
-import { backupDestinations, dataDir, dbFile, filesDir, isTestMode, mirrorFiles, type DestinationKind } from "./paths.server";
+import {
+  backupDestinations,
+  dataDir,
+  dbFile,
+  filesDir,
+  isTestMode,
+  mirrorFiles,
+  type DestinationKind,
+} from "./paths.server";
 import { isHealthyDatabase, recoveryLog, type RecoveryEvent } from "./recovery.server";
 
 const KEEP_DAYS = 60;
@@ -70,7 +89,10 @@ interface SavedStatus {
   lastDay?: string | null;
   lastAt?: string | null;
   lastError?: string | null;
-  perDir?: Record<string, { lastAt: string | null; lastFile: string | null; lastError: string | null }>;
+  perDir?: Record<
+    string,
+    { lastAt: string | null; lastFile: string | null; lastError: string | null }
+  >;
 }
 
 function statusPath() {
@@ -143,7 +165,12 @@ export function backupStatus(): BackupStatus {
  * Which snapshot files to delete: days older than `keepDays` go; days before the last
  * `keepAllDays` keep only their newest snapshot. Pure (covered by backup.test.ts).
  */
-export function prunePlan(names: string[], today: string, keepDays = KEEP_DAYS, keepAllDays = KEEP_ALL_DAYS): string[] {
+export function prunePlan(
+  names: string[],
+  today: string,
+  keepDays = KEEP_DAYS,
+  keepAllDays = KEEP_ALL_DAYS,
+): string[] {
   const shift = (days: number) => {
     const d = new Date(`${today}T00:00:00Z`);
     d.setUTCDate(d.getUTCDate() - days);
@@ -153,7 +180,9 @@ export function prunePlan(names: string[], today: string, keepDays = KEEP_DAYS, 
   const keepAllFrom = shift(keepAllDays - 1);
   const byDay = new Map<string, { name: string; stamp: string }[]>();
   for (const name of names) {
-    const m = /^hospital-(\d{4}-\d{2}-\d{2}).*?-(\d{4})\.db$/.exec(name) ?? /^hospital-(\d{4}-\d{2}-\d{2}).*\.db$/.exec(name);
+    const m =
+      /^hospital-(\d{4}-\d{2}-\d{2}).*?-(\d{4})\.db$/.exec(name) ??
+      /^hospital-(\d{4}-\d{2}-\d{2}).*\.db$/.exec(name);
     if (!m) continue;
     const list = byDay.get(m[1]!) ?? [];
     list.push({ name, stamp: m[2] ?? "0000" });
@@ -166,7 +195,9 @@ export function prunePlan(names: string[], today: string, keepDays = KEEP_DAYS, 
       continue;
     }
     if (day >= keepAllFrom) continue;
-    const newest = [...list].sort((a, b) => b.stamp.localeCompare(a.stamp) || b.name.localeCompare(a.name))[0]!;
+    const newest = [...list].sort(
+      (a, b) => b.stamp.localeCompare(a.stamp) || b.name.localeCompare(a.name),
+    )[0]!;
     drop.push(...list.filter((x) => x !== newest).map((x) => x.name));
   }
   return drop.sort();
@@ -182,7 +213,8 @@ function pruneDbDir(dir: string) {
     removeQuietly(join(dir, name.replace(/\.db$/, ".json")));
   }
   // Leftovers of a backup cut off half-way (power cut, unplugged drive, antivirus holding the file).
-  for (const name of readdirSync(dir)) if (/\.partial(-wal|-shm)?$/.test(name)) removeQuietly(join(dir, name));
+  for (const name of readdirSync(dir))
+    if (/\.partial(-wal|-shm)?$/.test(name)) removeQuietly(join(dir, name));
 }
 
 /**
@@ -233,7 +265,12 @@ function sqliteBackup(source: DatabaseSync, path: string) {
 async function snapshot(dir: string, day: string, reason: string) {
   mkdirSync(join(dir, "db"), { recursive: true });
   // Cairo clock, like the day in the name, so the newest snapshot of a day sorts last.
-  const stamp = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+  const stamp = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Cairo",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  })
     .format(new Date())
     .replace(":", "");
   const suffix = reason === "daily" ? "" : `-${reason.replace(/[^a-z0-9-]/gi, "")}`;
@@ -341,14 +378,23 @@ export async function runBackup(reason = "manual"): Promise<BackupResult> {
       } catch (e) {
         const error = e instanceof Error ? e.message : String(e);
         failed.push({ dir: dest.dir, error });
-        perDir[dest.dir] = { lastAt: perDir[dest.dir]?.lastAt ?? null, lastFile: perDir[dest.dir]?.lastFile ?? null, lastError: error };
+        perDir[dest.dir] = {
+          lastAt: perDir[dest.dir]?.lastAt ?? null,
+          lastFile: perDir[dest.dir]?.lastFile ?? null,
+          lastError: error,
+        };
         console.error("[alrahma] backup failed in", dest.dir, e);
       }
     }
-    const error = ok.length ? (failed.length ? `فشل النسخ في ${failed.length} مكان` : null) : (failed[0]?.error ?? "لا يوجد مكان للنسخ");
+    const error = ok.length
+      ? failed.length
+        ? `فشل النسخ في ${failed.length} مكان`
+        : null
+      : (failed[0]?.error ?? "لا يوجد مكان للنسخ");
     // A destination that is gone (another USB letter, a folder removed in Settings) must not stay
     // in the status forever.
-    for (const key of Object.keys(perDir)) if (!dests.some((d) => d.dir === key)) delete perDir[key];
+    for (const key of Object.keys(perDir))
+      if (!dests.some((d) => d.dir === key)) delete perDir[key];
     saveStatus({
       ...(ok.length ? { lastDay: day, lastAt: new Date().toISOString() } : {}),
       lastError: error,
@@ -377,10 +423,13 @@ export async function startBackups() {
   // or the data changed since the last one). On a USB stick the old behaviour multiplied copies.
   const why = backupDue();
   if (why) void runBackup(why);
-  timer = setInterval(() => {
-    const next = backupDue();
-    if (next) void runBackup(next);
-  }, 10 * 60 * 1000);
+  timer = setInterval(
+    () => {
+      const next = backupDue();
+      if (next) void runBackup(next);
+    },
+    10 * 60 * 1000,
+  );
 }
 
 /** True while a backup is being written (the start-up backup right after the app opens, for example). */

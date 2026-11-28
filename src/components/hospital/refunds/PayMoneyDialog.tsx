@@ -1,7 +1,14 @@
 import { useEffect, useState } from "react";
 import { isDeskRole } from "@/lib/hospital/permissions";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { BoxSelect, FieldRow, MethodSelect } from "@/components/hospital/kit";
 import { egp, isoDate } from "@/lib/hospital/format";
@@ -56,11 +63,19 @@ export function PayMoneyDialog({
             المبلغ: <b className="num text-expense">{egp(amount)}</b>
           </p>
           <FieldRow label="التاريخ" htmlFor="pay-date">
-            <Input id="pay-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+            <Input
+              id="pay-date"
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              required
+            />
           </FieldRow>
           <FieldRow label="يُصرف من">
             {ownDrawer ? (
-              <p className="rounded-md border bg-card px-3 py-2 text-sm">{findBox(db, me?.boxId ?? undefined).name}</p>
+              <p className="rounded-md border bg-card px-3 py-2 text-sm">
+                {findBox(db, me?.boxId ?? undefined).name}
+              </p>
             ) : (
               <BoxSelect value={boxId} onChange={setBoxId} />
             )}

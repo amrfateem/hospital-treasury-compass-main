@@ -30,7 +30,8 @@ export const listRestoreDays = createServerFn({ method: "POST" })
 function validDay(s: unknown): string {
   if (typeof s !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s)) throw new Error("تاريخ غير صحيح.");
   const d = new Date(`${s}T00:00:00Z`);
-  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== s) throw new Error("تاريخ غير صحيح.");
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== s)
+    throw new Error("تاريخ غير صحيح.");
   return s;
 }
 
@@ -54,7 +55,13 @@ export const restoreToDay = createServerFn({ method: "POST" })
       );
       const now = new Date().toISOString();
       for (const f of firsts) {
-        run("UPDATE chunks SET data = ?, version = ?, updated_at = ? WHERE key = ?", f.data, next, now, f.key);
+        run(
+          "UPDATE chunks SET data = ?, version = ?, updated_at = ? WHERE key = ?",
+          f.data,
+          next,
+          now,
+          f.key,
+        );
       }
       run(
         `INSERT INTO audit_log (id, at, by_name, by_id, role, op, section, summary, version)

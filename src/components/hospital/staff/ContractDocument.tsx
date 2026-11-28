@@ -29,27 +29,37 @@ export const ContractDocument = forwardRef<
       <p data-pdf-break style={{ fontSize: 13.5, marginBottom: 10 }}>
         إنه في يوم {dateLabel(c.date)} تحرر هذا العقد بين كل من:
       </p>
-      <table data-pdf-break style={{ width: "100%", borderCollapse: "collapse", fontSize: 12.5, marginBottom: 14 }}>
+      <table
+        data-pdf-break
+        style={{ width: "100%", borderCollapse: "collapse", fontSize: 12.5, marginBottom: 14 }}
+      >
         <tbody>
           <tr>
             <td style={{ ...cell, width: "18%", fontWeight: 700 }}>الطرف الأول</td>
             <td style={cell} colSpan={3}>
               {HOSPITAL.name} — {HOSPITAL.owner}
               {db.settings.address ? ` — العنوان: ${db.settings.address}` : ""}
-              {db.settings.commercialRegister ? ` — سجل تجاري ${db.settings.commercialRegister}` : ""} (صاحب العمل)
+              {db.settings.commercialRegister
+                ? ` — سجل تجاري ${db.settings.commercialRegister}`
+                : ""}{" "}
+              (صاحب العمل)
             </td>
           </tr>
           <tr>
             <td style={{ ...cell, fontWeight: 700 }}>الطرف الثاني</td>
             <td style={cell}>{e.name}</td>
             <td style={{ ...cell, fontWeight: 700, width: "16%" }}>الرقم القومي</td>
-            <td style={cell} dir="ltr">{e.nationalId || line}</td>
+            <td style={cell} dir="ltr">
+              {e.nationalId || line}
+            </td>
           </tr>
           <tr>
             <td style={{ ...cell, fontWeight: 700 }}>تاريخ الميلاد</td>
             <td style={cell}>{birth ? dateLabel(birth) : line}</td>
             <td style={{ ...cell, fontWeight: 700 }}>التليفون</td>
-            <td style={cell} dir="ltr">{e.personal?.phone || line}</td>
+            <td style={cell} dir="ltr">
+              {e.personal?.phone || line}
+            </td>
           </tr>
           <tr>
             <td style={{ ...cell, fontWeight: 700 }}>العنوان</td>
@@ -59,7 +69,9 @@ export const ContractDocument = forwardRef<
           </tr>
           <tr>
             <td style={{ ...cell, fontWeight: 700 }}>الرقم التأميني</td>
-            <td style={cell} colSpan={3} dir="ltr">{e.personal?.insuranceNo || line}</td>
+            <td style={cell} colSpan={3} dir="ltr">
+              {e.personal?.insuranceNo || line}
+            </td>
           </tr>
         </tbody>
       </table>
@@ -74,21 +86,42 @@ export const ContractDocument = forwardRef<
           </li>
         ))}
       </ol>
-      <div data-pdf-break style={{ display: "flex", justifyContent: "space-around", marginTop: 34, fontSize: 13 }}>
+      <div
+        data-pdf-break
+        style={{ display: "flex", justifyContent: "space-around", marginTop: 34, fontSize: 13 }}
+      >
         <div style={{ textAlign: "center", minWidth: 220 }}>
           <div style={{ fontWeight: 700 }}>الطرف الأول (صاحب العمل)</div>
           <div style={{ marginTop: 8 }}>{HOSPITAL.name}</div>
           <div style={{ height: 70 }} />
-          <div style={{ borderTop: "1px dashed var(--doc-line)", paddingTop: 4, color: "var(--doc-muted)" }}>التوقيع والختم</div>
+          <div
+            style={{
+              borderTop: "1px dashed var(--doc-line)",
+              paddingTop: 4,
+              color: "var(--doc-muted)",
+            }}
+          >
+            التوقيع والختم
+          </div>
         </div>
         <div style={{ textAlign: "center", minWidth: 220 }}>
           <div style={{ fontWeight: 700 }}>الطرف الثاني (العامل)</div>
           <div style={{ marginTop: 8 }}>{e.name}</div>
           <div style={{ height: 70, display: "grid", placeItems: "center" }}>
-            {signature ? <img src={signature} alt="" style={{ maxHeight: 66, maxWidth: 200 }} /> : null}
+            {signature ? (
+              <img src={signature} alt="" style={{ maxHeight: 66, maxWidth: 200 }} />
+            ) : null}
           </div>
-          <div style={{ borderTop: "1px dashed var(--doc-line)", paddingTop: 4, color: "var(--doc-muted)" }}>
-            {c.status !== "draft" && c.signedAt ? `وُقِّع بتاريخ ${dateLabel(c.signedAt)}` : "التوقيع"}
+          <div
+            style={{
+              borderTop: "1px dashed var(--doc-line)",
+              paddingTop: 4,
+              color: "var(--doc-muted)",
+            }}
+          >
+            {c.status !== "draft" && c.signedAt
+              ? `وُقِّع بتاريخ ${dateLabel(c.signedAt)}`
+              : "التوقيع"}
           </div>
         </div>
       </div>

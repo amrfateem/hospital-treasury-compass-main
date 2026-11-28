@@ -4,7 +4,13 @@ import { useMemo, useState } from "react";
 import { StatCard } from "@/components/hospital/ui";
 import { DeptSelect, HeadRow, TableCard, Td, Th } from "@/components/hospital/kit";
 import { RangePicker, thisMonth, type Range } from "@/components/hospital/accounting/RangePicker";
-import { detailView, groupView, ReportShell, SelectFilter, TopCard } from "@/components/hospital/reports/ReportKit";
+import {
+  detailView,
+  groupView,
+  ReportShell,
+  SelectFilter,
+  TopCard,
+} from "@/components/hospital/reports/ReportKit";
 import { findDepartment } from "@/lib/hospital/constants";
 import { dateLabel, int, money } from "@/lib/hospital/format";
 import { listLabel, ORDER_STATUS_LABELS, type PettyRequest } from "@/lib/hospital/model";
@@ -15,7 +21,11 @@ export const Route = createFileRoute("/_authenticated/petty-reports")({
   head: () => ({
     meta: [
       { title: "تقارير النثريات بالتفصيل | مستشفى الرحمة التخصصي" },
-      { name: "description", content: "النثريات المصروفة وطلباتها: حسب البند والقسم ومقدم الطلب والخزينة والشهر، مع مسار الاعتماد وتصدير PDF وExcel." },
+      {
+        name: "description",
+        content:
+          "النثريات المصروفة وطلباتها: حسب البند والقسم ومقدم الطلب والخزينة والشهر، مع مسار الاعتماد وتصدير PDF وExcel.",
+      },
       { property: "og:title", content: "تقارير النثريات | مستشفى الرحمة التخصصي" },
       { property: "og:description", content: "تفصيل النثريات وطلباتها لأي فترة مع تصدير PDF." },
       { property: "og:type", content: "website" },
@@ -25,7 +35,8 @@ export const Route = createFileRoute("/_authenticated/petty-reports")({
   component: PettyReportsPage,
 });
 
-const stamp = (ms?: number) => (ms ? new Date(ms).toLocaleString("ar-EG", { dateStyle: "short", timeStyle: "short" }) : "");
+const stamp = (ms?: number) =>
+  ms ? new Date(ms).toLocaleString("ar-EG", { dateStyle: "short", timeStyle: "short" }) : "";
 
 function PettyReportsPage() {
   const db = useHospitalDB();
@@ -33,7 +44,10 @@ function PettyReportsPage() {
   const [department, setDepartment] = useState("all");
   const [category, setCategory] = useState("all");
   const [status, setStatus] = useState("all");
-  const r = useMemo(() => pettyReport(db, { ...range, department, category, status }), [db, range, department, category, status]);
+  const r = useMemo(
+    () => pettyReport(db, { ...range, department, category, status }),
+    [db, range, department, category, status],
+  );
   const t = r.totals;
   const views = [
     groupView("category", "حسب البند", r.byCategory, "بند النثريات"),
@@ -62,8 +76,18 @@ function PettyReportsPage() {
       { label: "القسم", get: (q) => findDepartment(db.departments, q.department).name },
       { label: "مقدم الطلب", get: (q) => q.requestedBy },
       { label: "الحالة", get: (q) => ORDER_STATUS_LABELS[q.status] },
-      { label: "القرار", get: (q) => (q.decidedBy ? `${q.decidedBy} ${stamp(q.decidedAt)}${q.decisionNote ? ` — ${q.decisionNote}` : ""}` : "—"), wide: true },
-      { label: "الصرف", get: (q) => (q.paidBy ? `${q.paidBy} ${q.paidOn ? dateLabel(q.paidOn) : ""}` : "—") },
+      {
+        label: "القرار",
+        get: (q) =>
+          q.decidedBy
+            ? `${q.decidedBy} ${stamp(q.decidedAt)}${q.decisionNote ? ` — ${q.decisionNote}` : ""}`
+            : "—",
+        wide: true,
+      },
+      {
+        label: "الصرف",
+        get: (q) => (q.paidBy ? `${q.paidBy} ${q.paidOn ? dateLabel(q.paidOn) : ""}` : "—"),
+      },
       { label: "المبلغ", get: (q) => q.amount, money: true },
     ]),
   ];
@@ -71,7 +95,10 @@ function PettyReportsPage() {
     ["إجمالي النثريات المصروفة", money(t.total)],
     ["عدد عمليات الصرف", int(t.count)],
     ["متوسط العملية", money(t.average)],
-    ...r.byStatus.map((s): [string, string] => [`طلبات: ${s.label}`, `${int(s.count)} — ${money(s.amount)}`]),
+    ...r.byStatus.map((s): [string, string] => [
+      `طلبات: ${s.label}`,
+      `${int(s.count)} — ${money(s.amount)}`,
+    ]),
   ];
 
   return (
@@ -88,17 +115,52 @@ function PettyReportsPage() {
         <>
           <RangePicker value={range} onChange={setRange} />
           <DeptSelect value={department} onChange={setDepartment} allowAll className="w-52" />
-          <SelectFilter label="البند" value={category} onChange={setCategory} allLabel="كل البنود" options={db.lists.pettyCategories.map((c) => [c.id, c.name])} />
-          <SelectFilter label="حالة الطلب" value={status} onChange={setStatus} allLabel="كل الحالات" options={Object.entries(ORDER_STATUS_LABELS)} />
+          <SelectFilter
+            label="البند"
+            value={category}
+            onChange={setCategory}
+            allLabel="كل البنود"
+            options={db.lists.pettyCategories.map((c) => [c.id, c.name])}
+          />
+          <SelectFilter
+            label="حالة الطلب"
+            value={status}
+            onChange={setStatus}
+            allLabel="كل الحالات"
+            options={Object.entries(ORDER_STATUS_LABELS)}
+          />
         </>
       }
       summary={
         <div className="grid gap-6">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatCard label="النثريات المصروفة" value={money(t.total)} icon={Coins} tone="expense" hint={`${int(t.count)} عملية — متوسط ${money(t.average)}`} />
-            <StatCard label="طلبات بانتظار الاعتماد" value={money(t.pending.amount)} icon={Hourglass} tone="copper" hint={`${int(t.pending.count)} طلب`} />
-            <StatCard label="معتمدة ولم تُصرف" value={money(t.approved.amount)} icon={CheckCircle2} tone="primary" hint={`${int(t.approved.count)} طلب`} />
-            <StatCard label="طلبات مرفوضة" value={money(t.rejected.amount)} icon={XCircle} hint={`${int(t.rejected.count)} طلب`} />
+            <StatCard
+              label="النثريات المصروفة"
+              value={money(t.total)}
+              icon={Coins}
+              tone="expense"
+              hint={`${int(t.count)} عملية — متوسط ${money(t.average)}`}
+            />
+            <StatCard
+              label="طلبات بانتظار الاعتماد"
+              value={money(t.pending.amount)}
+              icon={Hourglass}
+              tone="copper"
+              hint={`${int(t.pending.count)} طلب`}
+            />
+            <StatCard
+              label="معتمدة ولم تُصرف"
+              value={money(t.approved.amount)}
+              icon={CheckCircle2}
+              tone="primary"
+              hint={`${int(t.approved.count)} طلب`}
+            />
+            <StatCard
+              label="طلبات مرفوضة"
+              value={money(t.rejected.amount)}
+              icon={XCircle}
+              hint={`${int(t.rejected.count)} طلب`}
+            />
           </div>
           <TableCard minWidth={560}>
             <thead>

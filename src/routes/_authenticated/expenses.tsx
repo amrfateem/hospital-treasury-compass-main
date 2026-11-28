@@ -103,7 +103,12 @@ function ExpensesPage() {
 
   async function exportPdf() {
     if (pdf.busy) return;
-    if (count > 1000 && !window.confirm(`السجل فيه ${int(count)} حركة — تجهيز ملف PDF قد يستغرق دقيقة أو أكثر. هل تريد المتابعة؟`))
+    if (
+      count > 1000 &&
+      !window.confirm(
+        `السجل فيه ${int(count)} حركة — تجهيز ملف PDF قد يستغرق دقيقة أو أكثر. هل تريد المتابعة؟`,
+      )
+    )
       return;
     const loading = toast.loading(`جارٍ تجهيز ${int(count)} حركة…`);
     try {
@@ -137,11 +142,7 @@ function ExpensesPage() {
                 </Link>
               </Button>
             )}
-            <Button
-              variant="outline"
-              disabled={pdf.busy}
-              onClick={() => void exportPdf()}
-            >
+            <Button variant="outline" disabled={pdf.busy} onClick={() => void exportPdf()}>
               <FileDown /> {pdf.busy ? "جارٍ التصدير..." : "تصدير PDF"}
             </Button>
           </>
@@ -174,7 +175,13 @@ function ExpensesPage() {
       </FilterBar>
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="إجمالي المصروفات" value={money(total)} icon={TrendingDown} tone="expense" hint="ج.م" />
+        <StatCard
+          label="إجمالي المصروفات"
+          value={money(total)}
+          icon={TrendingDown}
+          tone="expense"
+          hint="ج.م"
+        />
         <StatCard label="عدد حركات الصرف" value={int(count)} icon={Receipt} />
         <StatCard
           label="أكبر بند"
@@ -225,7 +232,9 @@ function ExpensesPage() {
               </Td>
               <Td>
                 <p>{t.description}</p>
-                {t.paidTo && <p className="text-[11px] text-muted-foreground">المستفيد: {t.paidTo}</p>}
+                {t.paidTo && (
+                  <p className="text-[11px] text-muted-foreground">المستفيد: {t.paidTo}</p>
+                )}
               </Td>
               <Td className="text-xs">{findBox(db, t.boxId).name}</Td>
               <Td num className="font-semibold text-expense">
@@ -346,7 +355,13 @@ function Breakdown({
   );
 }
 
-function ExpenseDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+function ExpenseDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+}) {
   const db = useHospitalDB();
   const [f, setF] = useState({
     date: isoDate(new Date()),
@@ -365,7 +380,11 @@ function ExpenseDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
     setF({
       date: isoDate(new Date()),
       department: GENERAL_DEPT_ID,
-      category: (db.lists.expenseCategories.find((c) => c.id === "operational") ?? db.lists.expenseCategories[0])?.id ?? "",
+      category:
+        (
+          db.lists.expenseCategories.find((c) => c.id === "operational") ??
+          db.lists.expenseCategories[0]
+        )?.id ?? "",
       description: "",
       paidTo: "",
       amount: "",
@@ -390,12 +409,20 @@ function ExpenseDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
       <DialogContent dir="rtl" className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader className="text-right sm:text-right">
           <DialogTitle className="font-display text-2xl">تسجيل مصروف</DialogTitle>
-          <DialogDescription>يُخصم من الخزينة المختارة ويظهر في سجل المصروفات والخزينة.</DialogDescription>
+          <DialogDescription>
+            يُخصم من الخزينة المختارة ويظهر في سجل المصروفات والخزينة.
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <FieldRow label="التاريخ" htmlFor="ex-date">
-              <Input id="ex-date" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} required />
+              <Input
+                id="ex-date"
+                type="date"
+                value={f.date}
+                onChange={(e) => setF({ ...f, date: e.target.value })}
+                required
+              />
             </FieldRow>
             <FieldRow label="القسم">
               <DeptSelect value={f.department} onChange={(v) => setF({ ...f, department: v })} />
@@ -416,14 +443,31 @@ function ExpenseDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
             </Select>
           </FieldRow>
           <FieldRow label="البيان" htmlFor="ex-desc">
-            <Input id="ex-desc" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder="مثال: فاتورة كهرباء شهر نوفمبر" />
+            <Input
+              id="ex-desc"
+              value={f.description}
+              onChange={(e) => setF({ ...f, description: e.target.value })}
+              placeholder="مثال: فاتورة كهرباء شهر نوفمبر"
+            />
           </FieldRow>
           <div className="grid gap-4 sm:grid-cols-2">
             <FieldRow label="المستفيد (اختياري)" htmlFor="ex-to">
-              <Input id="ex-to" value={f.paidTo} onChange={(e) => setF({ ...f, paidTo: e.target.value })} />
+              <Input
+                id="ex-to"
+                value={f.paidTo}
+                onChange={(e) => setF({ ...f, paidTo: e.target.value })}
+              />
             </FieldRow>
             <FieldRow label="المبلغ (ج.م)" htmlFor="ex-amount">
-              <Input id="ex-amount" type="number" min="0" step="0.01" inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} />
+              <Input
+                id="ex-amount"
+                type="number"
+                min="0"
+                step="0.01"
+                inputMode="decimal"
+                value={f.amount}
+                onChange={(e) => setF({ ...f, amount: e.target.value })}
+              />
             </FieldRow>
             <FieldRow label="من خزينة">
               <BoxSelect value={f.boxId} onChange={(v) => setF({ ...f, boxId: v })} />

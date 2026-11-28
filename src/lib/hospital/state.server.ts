@@ -32,7 +32,8 @@ export async function readState(): Promise<{ version: number; db: HospitalDB }> 
   const version = currentVersion();
   if (cache && cache.version === version) return cache;
   cache = { version, db: normalizeDB(joinChunks(readAllChunks()) as Partial<HospitalDB>) };
-  const { moneyProjectionReady, rebuildMoneyProjection } = await import("./money-projection.server");
+  const { moneyProjectionReady, rebuildMoneyProjection } =
+    await import("./money-projection.server");
   if (!moneyProjectionReady()) {
     const started = Date.now();
     transaction(() => rebuildMoneyProjection(cache!.db));
@@ -63,7 +64,12 @@ function writeAudit(entries: AuditEntry[], version: number) {
 }
 
 /** Applies changed chunks atomically only if the version still matches. */
-function saveChunks(expected: number, chunks: Record<string, unknown>, audit: AuditEntry[], sideEffects?: () => void): number | null {
+function saveChunks(
+  expected: number,
+  chunks: Record<string, unknown>,
+  audit: AuditEntry[],
+  sideEffects?: () => void,
+): number | null {
   return transaction(() => {
     if (currentVersion() !== expected) return null;
     sideEffects?.();
@@ -119,7 +125,12 @@ function saveChunks(expected: number, chunks: Record<string, unknown>, audit: Au
 }
 
 /** Saves only what changed between prev and next; null when another device saved first. */
-export async function saveState(expected: number, prev: HospitalDB, next: HospitalDB, sideEffects?: () => void) {
+export async function saveState(
+  expected: number,
+  prev: HospitalDB,
+  next: HospitalDB,
+  sideEffects?: () => void,
+) {
   const changed = diffChunks(prev, next);
   const known = new Set(prev.auditLog.map((e) => e.id));
   const audit = next.auditLog.filter((e) => !known.has(e.id));

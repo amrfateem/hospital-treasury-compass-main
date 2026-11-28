@@ -50,7 +50,12 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 const inRange = (d: string, from: string, to: string) => d >= from && d <= to;
 
-export function controlAlerts(db: HospitalDB, from: string, to: string, today: string): ControlAlert[] {
+export function controlAlerts(
+  db: HospitalDB,
+  from: string,
+  to: string,
+  today: string,
+): ControlAlert[] {
   const out: ControlAlert[] = [];
   const box = (id: string | undefined) => findBox(db, id).name;
 
@@ -64,18 +69,54 @@ export function controlAlerts(db: HospitalDB, from: string, to: string, today: s
     const maker = s?.createdBy ?? inv?.createdBy ?? r.requestedBy;
     const who = `طلبه ${r.requestedBy}${r.decidedBy ? ` — ${r.status === "approved" ? "وافق" : "رفض"} ${r.decidedBy}` : ""}`;
     if (r.action === "delete" && r.status === "approved")
-      out.push({ id: `c-${r.id}`, kind: "cancelled", level: "high", date, person: maker, amount, title: `إلغاء الإيصال ${number} — ${s?.patientName ?? ""}`, detail: `السبب: ${r.reason} • ${who}` });
+      out.push({
+        id: `c-${r.id}`,
+        kind: "cancelled",
+        level: "high",
+        date,
+        person: maker,
+        amount,
+        title: `إلغاء الإيصال ${number} — ${s?.patientName ?? ""}`,
+        detail: `السبب: ${r.reason} • ${who}`,
+      });
     else if (r.action === "delete" && r.status === "pending")
-      out.push({ id: `c-${r.id}`, kind: "cancelRequest", level: "medium", date, person: maker, amount, title: `طلب إلغاء الإيصال ${number}`, detail: `السبب: ${r.reason} • ${who}` });
+      out.push({
+        id: `c-${r.id}`,
+        kind: "cancelRequest",
+        level: "medium",
+        date,
+        person: maker,
+        amount,
+        title: `طلب إلغاء الإيصال ${number}`,
+        detail: `السبب: ${r.reason} • ${who}`,
+      });
     else if (r.action === "edit" && r.status === "approved")
-      out.push({ id: `c-${r.id}`, kind: "editedAfterPrint", level: "medium", date, person: maker, amount, title: `تعديل الإيصال ${number} بعد طباعته`, detail: `السبب: ${r.reason} • ${who}` });
+      out.push({
+        id: `c-${r.id}`,
+        kind: "editedAfterPrint",
+        level: "medium",
+        date,
+        person: maker,
+        amount,
+        title: `تعديل الإيصال ${number} بعد طباعته`,
+        detail: `السبب: ${r.reason} • ${who}`,
+      });
   }
 
   for (const e of db.auditLog ?? []) {
     if (e.op !== "deletePatientInvoice") continue;
     const date = dayOf(e.at);
     if (!inRange(date, from, to)) continue;
-    out.push({ id: `d-${e.id}`, kind: "directDelete", level: "medium", date, person: e.by, amount: 0, title: "حذف إيصال مباشرة", detail: e.summary });
+    out.push({
+      id: `d-${e.id}`,
+      kind: "directDelete",
+      level: "medium",
+      date,
+      person: e.by,
+      amount: 0,
+      title: "حذف إيصال مباشرة",
+      detail: e.summary,
+    });
   }
 
   for (const s of db.shifts) {
@@ -84,7 +125,16 @@ export function controlAlerts(db: HospitalDB, from: string, to: string, today: s
     if (!inRange(date, from, to)) continue;
     const diff = shiftDifferences(s.expected, s.counted).diff;
     if (diff < -0.009)
-      out.push({ id: `s-${s.id}`, kind: "shortage", level: "high", date, person: s.closedBy ?? s.openedBy, amount: round2(-diff), title: `عجز ${round2(-diff)} ج.م في وردية ${s.number} — ${box(s.boxId)}`, detail: `فتحها ${s.openedBy}${s.closedBy ? ` وقفّلها ${s.closedBy}` : ""}${s.note ? ` • ${s.note}` : ""}` });
+      out.push({
+        id: `s-${s.id}`,
+        kind: "shortage",
+        level: "high",
+        date,
+        person: s.closedBy ?? s.openedBy,
+        amount: round2(-diff),
+        title: `عجز ${round2(-diff)} ج.م في وردية ${s.number} — ${box(s.boxId)}`,
+        detail: `فتحها ${s.openedBy}${s.closedBy ? ` وقفّلها ${s.closedBy}` : ""}${s.note ? ` • ${s.note}` : ""}`,
+      });
   }
 
   for (const inv of db.patientInvoices) {
@@ -92,19 +142,48 @@ export function controlAlerts(db: HospitalDB, from: string, to: string, today: s
     const a = invoiceAmounts(inv);
     const pct = discountPct(a.subtotal, a.discount);
     if (a.discount > 0 && pct >= BIG_DISCOUNT_PCT)
-      out.push({ id: `b-${inv.id}`, kind: "bigDiscount", level: pct >= 50 ? "high" : "medium", date: inv.date, person: inv.createdBy ?? "—", amount: a.discount, title: `خصم ${pct}٪ على الإيصال ${inv.number} — ${inv.patientName}`, detail: `قبل الخصم ${a.subtotal} ج.م • بعد الخصم ${a.total} ج.م` });
+      out.push({
+        id: `b-${inv.id}`,
+        kind: "bigDiscount",
+        level: pct >= 50 ? "high" : "medium",
+        date: inv.date,
+        person: inv.createdBy ?? "—",
+        amount: a.discount,
+        title: `خصم ${pct}٪ على الإيصال ${inv.number} — ${inv.patientName}`,
+        detail: `قبل الخصم ${a.subtotal} ج.م • بعد الخصم ${a.total} ج.م`,
+      });
     if (!inv.printedAt && !inv.admissionId && a.paidNow > 0 && inv.date < today)
-      out.push({ id: `u-${inv.id}`, kind: "unprinted", level: "high", date: inv.date, person: inv.createdBy ?? "—", amount: a.paidNow, title: `الإيصال ${inv.number} — ${inv.patientName} اتسجل ومطبعش للمريض`, detail: `${box(inv.boxId)} • ممكن الفلوس اتحصلت من غير ما المريض ياخد إيصال` });
+      out.push({
+        id: `u-${inv.id}`,
+        kind: "unprinted",
+        level: "high",
+        date: inv.date,
+        person: inv.createdBy ?? "—",
+        amount: a.paidNow,
+        title: `الإيصال ${inv.number} — ${inv.patientName} اتسجل ومطبعش للمريض`,
+        detail: `${box(inv.boxId)} • ممكن الفلوس اتحصلت من غير ما المريض ياخد إيصال`,
+      });
   }
 
   for (const t of db.transactions) {
     if (t.kind !== "out" || (t.source !== "manual" && t.source !== "expense")) continue;
     if (!inRange(t.date, from, to)) continue;
-    out.push({ id: `x-${t.id}`, kind: "directSpend", level: "medium", date: t.date, person: t.by ?? "—", amount: t.amount, title: `${t.description}${t.paidTo ? ` — لـ ${t.paidTo}` : ""}`, detail: `من ${box(t.boxId)} • إيصال ${t.receiptId}` });
+    out.push({
+      id: `x-${t.id}`,
+      kind: "directSpend",
+      level: "medium",
+      date: t.date,
+      person: t.by ?? "—",
+      amount: t.amount,
+      title: `${t.description}${t.paidTo ? ` — لـ ${t.paidTo}` : ""}`,
+      detail: `من ${box(t.boxId)} • إيصال ${t.receiptId}`,
+    });
   }
 
   const rank = { high: 0, medium: 1 };
-  return out.sort((a, b) => rank[a.level] - rank[b.level] || b.date.localeCompare(a.date) || b.amount - a.amount);
+  return out.sort(
+    (a, b) => rank[a.level] - rank[b.level] || b.date.localeCompare(a.date) || b.amount - a.amount,
+  );
 }
 
 export interface PersonControl {
@@ -118,11 +197,28 @@ export interface PersonControl {
 }
 
 /** Per person: what they collected and every warning against their name. */
-export function personSummary(db: HospitalDB, alerts: ControlAlert[], from: string, to: string): PersonControl[] {
+export function personSummary(
+  db: HospitalDB,
+  alerts: ControlAlert[],
+  from: string,
+  to: string,
+): PersonControl[] {
   const map = new Map<string, PersonControl>();
   const get = (p: string) => {
     let row = map.get(p);
-    if (!row) map.set(p, (row = { person: p, receipts: 0, collected: 0, discounts: 0, cancelled: 0, shortages: 0, alerts: 0 }));
+    if (!row)
+      map.set(
+        p,
+        (row = {
+          person: p,
+          receipts: 0,
+          collected: 0,
+          discounts: 0,
+          cancelled: 0,
+          shortages: 0,
+          alerts: 0,
+        }),
+      );
     return row;
   };
   for (const inv of db.patientInvoices) {

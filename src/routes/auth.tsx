@@ -149,7 +149,9 @@ function AuthPage() {
           continue;
         }
         if (network) throw new TypeError("fetch failed");
-        throw err instanceof Error ? err : new Error("اسم المستخدم أو كلمة المرور غير صحيحة، أو الحساب موقوف.");
+        throw err instanceof Error
+          ? err
+          : new Error("اسم المستخدم أو كلمة المرور غير صحيحة، أو الحساب موقوف.");
       }
     }
     await router.invalidate();
@@ -188,9 +190,7 @@ function AuthPage() {
         setError("تم إعداد حساب المدير بالفعل. اكتب اسم المستخدم وكلمة المرور ثم اضغط دخول.");
       } else {
         setError(
-          network
-            ? "تعذّر الاتصال بسيرفر المستشفى — تأكد من الشبكة وحاول مرة أخرى."
-            : message,
+          network ? "تعذّر الاتصال بسيرفر المستشفى — تأكد من الشبكة وحاول مرة أخرى." : message,
         );
       }
     } finally {
@@ -219,8 +219,8 @@ function AuthPage() {
             في مكان واحد لكل أقسام المستشفى
           </p>
           <p className="mt-4 max-w-md text-sm leading-relaxed text-sidebar-foreground/75">
-            كل موظف يدخل بحسابه ويرى ما يخصه فقط. البيانات محفوظة على سيرفر المستشفى وتظهر لحظيًا على
-            كل أجهزة الشبكة.
+            كل موظف يدخل بحسابه ويرى ما يخصه فقط. البيانات محفوظة على سيرفر المستشفى وتظهر لحظيًا
+            على كل أجهزة الشبكة.
           </p>
         </div>
         <p className="text-[11px] text-sidebar-foreground/50">

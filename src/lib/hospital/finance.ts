@@ -280,8 +280,10 @@ export function serviceOfLine(
 }
 
 /** The doctor a receipt line belongs to: the line's own doctor, else the receipt's doctor. */
-export const lineDoctor = (it: { doctorId?: string | undefined }, inv: { doctorId?: string | undefined }) =>
-  it.doctorId || inv.doctorId || undefined;
+export const lineDoctor = (
+  it: { doctorId?: string | undefined },
+  inv: { doctorId?: string | undefined },
+) => it.doctorId || inv.doctorId || undefined;
 
 /** The rule that prices a doctor's share of a line, or null when the line earns the doctor nothing. */
 export function shareRuleFor(
@@ -293,10 +295,13 @@ export function shareRuleFor(
   if (it.doctorRule && it.doctorRule.value > 0) return { rule: it.doctorRule, source: "service" };
   const own = svc && doctor.serviceShares?.find((s) => s.serviceId === svc.id);
   if (own && own.value > 0) return { rule: { mode: own.mode, value: own.value }, source: "doctor" };
-  if (svc?.doctorShare && svc.doctorShare.value > 0) return { rule: svc.doctorShare, source: "service" };
+  if (svc?.doctorShare && svc.doctorShare.value > 0)
+    return { rule: svc.doctorShare, source: "service" };
   const base = doctor.percentOn ?? "consult";
   if (base === "all" || it.kind === "consult")
-    return doctor.consultPercent > 0 ? { rule: { mode: "percent", value: doctor.consultPercent }, source: "general" } : null;
+    return doctor.consultPercent > 0
+      ? { rule: { mode: "percent", value: doctor.consultPercent }, source: "general" }
+      : null;
   return null;
 }
 
@@ -316,7 +321,11 @@ export interface DoctorShareLine {
 }
 
 /** One receipt's contribution to a doctor's dues, line by line. */
-export function doctorReceiptShare(doctor: DoctorTerms, inv: DoctorInvoiceInput, services: ShareService[] = []) {
+export function doctorReceiptShare(
+  doctor: DoctorTerms,
+  inv: DoctorInvoiceInput,
+  services: ShareService[] = [],
+) {
   const treating = inv.doctorId === doctor.id;
   let percentBase = 0;
   let percent = 0;
@@ -333,7 +342,11 @@ export function doctorReceiptShare(doctor: DoctorTerms, inv: DoctorInvoiceInput,
       continue;
     }
     if (who !== doctor.id) continue;
-    const found = shareRuleFor(doctor, it, serviceOfLine(services, it, inv.department, inv.clinicId));
+    const found = shareRuleFor(
+      doctor,
+      it,
+      serviceOfLine(services, it, inv.department, inv.clinicId),
+    );
     if (!found) continue;
     const amount = round2(qty * Math.max(0, it.unitPrice || 0));
     const share = applyShareRule(found.rule, qty, it.unitPrice);
@@ -344,9 +357,19 @@ export function doctorReceiptShare(doctor: DoctorTerms, inv: DoctorInvoiceInput,
       interventionBase += amount;
       interventions += share;
     }
-    lines.push({ description: it.description, qty, amount, rule: found.rule, source: found.source, share });
+    lines.push({
+      description: it.description,
+      qty,
+      amount,
+      rule: found.rule,
+      source: found.source,
+      share,
+    });
   }
-  const days = treating && inv.kind === "inpatient" && inv.stay ? stayDays(inv.stay.admitDate, inv.stay.dischargeDate) : 0;
+  const days =
+    treating && inv.kind === "inpatient" && inv.stay
+      ? stayDays(inv.stay.admitDate, inv.stay.dischargeDate)
+      : 0;
   const surgery = round2(surgeries * Math.max(0, doctor.surgeryFee || 0));
   const supervision = round2(days * Math.max(0, doctor.supervisionPerDay || 0));
   const role = treating
@@ -405,7 +428,15 @@ export function doctorDues(
 ) {
   const rows = doctorStatement(doctor, invoices, period, services);
   const sum = (
-    k: "percentBase" | "percent" | "interventionBase" | "interventions" | "surgeries" | "surgery" | "supervisionDays" | "supervision",
+    k:
+      | "percentBase"
+      | "percent"
+      | "interventionBase"
+      | "interventions"
+      | "surgeries"
+      | "surgery"
+      | "supervisionDays"
+      | "supervision",
   ) => rows.reduce((s, r) => s + r[k], 0);
   const salary = round2(Math.max(0, doctor.monthlySalary || 0));
   const consult = round2(sum("percent"));
@@ -452,7 +483,8 @@ export function doctorFirstPeriod(
       const p = i.date.slice(0, 7);
       if (!first || p < first) first = p;
     }
-  for (const p of payouts) if (p.doctorId === doctor.id && (!first || p.period < first)) first = p.period;
+  for (const p of payouts)
+    if (p.doctorId === doctor.id && (!first || p.period < first)) first = p.period;
   return first;
 }
 
@@ -500,19 +532,30 @@ export function doctorAccount(
 export function doctorDay(
   doctor: DoctorTerms,
   invoices: DoctorInvoiceInput[],
-  payouts: { doctorId: string; period: string; date: string; amount: number; kind?: "daily" | undefined }[],
+  payouts: {
+    doctorId: string;
+    period: string;
+    date: string;
+    amount: number;
+    kind?: "daily" | undefined;
+  }[],
   day: string,
   services: ShareService[] = [],
 ) {
   const period = day.slice(0, 7);
-  const rows = doctorStatement(doctor, invoices, period, services).filter((r) => r.invoice.date <= day);
-  const share = (r: (typeof rows)[number]) => r.percent + r.interventions + r.surgery + r.supervision;
+  const rows = doctorStatement(doctor, invoices, period, services).filter(
+    (r) => r.invoice.date <= day,
+  );
+  const share = (r: (typeof rows)[number]) =>
+    r.percent + r.interventions + r.surgery + r.supervision;
   const todayRows = rows.filter((r) => r.invoice.date === day);
   const today = round2(todayRows.reduce((s, r) => s + share(r), 0));
   const monthShares = round2(rows.reduce((s, r) => s + share(r), 0));
   const mine = payouts.filter((p) => p.doctorId === doctor.id);
   const dailyPaid = round2(
-    mine.filter((p) => p.kind === "daily" && p.period === period && p.date <= day).reduce((s, p) => s + p.amount, 0),
+    mine
+      .filter((p) => p.kind === "daily" && p.period === period && p.date <= day)
+      .reduce((s, p) => s + p.amount, 0),
   );
   const paidToday = round2(mine.filter((p) => p.date === day).reduce((s, p) => s + p.amount, 0));
   const paidTodayDaily = round2(
@@ -898,7 +941,11 @@ export interface CenterRow {
  * centers in proportion to their revenue (or equally when nobody earned anything), so each
  * clinical department carries its fair share of overheads. Shared centers end at zero.
  */
-export function allocateSharedCosts<T extends CenterRow>(rows: T[], sharedIds: Set<string>, basis: "revenue" | "equal" = "revenue") {
+export function allocateSharedCosts<T extends CenterRow>(
+  rows: T[],
+  sharedIds: Set<string>,
+  basis: "revenue" | "equal" = "revenue",
+) {
   const shared = rows.filter((r) => sharedIds.has(r.dept));
   const pool = round2(shared.reduce((s, r) => s + r.expenses - r.revenue, 0));
   const earners = rows.filter((r) => !sharedIds.has(r.dept));
@@ -906,14 +953,16 @@ export function allocateSharedCosts<T extends CenterRow>(rows: T[], sharedIds: S
   const useEqual = basis === "equal" || totalRev <= 0;
   let given = 0;
   const out = rows.map((r) => {
-    if (sharedIds.has(r.dept)) return { ...r, allocated: round2(r.revenue - r.expenses), afterAllocation: 0 };
+    if (sharedIds.has(r.dept))
+      return { ...r, allocated: round2(r.revenue - r.expenses), afterAllocation: 0 };
     return { ...r, allocated: 0, afterAllocation: round2(r.revenue - r.expenses) };
   });
   const earnerRows = out.filter((r) => !sharedIds.has(r.dept));
   earnerRows.forEach((r, i) => {
-    const share = i === earnerRows.length - 1
-      ? round2(pool - given)
-      : round2(pool * (useEqual ? 1 / earnerRows.length : Math.max(0, r.revenue) / totalRev));
+    const share =
+      i === earnerRows.length - 1
+        ? round2(pool - given)
+        : round2(pool * (useEqual ? 1 / earnerRows.length : Math.max(0, r.revenue) / totalRev));
     given = round2(given + share);
     r.allocated = share;
     r.afterAllocation = round2(r.revenue - r.expenses - share);

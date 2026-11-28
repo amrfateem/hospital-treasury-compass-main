@@ -38,7 +38,13 @@ const invoice = (n: number, date: string, patch: Partial<PatientInvoice> = {}): 
   ...patch,
 });
 
-const tx = (n: number, date: string, kind: "in" | "out", amount: number, patch: Partial<Transaction> = {}): Transaction => ({
+const tx = (
+  n: number,
+  date: string,
+  kind: "in" | "out",
+  amount: number,
+  patch: Partial<Transaction> = {},
+): Transaction => ({
   id: `tx-${n}`,
   date,
   kind,
@@ -75,20 +81,31 @@ describe("money read model", () => {
 
     const last = pageInvoices({ from: "2026-11-01", to: "2026-11-30", page: 2 });
     expect(last.rows).toHaveLength(20);
-    const all = [...first.rows, ...pageInvoices({ from: "2026-11-01", to: "2026-11-30", page: 1 }).rows, ...last.rows];
+    const all = [
+      ...first.rows,
+      ...pageInvoices({ from: "2026-11-01", to: "2026-11-30", page: 1 }).rows,
+      ...last.rows,
+    ];
     expect(new Set(all.map((r) => r.id)).size).toBe(120);
   });
 
   it("filters receipts by department, date and search, and follows edits and deletes", async () => {
     const db = emptyDB();
-    db.patientInvoices.push(invoice(1, "2026-11-01"), invoice(2, "2026-11-02", { department: "lab", patientName: "سارة" }));
+    db.patientInvoices.push(
+      invoice(1, "2026-11-01"),
+      invoice(2, "2026-11-02", { department: "lab", patientName: "سارة" }),
+    );
     await seed(db);
-    expect(pageInvoices({ from: "2026-11-01", to: "2026-11-30", departments: ["lab"] }).total).toBe(1);
+    expect(pageInvoices({ from: "2026-11-01", to: "2026-11-30", departments: ["lab"] }).total).toBe(
+      1,
+    );
     expect(pageInvoices({ from: "2026-11-01", to: "2026-11-30", query: "سارة" }).total).toBe(1);
     expect(pageInvoices({ from: "2026-12-01", to: "2026-12-31" }).total).toBe(0);
 
     const next = { ...(await readState()).db };
-    next.patientInvoices = next.patientInvoices.map((i) => (i.id === "inv-1" ? { ...i, discount: 40 } : i));
+    next.patientInvoices = next.patientInvoices.map((i) =>
+      i.id === "inv-1" ? { ...i, discount: 40 } : i,
+    );
     next.patientInvoices = next.patientInvoices.filter((i) => i.id !== "inv-2");
     const before = await readState();
     await saveState(before.version, before.db, next);
@@ -114,9 +131,13 @@ describe("money read model", () => {
     expect(page.totalIn).toBe(300 + 57 * 10);
     expect(page.totalOut).toBe(120);
 
-    expect(pageTransactions({ from: "2026-11-01", to: "2026-11-30", department: "pharmacy" }).totalOut).toBe(120);
+    expect(
+      pageTransactions({ from: "2026-11-01", to: "2026-11-30", department: "pharmacy" }).totalOut,
+    ).toBe(120);
     expect(pageTransactions({ from: "2026-11-01", to: "2026-11-30", kind: "out" }).total).toBe(1);
-    expect(pageTransactions({ from: "2026-11-01", to: "2026-11-30", query: "مصروف" }).total).toBe(1);
+    expect(pageTransactions({ from: "2026-11-01", to: "2026-11-30", query: "مصروف" }).total).toBe(
+      1,
+    );
     // rows come back oldest first so a running balance reads downwards
     expect(page.rows[0]!.id).toBe("tx-2");
   });

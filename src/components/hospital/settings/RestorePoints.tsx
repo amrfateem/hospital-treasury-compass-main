@@ -60,8 +60,8 @@ export function RestorePoints() {
         <div>
           <h2 className="text-xl font-bold">نقاط الاستعادة اليومية</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            النظام يحفظ تلقائيًا نسخة من بداية كل يوم فيه تغييرات (لمدة سنة). الاستعادة ترجع النظام كما كان في
-            بداية اليوم المختار، مع الاحتفاظ بسجل العمليات كاملًا.
+            النظام يحفظ تلقائيًا نسخة من بداية كل يوم فيه تغييرات (لمدة سنة). الاستعادة ترجع النظام
+            كما كان في بداية اليوم المختار، مع الاحتفاظ بسجل العمليات كاملًا.
           </p>
         </div>
       </div>
@@ -80,7 +80,10 @@ export function RestorePoints() {
         {!!list.length && (
           <ul className="grid max-h-80 gap-2 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3">
             {list.map((d) => (
-              <li key={d.day} className="flex items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2">
+              <li
+                key={d.day}
+                className="flex items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2"
+              >
                 <div>
                   <p className="text-sm font-semibold">بداية يوم {dateLabel(d.day)}</p>
                   <p className="num text-[11px] text-muted-foreground">{int(d.pieces)} جزء محفوظ</p>
@@ -105,16 +108,24 @@ export function RestorePoints() {
       >
         <AlertDialogContent dir="rtl">
           <AlertDialogHeader className="text-right sm:text-right">
-            <AlertDialogTitle>استعادة النظام إلى بداية يوم {day ? dateLabel(day) : ""}؟</AlertDialogTitle>
+            <AlertDialogTitle>
+              استعادة النظام إلى بداية يوم {day ? dateLabel(day) : ""}؟
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              كل ما سُجّل بعد بداية هذا اليوم على كل الأجهزة سيُلغى. يُنصح بتنزيل نسخة احتياطية أولًا.
+              كل ما سُجّل بعد بداية هذا اليوم على كل الأجهزة سيُلغى. يُنصح بتنزيل نسخة احتياطية
+              أولًا.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="grid gap-1.5">
             <Label htmlFor="restore-word">
               للتأكيد اكتب كلمة <span className="font-bold text-destructive">{WORD}</span>
             </Label>
-            <Input id="restore-word" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
+            <Input
+              id="restore-word"
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              autoComplete="off"
+            />
           </div>
           <AlertDialogFooter className="gap-2 sm:justify-start">
             <AlertDialogAction

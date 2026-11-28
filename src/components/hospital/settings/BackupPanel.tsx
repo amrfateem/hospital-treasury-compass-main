@@ -15,7 +15,12 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { acknowledgeRecovery, backupNow, getBackupInfo, setBackupFolders } from "@/lib/hospital/backup.functions";
+import {
+  acknowledgeRecovery,
+  backupNow,
+  getBackupInfo,
+  setBackupFolders,
+} from "@/lib/hospital/backup.functions";
 import { BACKUP_CHANGED } from "@/lib/hospital/backup-events";
 import { cn } from "@/lib/utils";
 
@@ -57,7 +62,8 @@ export function BackupPanel() {
     setBusy(true);
     void backupNow()
       .then((r) => {
-        if (r.failed.length) toast.warning(`اتحفظت في ${r.saved} مكان، وفشلت في ${r.failed.length} — شوف التفاصيل.`);
+        if (r.failed.length)
+          toast.warning(`اتحفظت في ${r.saved} مكان، وفشلت في ${r.failed.length} — شوف التفاصيل.`);
         else toast.success(`تم النسخ الاحتياطي في ${r.saved} مكان.`);
         window.dispatchEvent(new Event(BACKUP_CHANGED));
         load();
@@ -102,8 +108,8 @@ export function BackupPanel() {
               <HardDriveDownload className="size-5 text-primary" /> النسخ الاحتياطي
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              نسخة كاملة من البيانات والملفات كل ساعة فيها تغيير، وعلى الأقل مرة كل يوم، في كل الأماكن تحت. كل نسخة
-              بتتفحص قبل ما تتحفظ.
+              نسخة كاملة من البيانات والملفات كل ساعة فيها تغيير، وعلى الأقل مرة كل يوم، في كل
+              الأماكن تحت. كل نسخة بتتفحص قبل ما تتحفظ.
             </p>
           </div>
           <div className="flex gap-2">
@@ -126,7 +132,9 @@ export function BackupPanel() {
           <div
             className={cn(
               "mt-4 flex gap-2 rounded-lg border p-3 text-sm",
-              recovery.reason === "damaged-no-backup" ? "border-destructive/40 bg-destructive/5 text-destructive" : "border-copper/40 bg-copper/10",
+              recovery.reason === "damaged-no-backup"
+                ? "border-destructive/40 bg-destructive/5 text-destructive"
+                : "border-copper/40 bg-copper/10",
             )}
           >
             <AlertTriangle className="mt-0.5 size-4 shrink-0" />
@@ -142,18 +150,27 @@ export function BackupPanel() {
                 {when(recovery.at)}
                 {recovery.restoredFrom && (
                   <>
-                    {" "}— من: <span dir="ltr">{recovery.restoredFrom}</span>
+                    {" "}
+                    — من: <span dir="ltr">{recovery.restoredFrom}</span>
                   </>
                 )}
               </p>
-              <p className="mt-1 text-xs">راجع آخر الإيصالات والحركات اللي اتعملت بعد وقت النسخة دي.</p>
+              <p className="mt-1 text-xs">
+                راجع آخر الإيصالات والحركات اللي اتعملت بعد وقت النسخة دي.
+              </p>
               {recovery.acknowledgedAt ? (
                 <p className="mt-1 text-xs text-muted-foreground">
                   اتراجعت {when(recovery.acknowledgedAt)}
                   {recovery.acknowledgedBy ? ` — ${recovery.acknowledgedBy}` : ""}
                 </p>
               ) : (
-                <Button size="sm" variant="outline" className="mt-2" onClick={acknowledge} disabled={busy}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="mt-2"
+                  onClick={acknowledge}
+                  disabled={busy}
+                >
                   <CheckCircle2 /> تمام، راجعت
                 </Button>
               )}
@@ -167,12 +184,22 @@ export function BackupPanel() {
               const Icon = KIND_ICON[d.kind];
               const bad = !!d.lastError || (info.appMode && stale(d.lastAt));
               return (
-                <div key={d.dir} className={cn("rounded-lg border p-3", bad && "border-destructive/40 bg-destructive/5")}>
+                <div
+                  key={d.dir}
+                  className={cn(
+                    "rounded-lg border p-3",
+                    bad && "border-destructive/40 bg-destructive/5",
+                  )}
+                >
                   <p className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
                     <Icon className="size-4" /> {KIND_LABEL[d.kind]}
                   </p>
                   <p className="mt-2 flex items-center gap-1.5 text-sm font-semibold">
-                    {bad ? <AlertTriangle className="size-4 text-destructive" /> : <CheckCircle2 className="size-4 text-income" />}
+                    {bad ? (
+                      <AlertTriangle className="size-4 text-destructive" />
+                    ) : (
+                      <CheckCircle2 className="size-4 text-income" />
+                    )}
                     {when(d.lastAt)}
                   </p>
                   <p className="mt-1 text-[11px] text-muted-foreground">
@@ -181,7 +208,9 @@ export function BackupPanel() {
                   <p className="mt-1 break-all text-[11px] text-muted-foreground" dir="ltr">
                     {d.dir}
                   </p>
-                  {d.lastError && <p className="mt-2 text-xs text-destructive">آخر محاولة فشلت: {d.lastError}</p>}
+                  {d.lastError && (
+                    <p className="mt-2 text-xs text-destructive">آخر محاولة فشلت: {d.lastError}</p>
+                  )}
                 </div>
               );
             })}
@@ -189,7 +218,8 @@ export function BackupPanel() {
         )}
         {info && (
           <p className="mt-3 text-xs text-muted-foreground">
-            إصدار النظام <span dir="ltr">{info.version}</span> • العنوان <span dir="ltr">http://{info.host}</span>
+            إصدار النظام <span dir="ltr">{info.version}</span> • العنوان{" "}
+            <span dir="ltr">http://{info.host}</span>
           </p>
         )}
       </div>
@@ -199,8 +229,9 @@ export function BackupPanel() {
           <FolderPlus className="size-5 text-primary" /> مكان نسخ إضافي (مُستحسن)
         </h3>
         <p className="mt-1 text-sm text-muted-foreground">
-          ضيف مكان تالت بعيد عن الفلاشة وجهاز السيرفر: فلاشة تانية أو هارد خارجي، أو فولدر مشترك على جهاز تاني في
-          الشبكة، أو فولدر Google Drive / OneDrive على الجهاز. كده لو الفلاشة والجهاز الاتنين حصلهم حاجة، البيانات موجودة.
+          ضيف مكان تالت بعيد عن الفلاشة وجهاز السيرفر: فلاشة تانية أو هارد خارجي، أو فولدر مشترك على
+          جهاز تاني في الشبكة، أو فولدر Google Drive / OneDrive على الجهاز. كده لو الفلاشة والجهاز
+          الاتنين حصلهم حاجة، البيانات موجودة.
         </p>
         <ul className="mt-3 space-y-2">
           {extra.map((d) => (
@@ -247,24 +278,27 @@ export function BackupPanel() {
         </p>
         <ul className="mt-2 space-y-1.5 text-muted-foreground">
           <li>
-            <b className="text-foreground">الكهرباء قطعت:</b> كل عملية بتتكتب على الهارد قبل ما تظهر «تم الحفظ»، فاللي اتحفظ مش
-            بيضيع. واللي كان لسه بيتبعت من أي جهاز بيفضل محفوظ عليه ويتبعت لوحده لما الكهرباء ترجع.
+            <b className="text-foreground">الكهرباء قطعت:</b> كل عملية بتتكتب على الهارد قبل ما تظهر
+            «تم الحفظ»، فاللي اتحفظ مش بيضيع. واللي كان لسه بيتبعت من أي جهاز بيفضل محفوظ عليه
+            ويتبعت لوحده لما الكهرباء ترجع.
           </li>
           <li>
-            <b className="text-foreground">الفلاشة باظت:</b> انسخ البرنامج على فلاشة جديدة وشغّله — هيلاقي آخر نسخة على هارد
-            الجهاز (أو المكان الإضافي) ويرجّعها تلقائيًا.
+            <b className="text-foreground">الفلاشة باظت:</b> انسخ البرنامج على فلاشة جديدة وشغّله —
+            هيلاقي آخر نسخة على هارد الجهاز (أو المكان الإضافي) ويرجّعها تلقائيًا.
           </li>
           <li>
-            <b className="text-foreground">الويندوز باظ أو الجهاز اتغيّر:</b> البيانات على الفلاشة نفسها — ركّبها في أي جهاز
-            وشغّل البرنامج. ولو الملف اتلف، النظام يرجع لآخر نسخة سليمة لوحده.
+            <b className="text-foreground">الويندوز باظ أو الجهاز اتغيّر:</b> البيانات على الفلاشة
+            نفسها — ركّبها في أي جهاز وشغّل البرنامج. ولو الملف اتلف، النظام يرجع لآخر نسخة سليمة
+            لوحده.
           </li>
           <li>
-            <b className="text-foreground">عاوز ترجع نسخة بإيدك:</b> من جهاز السيرفر شغّل tools\restore-backup.cmd.
+            <b className="text-foreground">عاوز ترجع نسخة بإيدك:</b> من جهاز السيرفر شغّل
+            tools\restore-backup.cmd.
           </li>
         </ul>
         <p className="mt-2 text-xs text-muted-foreground">
-          نصيحة: ركّب UPS للسيرفر والراوتر، وما تفصلش الفلاشة والبرنامج شغال. النسخ: كل نسخ آخر يومين، وبعدها نسخة لكل يوم لمدة
-          60 يوم.
+          نصيحة: ركّب UPS للسيرفر والراوتر، وما تفصلش الفلاشة والبرنامج شغال. النسخ: كل نسخ آخر
+          يومين، وبعدها نسخة لكل يوم لمدة 60 يوم.
         </p>
       </div>
     </div>

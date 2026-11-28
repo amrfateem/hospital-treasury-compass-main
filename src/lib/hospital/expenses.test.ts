@@ -31,7 +31,13 @@ function fixture(): HospitalDB {
 
 describe("expense register", () => {
   it("counts only real money out, with the chosen category or the source label", () => {
-    const l = expensesLedger(fixture(), { period: "2026-11", dept: "all", cat: "all", box: "all", query: "" });
+    const l = expensesLedger(fixture(), {
+      period: "2026-11",
+      dept: "all",
+      cat: "all",
+      box: "all",
+      query: "",
+    });
     expect(l.count).toBe(3);
     expect(l.total).toBe(570);
     const catOf = (id: string) => l.rows.find((r) => r.id === id)!.cat.label;
@@ -42,20 +48,50 @@ describe("expense register", () => {
 
   it("filters by department, box and search, and groups the filtered rows", () => {
     const db = fixture();
-    const icu = expensesLedger(db, { period: "2026-11", dept: "icu", cat: "all", box: "all", query: "" });
+    const icu = expensesLedger(db, {
+      period: "2026-11",
+      dept: "icu",
+      cat: "all",
+      box: "all",
+      query: "",
+    });
     expect(icu.rows.map((r) => r.id)).toEqual(["f"]);
     expect(icu.byDept[0]!.total).toBe(70);
-    const main = expensesLedger(db, { period: "2026-11", dept: "all", cat: "all", box: "main", query: "" });
+    const main = expensesLedger(db, {
+      period: "2026-11",
+      dept: "all",
+      cat: "all",
+      box: "main",
+      query: "",
+    });
     expect(main.rows.map((r) => r.id)).toEqual(["a", "b"]);
-    const search = expensesLedger(db, { period: "2026-11", dept: "all", cat: "all", box: "all", query: "النور" });
+    const search = expensesLedger(db, {
+      period: "2026-11",
+      dept: "all",
+      cat: "all",
+      box: "all",
+      query: "النور",
+    });
     expect(search.rows.map((r) => r.id)).toEqual(["f"]);
   });
 
   it("offers only the categories present in the period, before the other filters", () => {
     const db = fixture();
-    const l = expensesLedger(db, { period: "2026-11", dept: "icu", cat: "all", box: "all", query: "" });
+    const l = expensesLedger(db, {
+      period: "2026-11",
+      dept: "icu",
+      cat: "all",
+      box: "all",
+      query: "",
+    });
     expect(l.categories.length).toBeGreaterThan(l.byCat.length);
-    const all = expensesLedger(db, { period: "all", dept: "all", cat: "all", box: "all", query: "" });
+    const all = expensesLedger(db, {
+      period: "all",
+      dept: "all",
+      cat: "all",
+      box: "all",
+      query: "",
+    });
     expect(all.count).toBe(4); // October is included
   });
 });

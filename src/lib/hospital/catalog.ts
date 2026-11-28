@@ -5,7 +5,8 @@
  */
 import type { ServiceItem, ServiceKind } from "./model";
 
-export type ReceiptDeskKey = "clinics" | "er" | "lab" | "radiology" | "surgery" | "icu" | "pharmacy" | "other";
+export type ReceiptDeskKey =
+  "clinics" | "er" | "lab" | "radiology" | "surgery" | "icu" | "pharmacy" | "other";
 
 export interface ReceiptDesk {
   key: ReceiptDeskKey;
@@ -24,18 +25,56 @@ export interface ReceiptDesk {
 }
 
 export const RECEIPT_DESKS: ReceiptDesk[] = [
-  { key: "clinics", deptId: "clinics", label: "العيادات", hint: "كشوفات واستشارات وإجراءات العيادة", clinic: true },
+  {
+    key: "clinics",
+    deptId: "clinics",
+    label: "العيادات",
+    hint: "كشوفات واستشارات وإجراءات العيادة",
+    clinic: true,
+  },
   { key: "er", deptId: "er", label: "الطوارئ", hint: "كشف طوارئ، خياطة، جبس، ملاحظة" },
-  { key: "lab", deptId: "lab", label: "المعمل", hint: "تحاليل الدم والهرمونات والمزارع", referral: true },
-  { key: "radiology", deptId: "radiology", label: "الأشعة", hint: "عادية، سونار، مقطعية، رنين", referral: true },
-  { key: "surgery", deptId: "surgery", label: "العمليات", hint: "الجراح والتخدير والغرفة وباقات العمليات", surgery: true },
-  { key: "icu", deptId: "icu", label: "العناية المركزة", hint: "إقامة يومية، أجهزة، إجراءات", stay: true },
-  { key: "pharmacy", deptId: "pharmacy", label: "الصيدلية", hint: "بيع أدوية ومستلزمات من المخزن", pharmacy: true },
+  {
+    key: "lab",
+    deptId: "lab",
+    label: "المعمل",
+    hint: "تحاليل الدم والهرمونات والمزارع",
+    referral: true,
+  },
+  {
+    key: "radiology",
+    deptId: "radiology",
+    label: "الأشعة",
+    hint: "عادية، سونار، مقطعية، رنين",
+    referral: true,
+  },
+  {
+    key: "surgery",
+    deptId: "surgery",
+    label: "العمليات",
+    hint: "الجراح والتخدير والغرفة وباقات العمليات",
+    surgery: true,
+  },
+  {
+    key: "icu",
+    deptId: "icu",
+    label: "العناية المركزة",
+    hint: "إقامة يومية، أجهزة، إجراءات",
+    stay: true,
+  },
+  {
+    key: "pharmacy",
+    deptId: "pharmacy",
+    label: "الصيدلية",
+    hint: "بيع أدوية ومستلزمات من المخزن",
+    pharmacy: true,
+  },
   { key: "other", deptId: null, label: "أقسام أخرى", hint: "أي قسم آخر من الهيكل" },
 ];
 
 export function deskOf(department: string): ReceiptDesk {
-  return RECEIPT_DESKS.find((d) => d.deptId === department) ?? RECEIPT_DESKS[RECEIPT_DESKS.length - 1]!;
+  return (
+    RECEIPT_DESKS.find((d) => d.deptId === department) ?? RECEIPT_DESKS[RECEIPT_DESKS.length - 1]!
+  );
 }
 
 /** Bump when DEFAULT_SERVICES gains items; older saves receive the missing ones once. */
@@ -174,8 +213,24 @@ export const DEFAULT_SERVICES: ServiceItem[] = [
     ["cd", "نسخة CD", 50],
   ]),
   /* ---------- العناية المركزة ---------- */
-  { id: "cat-icu-bed", name: "إقامة سرير عناية مركزة (يوم)", price: 2500, department: "icu", group: "الإقامة اليومية", kind: "other", stay: "room" },
-  { id: "cat-icu-sup", name: "إشراف طبي بالعناية (يوم)", price: 800, department: "icu", group: "الإقامة اليومية", kind: "other", stay: "supervision" },
+  {
+    id: "cat-icu-bed",
+    name: "إقامة سرير عناية مركزة (يوم)",
+    price: 2500,
+    department: "icu",
+    group: "الإقامة اليومية",
+    kind: "other",
+    stay: "room",
+  },
+  {
+    id: "cat-icu-sup",
+    name: "إشراف طبي بالعناية (يوم)",
+    price: 800,
+    department: "icu",
+    group: "الإقامة اليومية",
+    kind: "other",
+    stay: "supervision",
+  },
   ...group("icu", "الأجهزة (يوميًا)", [
     ["vent", "جهاز تنفس صناعي (يوم)", 2000],
     ["cpap", "جهاز CPAP / BiPAP (يوم)", 1000],
@@ -259,24 +314,72 @@ export const DEFAULT_SERVICES: ServiceItem[] = [
     ["underpad", "مفرش سرير استخدام واحد", 15],
   ]),
   /* ---------- عناية القلب والحضانات والإقامة ---------- */
-  { id: "cat-ccu-bed", name: "إقامة سرير عناية قلب (يوم)", price: 2500, department: "ccu", group: "الإقامة اليومية", kind: "other", stay: "room" },
-  { id: "cat-ccu-sup", name: "إشراف طبي بعناية القلب (يوم)", price: 800, department: "ccu", group: "الإقامة اليومية", kind: "other", stay: "supervision" },
+  {
+    id: "cat-ccu-bed",
+    name: "إقامة سرير عناية قلب (يوم)",
+    price: 2500,
+    department: "ccu",
+    group: "الإقامة اليومية",
+    kind: "other",
+    stay: "room",
+  },
+  {
+    id: "cat-ccu-sup",
+    name: "إشراف طبي بعناية القلب (يوم)",
+    price: 800,
+    department: "ccu",
+    group: "الإقامة اليومية",
+    kind: "other",
+    stay: "supervision",
+  },
   ...group("ccu", "إجراءات عناية القلب", [
     ["echo", "إيكو بجوار السرير", 700],
     ["pacing", "تركيب منظم ضربات مؤقت", 4000],
     ["dc", "صدمة كهربائية", 1000],
     ["enzymes", "إنزيمات قلب", 400],
   ]),
-  { id: "cat-nicu-bed", name: "حضانة (يوم)", price: 1500, department: "nicu", group: "الإقامة اليومية", kind: "other", stay: "room" },
-  { id: "cat-nicu-sup", name: "إشراف طبي بالحضانات (يوم)", price: 400, department: "nicu", group: "الإقامة اليومية", kind: "other", stay: "supervision" },
+  {
+    id: "cat-nicu-bed",
+    name: "حضانة (يوم)",
+    price: 1500,
+    department: "nicu",
+    group: "الإقامة اليومية",
+    kind: "other",
+    stay: "room",
+  },
+  {
+    id: "cat-nicu-sup",
+    name: "إشراف طبي بالحضانات (يوم)",
+    price: 400,
+    department: "nicu",
+    group: "الإقامة اليومية",
+    kind: "other",
+    stay: "supervision",
+  },
   ...group("nicu", "إجراءات الحضانات", [
     ["photo", "جلسة علاج ضوئي (يوم)", 300],
     ["cpap", "جهاز CPAP أطفال (يوم)", 800],
     ["surfactant", "إعطاء سيرفاكتانت", 3500],
     ["exchange", "تغيير دم", 4000],
   ]),
-  { id: "cat-inpatient-bed", name: "إقامة غرفة عادية (يوم)", price: 700, department: "inpatient", group: "الإقامة اليومية", kind: "other", stay: "room" },
-  { id: "cat-inpatient-sup", name: "إشراف طبي بالقسم الداخلي (يوم)", price: 300, department: "inpatient", group: "الإقامة اليومية", kind: "other", stay: "supervision" },
+  {
+    id: "cat-inpatient-bed",
+    name: "إقامة غرفة عادية (يوم)",
+    price: 700,
+    department: "inpatient",
+    group: "الإقامة اليومية",
+    kind: "other",
+    stay: "room",
+  },
+  {
+    id: "cat-inpatient-sup",
+    name: "إشراف طبي بالقسم الداخلي (يوم)",
+    price: 300,
+    department: "inpatient",
+    group: "الإقامة اليومية",
+    kind: "other",
+    stay: "supervision",
+  },
   ...group("inpatient", "فروق الإقامة والخدمات", [
     ["private", "فرق غرفة خاصة (يوم)", 500],
     ["suite", "فرق جناح (يوم)", 1200],
@@ -474,7 +577,8 @@ export function servicesForDesk(
   const usable = services.filter((s) => !(opts.stay && s.stay));
   return {
     own: usable.filter(
-      (s) => s.department === opts.department || (!!opts.clinicDept && s.department === opts.clinicDept),
+      (s) =>
+        s.department === opts.department || (!!opts.clinicDept && s.department === opts.clinicDept),
     ),
     shared: usable.filter((s) => !s.department),
   };

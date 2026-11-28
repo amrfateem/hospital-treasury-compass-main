@@ -10,7 +10,8 @@
 import { networkInterfaces } from "node:os";
 
 /** Interfaces that are never the hospital LAN. */
-const VIRTUAL = /v-?ethernet|virtual|vmware|hyper-?v|loopback|wsl|docker|tailscale|zerotier|bluetooth|npcap|tap/i;
+const VIRTUAL =
+  /v-?ethernet|virtual|vmware|hyper-?v|loopback|wsl|docker|tailscale|zerotier|bluetooth|npcap|tap/i;
 
 /** LAN IPv4 addresses, best first; empty when the PC is offline. */
 export function lanAddresses(): string[] {
@@ -41,13 +42,16 @@ export async function startMdns(host: string, port: number): Promise<() => void>
   const mod = await import("multicast-dns");
   const createMdns = (mod.default ?? mod) as unknown as (opts?: object) => Mdns;
   const server = createMdns();
-  const answers = (): Record[] => lanAddresses().map((ip) => ({ name, type: "A", ttl: 120, data: ip }));
+  const answers = (): Record[] =>
+    lanAddresses().map((ip) => ({ name, type: "A", ttl: 120, data: ip }));
   const announce = () => {
     const list = answers();
     if (list.length) server.respond({ answers: list });
   };
   server.on("query", (query) => {
-    const asked = (query.questions ?? []).some((q) => q.name.toLowerCase().replace(/\.$/, "") === name);
+    const asked = (query.questions ?? []).some(
+      (q) => q.name.toLowerCase().replace(/\.$/, "") === name,
+    );
     if (!asked) return;
     const list = answers();
     if (list.length) server.respond({ answers: list });

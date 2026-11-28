@@ -41,7 +41,8 @@ export function closedYears(db: Pick<HospitalDB, "fiscalYears">): Set<number> {
   return new Set((db.fiscalYears ?? []).filter((f) => f.status === "closed").map((f) => f.year));
 }
 
-export const isYearClosed = (db: Pick<HospitalDB, "fiscalYears">, year: number) => closedYears(db).has(year);
+export const isYearClosed = (db: Pick<HospitalDB, "fiscalYears">, year: number) =>
+  closedYears(db).has(year);
 
 function stable(v: unknown): string {
   if (Array.isArray(v)) return `[${v.map(stable).join(",")}]`;
@@ -127,8 +128,17 @@ export function yearSummary(db: HospitalDB, year: number): FiscalYearSummary {
     totalIn: round2(a.totalIn),
     totalOut: round2(a.totalOut),
     net: round2(a.net),
-    byDept: a.byDept.map((d) => ({ dept: d.dept, totalIn: d.totalIn, totalOut: d.totalOut, net: d.net })),
-    boxes: db.cashboxes.map((b) => ({ boxId: b.id, name: b.name, balance: boxBalance(b.id, txs, transfers) })),
+    byDept: a.byDept.map((d) => ({
+      dept: d.dept,
+      totalIn: d.totalIn,
+      totalOut: d.totalOut,
+      net: d.net,
+    })),
+    boxes: db.cashboxes.map((b) => ({
+      boxId: b.id,
+      name: b.name,
+      balance: boxBalance(b.id, txs, transfers),
+    })),
     receipts: db.patientInvoices.filter(inYear).length,
     entries: db.transactions.filter(inYear).length,
   };
@@ -143,7 +153,10 @@ export function yearState(db: HospitalDB, year: number, today: string): YearStat
 }
 
 /** Every year from the first record until this year, newest first, with its state. */
-export function yearsList(db: HospitalDB, today: string): { year: number; state: YearState; record?: FiscalYear }[] {
+export function yearsList(
+  db: HospitalDB,
+  today: string,
+): { year: number; state: YearState; record?: FiscalYear }[] {
   const current = Number(today.slice(0, 4));
   const first = firstDataYear(db, current);
   const out: { year: number; state: YearState; record?: FiscalYear }[] = [];
@@ -168,7 +181,13 @@ export function closeBlocker(db: HospitalDB, year: number, today: string): strin
 
 /** Waiting requests dated inside the year (a warning only: deciding them later posts in the new year). */
 export function pendingInYear(db: HospitalDB, year: number) {
-  const lists = [db.paymentOrders, db.pettyRequests, db.purchaseOrders, db.issueOrders, db.editRequests] as {
+  const lists = [
+    db.paymentOrders,
+    db.pettyRequests,
+    db.purchaseOrders,
+    db.issueOrders,
+    db.editRequests,
+  ] as {
     status: string;
   }[][];
   return lists.flat().filter((r) => r.status === "pending" && yearOf(r) === year).length;

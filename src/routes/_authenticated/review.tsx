@@ -1,5 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { AlertTriangle, CheckCircle2, ClipboardCheck, FileDown, History, MessageSquareWarning, RotateCcw, ScanSearch } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ClipboardCheck,
+  FileDown,
+  History,
+  MessageSquareWarning,
+  RotateCcw,
+  ScanSearch,
+} from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -63,10 +72,14 @@ export const Route = createFileRoute("/_authenticated/review")({
       { title: "المراجعة الداخلية والاعتمادات | مستشفى الرحمة التخصصي" },
       {
         name: "description",
-        content: "مراجعة كل حركة مالية واعتمادها أو تسجيل ملاحظة، اعتماد أوامر الصرف والطلبيات، وسجل كامل لكل عملية على النظام.",
+        content:
+          "مراجعة كل حركة مالية واعتمادها أو تسجيل ملاحظة، اعتماد أوامر الصرف والطلبيات، وسجل كامل لكل عملية على النظام.",
       },
       { property: "og:title", content: "المراجعة والاعتمادات | مستشفى الرحمة التخصصي" },
-      { property: "og:description", content: "رقابة داخلية: مراجعة الحركات، الاعتمادات، وسجل العمليات." },
+      {
+        property: "og:description",
+        content: "رقابة داخلية: مراجعة الحركات، الاعتمادات، وسجل العمليات.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -98,7 +111,11 @@ function ReviewPage() {
           {seeApprovals && (
             <TabsTrigger value="approvals" className="flex-none gap-1.5">
               <ClipboardCheck className="size-4" /> الاعتمادات المعلقة
-              {pending > 0 && <span className="num rounded-full bg-copper px-1.5 text-[10px] text-copper-foreground">{pending}</span>}
+              {pending > 0 && (
+                <span className="num rounded-full bg-copper px-1.5 text-[10px] text-copper-foreground">
+                  {pending}
+                </span>
+              )}
             </TabsTrigger>
           )}
           {seeReview && (
@@ -159,8 +176,18 @@ function TxReview({ canEdit }: { canEdit: boolean }) {
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="لم تُراجع" value={int(counts.pending)} icon={ScanSearch} tone="copper" />
         <StatCard label="معتمدة" value={int(counts.approved)} icon={CheckCircle2} tone="income" />
-        <StatCard label="عليها ملاحظات" value={int(counts.flagged)} icon={MessageSquareWarning} tone="expense" />
-        <StatCard label="تغيّرت بعد المراجعة" value={int(counts.changed)} icon={AlertTriangle} tone="expense" />
+        <StatCard
+          label="عليها ملاحظات"
+          value={int(counts.flagged)}
+          icon={MessageSquareWarning}
+          tone="expense"
+        />
+        <StatCard
+          label="تغيّرت بعد المراجعة"
+          value={int(counts.changed)}
+          icon={AlertTriangle}
+          tone="expense"
+        />
       </div>
       <FilterBar>
         <MonthYearPicker period={period} onChange={setPeriod} allowAll />
@@ -177,8 +204,19 @@ function TxReview({ canEdit }: { canEdit: boolean }) {
             ))}
           </SelectContent>
         </Select>
-        <SearchBox value={query} onChange={setQuery} placeholder="البيان، رقم الإيصال أو الموظف" className="md:flex-1" />
-        <Button variant="outline" disabled={pdf.busy} onClick={() => pdf.run(`تقرير-ملاحظات-المراجعة-${period}.pdf`, "تم تصدير تقرير الملاحظات.")}>
+        <SearchBox
+          value={query}
+          onChange={setQuery}
+          placeholder="البيان، رقم الإيصال أو الموظف"
+          className="md:flex-1"
+        />
+        <Button
+          variant="outline"
+          disabled={pdf.busy}
+          onClick={() =>
+            pdf.run(`تقرير-ملاحظات-المراجعة-${period}.pdf`, "تم تصدير تقرير الملاحظات.")
+          }
+        >
           <FileDown /> تقرير الملاحظات
         </Button>
       </FilterBar>
@@ -215,7 +253,9 @@ function TxReview({ canEdit }: { canEdit: boolean }) {
                   <p>{t.description}</p>
                   <div className="mt-1 flex flex-wrap items-center gap-2">
                     <DeptBadge id={t.department} />
-                    <span className="text-[10px] text-muted-foreground">{TX_SOURCE_LABELS[t.source]}</span>
+                    <span className="text-[10px] text-muted-foreground">
+                      {TX_SOURCE_LABELS[t.source]}
+                    </span>
                   </div>
                 </Td>
                 <Td className="text-xs">
@@ -251,7 +291,14 @@ function TxReview({ canEdit }: { canEdit: boolean }) {
                           }
                         }}
                       >
-                        <Input autoFocus className="h-8 text-xs" value={note} onChange={(e) => setNote(e.target.value)} placeholder="الملاحظة" aria-label="الملاحظة" />
+                        <Input
+                          autoFocus
+                          className="h-8 text-xs"
+                          value={note}
+                          onChange={(e) => setNote(e.target.value)}
+                          placeholder="الملاحظة"
+                          aria-label="الملاحظة"
+                        />
                         <Button size="sm" type="submit" variant="destructive">
                           حفظ
                         </Button>
@@ -259,7 +306,11 @@ function TxReview({ canEdit }: { canEdit: boolean }) {
                     ) : (
                       <div className="flex flex-wrap justify-end gap-1">
                         {st !== "approved" && (
-                          <Button size="sm" variant="secondary" onClick={() => reviewTransaction(t.id, "approved")}>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => reviewTransaction(t.id, "approved")}
+                          >
                             <CheckCircle2 /> اعتماد
                           </Button>
                         )}
@@ -275,7 +326,13 @@ function TxReview({ canEdit }: { canEdit: boolean }) {
                           <MessageSquareWarning /> ملاحظة
                         </Button>
                         {r && (
-                          <Button size="icon" variant="ghost" aria-label="إلغاء المراجعة" title="إلغاء المراجعة" onClick={() => clearReview(t.id)}>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            aria-label="إلغاء المراجعة"
+                            title="إلغاء المراجعة"
+                            onClick={() => clearReview(t.id)}
+                          >
                             <RotateCcw />
                           </Button>
                         )}
@@ -288,7 +345,12 @@ function TxReview({ canEdit }: { canEdit: boolean }) {
           {!rows.length && <EmptyRow cols={8} text="لا توجد حركات بهذه الحالة في الفترة." />}
         </tbody>
       </TableCard>
-      <Pager page={data?.page ?? 0} pages={data?.pages ?? 1} total={data?.total ?? 0} setPage={setPageIndex} />
+      <Pager
+        page={data?.page ?? 0}
+        pages={data?.pages ?? 1}
+        total={data?.total ?? 0}
+        setPage={setPageIndex}
+      />
 
       <OfficialDocument
         ref={pdf.ref}
@@ -352,7 +414,13 @@ function Approvals() {
   });
   const inv = (id: string) => briefs.find((i) => i.id === id);
   const item = (id: string) => db.stockItems.find((i) => i.id === id);
-  const empty = !pay.length && !petty.length && !pos.length && !iss.length && !reqs.length && !delPatients.length;
+  const empty =
+    !pay.length &&
+    !petty.length &&
+    !pos.length &&
+    !iss.length &&
+    !reqs.length &&
+    !delPatients.length;
   return (
     <div className="grid gap-6">
       <p className="rounded-lg border border-dashed bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
@@ -469,7 +537,9 @@ function Approvals() {
               canEdit={approver(r)}
               onApprove={() => {
                 if (!window.confirm(`اعتماد حذف ملف ${r.patientName} نهائيًا؟`)) return;
-                void decidePatientDelete(r.id, true).then((ok) => ok && toast.success("تم اعتماد الحذف وحُذف ملف المريض."));
+                void decidePatientDelete(r.id, true).then(
+                  (ok) => ok && toast.success("تم اعتماد الحذف وحُذف ملف المريض."),
+                );
               }}
               onReject={() => void decidePatientDelete(r.id, false)}
             />
@@ -480,7 +550,15 @@ function Approvals() {
   );
 }
 
-function ApprovalCard({ title, link, children }: { title: string; link: "/orders" | "/billing" | "/petty-cash" | "/patients"; children: React.ReactNode }) {
+function ApprovalCard({
+  title,
+  link,
+  children,
+}: {
+  title: string;
+  link: "/orders" | "/billing" | "/petty-cash" | "/patients";
+  children: React.ReactNode;
+}) {
   return (
     <section className="ledger-card overflow-hidden">
       <div className="flex items-center justify-between border-b bg-secondary/60 px-4 py-3">
@@ -539,7 +617,10 @@ function AuditLog() {
   const [section, setSection] = useState("all");
   const [day, setDay] = useState("");
   const [query, setQuery] = useState("");
-  const users = useMemo(() => [...new Map(db.auditLog.map((e) => [e.byId, e.by])).entries()], [db.auditLog]);
+  const users = useMemo(
+    () => [...new Map(db.auditLog.map((e) => [e.byId, e.by])).entries()],
+    [db.auditLog],
+  );
   const rows = useMemo(
     () =>
       db.auditLog
@@ -584,8 +665,19 @@ function AuditLog() {
             ))}
           </SelectContent>
         </Select>
-        <Input type="date" value={day} onChange={(e) => setDay(e.target.value)} className="bg-card md:w-44" aria-label="اليوم" />
-        <SearchBox value={query} onChange={setQuery} placeholder="ابحث في العمليات" className="md:flex-1" />
+        <Input
+          type="date"
+          value={day}
+          onChange={(e) => setDay(e.target.value)}
+          className="bg-card md:w-44"
+          aria-label="اليوم"
+        />
+        <SearchBox
+          value={query}
+          onChange={setQuery}
+          placeholder="ابحث في العمليات"
+          className="md:flex-1"
+        />
       </FilterBar>
       <TableCard minWidth={860}>
         <thead>
@@ -613,7 +705,9 @@ function AuditLog() {
           {!rows.length && <EmptyRow cols={4} text="لا توجد عمليات مسجلة بهذه الفلاتر." />}
         </tbody>
       </TableCard>
-      <p className="mt-2 text-[11px] text-muted-foreground">يعرض آخر ٥٠٠ عملية مطابقة — يحتفظ النظام بآخر ٣٬٠٠٠ عملية.</p>
+      <p className="mt-2 text-[11px] text-muted-foreground">
+        يعرض آخر ٥٠٠ عملية مطابقة — يحتفظ النظام بآخر ٣٬٠٠٠ عملية.
+      </p>
     </div>
   );
 }

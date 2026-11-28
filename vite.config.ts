@@ -15,7 +15,10 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
  * the app itself lazily on the first request, and the Windows service never makes one.
  * The Lovable config forwards these options verbatim to nitro(); its type only names a few keys.
  */
-const nitroBoot = { preset: "node-server", plugins: [fileURLToPath(new URL("./src/nitro/runtime.ts", import.meta.url))] };
+const nitroBoot = {
+  preset: "node-server",
+  plugins: [fileURLToPath(new URL("./src/nitro/runtime.ts", import.meta.url))],
+};
 
 export default defineConfig({
   // The portable app runs on Node (Tauri sidecar), not Cloudflare.
@@ -23,7 +26,13 @@ export default defineConfig({
   vite: {
     server: {
       watch: {
-        ignored: ["**/src-tauri/**", "**/release/**", "**/portable/**", "**/.data*/**", "**/tools/**"],
+        ignored: [
+          "**/src-tauri/**",
+          "**/release/**",
+          "**/portable/**",
+          "**/.data*/**",
+          "**/tools/**",
+        ],
       },
     },
   },

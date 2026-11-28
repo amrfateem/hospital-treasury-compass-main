@@ -7,7 +7,10 @@ import type { StockItem, StockMove } from "./model";
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Average unit cost of everything received for an item (0 when nothing was costed). */
-export function averageCost(itemId: string, moves: Pick<StockMove, "itemId" | "type" | "qty" | "unitCost">[]) {
+export function averageCost(
+  itemId: string,
+  moves: Pick<StockMove, "itemId" | "type" | "qty" | "unitCost">[],
+) {
   let qty = 0;
   let value = 0;
   for (const m of moves) {
@@ -63,7 +66,9 @@ export function consumptionByDepartment(
         department,
         lines: rows.reduce((s, r) => s + r.lines, 0),
         value: round2(rows.reduce((s, r) => s + r.value, 0)),
-        items: rows.sort((a, b) => b.value - a.value || b.qty - a.qty).map(({ lines: _l, ...r }) => r),
+        items: rows
+          .sort((a, b) => b.value - a.value || b.qty - a.qty)
+          .map(({ lines: _l, ...r }) => r),
       };
     })
     .sort((a, b) => b.value - a.value || b.lines - a.lines);

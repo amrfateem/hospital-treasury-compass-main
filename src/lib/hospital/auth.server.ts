@@ -161,7 +161,9 @@ export function insertAccount(account: NewAccount): void {
     // One owner per installation. This check sits inside the write lock so two setup
     // requests racing from different devices cannot both create an admin account.
     if (account.role === "admin") {
-      const existing = get<{ n: number }>("SELECT COUNT(*) AS n FROM user_roles WHERE role = 'admin'");
+      const existing = get<{ n: number }>(
+        "SELECT COUNT(*) AS n FROM user_roles WHERE role = 'admin'",
+      );
       if (Number(existing?.n ?? 0) > 0)
         throw new Error("يوجد حساب مدير بالفعل — لا يمكن إنشاء أكثر من حساب مدير واحد.");
     }

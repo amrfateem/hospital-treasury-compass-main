@@ -32,7 +32,13 @@ const REASON: Record<LicenseStatus["reason"], { title: string; body: string }> =
  * Shown instead of the app when the trial is over and no valid serial is stored. Data and backups
  * stay untouched; only the interface is locked until a serial is entered.
  */
-export function LicenseScreen({ status, canActivate }: { status: LicenseStatus; canActivate: boolean }) {
+export function LicenseScreen({
+  status,
+  canActivate,
+}: {
+  status: LicenseStatus;
+  canActivate: boolean;
+}) {
   const [serial, setSerial] = useState("");
   const [busy, setBusy] = useState(false);
   const activate = useServerFn(activateLicense);

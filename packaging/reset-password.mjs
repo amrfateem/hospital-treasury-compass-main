@@ -27,18 +27,25 @@ if (!existsSync(dbPath)) {
 }
 
 const db = new DatabaseSync(dbPath);
-const profiles = db.prepare("SELECT id, username, full_name, active FROM profiles ORDER BY username").all();
+const profiles = db
+  .prepare("SELECT id, username, full_name, active FROM profiles ORDER BY username")
+  .all();
 if (process.argv.includes("--list") || profiles.length === 0) {
   console.log("Users:");
-  for (const p of profiles) console.log(`  ${p.username}  (${p.full_name})${p.active ? "" : " [stopped]"}`);
+  for (const p of profiles)
+    console.log(`  ${p.username}  (${p.full_name})${p.active ? "" : " [stopped]"}`);
   db.close();
   process.exit(0);
 }
 
-const username = String(arg("user") || "").trim().toLowerCase();
+const username = String(arg("user") || "")
+  .trim()
+  .toLowerCase();
 const password = String(arg("password") || "");
 if (!username || password.length < 8) {
-  console.error('Usage: node tools/reset-password.mjs --user director --password "at-least-8-chars"');
+  console.error(
+    'Usage: node tools/reset-password.mjs --user director --password "at-least-8-chars"',
+  );
   db.close();
   process.exit(1);
 }

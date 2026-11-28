@@ -12,7 +12,10 @@ interface TauriInternals {
 
 export function isNativePrint() {
   if (typeof window === "undefined") return false;
-  return "__TAURI_INTERNALS__" in window && !!(window as unknown as { __TAURI_INTERNALS__: TauriInternals });
+  return (
+    "__TAURI_INTERNALS__" in window &&
+    !!(window as unknown as { __TAURI_INTERNALS__: TauriInternals })
+  );
 }
 
 export async function listPrinters(): Promise<string[]> {
@@ -109,7 +112,13 @@ async function renderRaster(html: string, widthMm: number, dots: number) {
  * Removes the empty (all-white) raster rows above and below the printed content, keeping a
  * small margin (in dots, 8 dots = 1 mm at 203 dpi), so the roll is not wasted on blank paper.
  */
-export function trimRaster(packed: Uint8Array, widthBytes: number, height: number, topDots = 8, bottomDots = 16) {
+export function trimRaster(
+  packed: Uint8Array,
+  widthBytes: number,
+  height: number,
+  topDots = 8,
+  bottomDots = 16,
+) {
   const blank = (y: number) => {
     for (let i = y * widthBytes, end = i + widthBytes; i < end; i++) if (packed[i]) return false;
     return true;

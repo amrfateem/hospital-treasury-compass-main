@@ -5,7 +5,16 @@
  * on the packaged app (new USB after the old one broke) is restored the same way.
  */
 import { DatabaseSync } from "node:sqlite";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { backupDestinations, dataDir, dbFile, filesDir, mirrorFiles } from "./paths.server";
 
@@ -28,7 +37,9 @@ export function isHealthyDatabase(path: string): boolean {
     const row = d.prepare("PRAGMA quick_check").get() as Record<string, unknown> | undefined;
     const ok = row ? Object.values(row)[0] === "ok" : false;
     if (!ok) return false;
-    const t = d.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'chunks'").get();
+    const t = d
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'chunks'")
+      .get();
     return !!t;
   } catch {
     return false;
@@ -42,7 +53,9 @@ export function isHealthyDatabase(path: string): boolean {
 }
 
 /** Backup snapshots in the given folders, newest first. */
-export function listSnapshots(dirs: string[]): { path: string; dir: string; mtime: number; size: number }[] {
+export function listSnapshots(
+  dirs: string[],
+): { path: string; dir: string; mtime: number; size: number }[] {
   const out: { path: string; dir: string; mtime: number; size: number }[] = [];
   for (const dir of dirs) {
     const db = join(dir, "db");
@@ -130,7 +143,9 @@ function putBack(snapshot: { path: string; dir: string }) {
  * Makes sure `hospital.db` is usable before it is opened. Returns what happened, or null when the
  * file was fine (or new on a dev machine).
  */
-export function prepareDatabaseFile(opts: { restoreMissing: boolean } = { restoreMissing: process.env["ALRAHMA_APP"] === "1" }): RecoveryEvent | null {
+export function prepareDatabaseFile(
+  opts: { restoreMissing: boolean } = { restoreMissing: process.env["ALRAHMA_APP"] === "1" },
+): RecoveryEvent | null {
   const file = dbFile();
   mkdirSync(dataDir(), { recursive: true });
   if (!existsSync(file)) {
@@ -138,7 +153,12 @@ export function prepareDatabaseFile(opts: { restoreMissing: boolean } = { restor
     const snap = newestHealthySnapshot();
     if (!snap) return null;
     putBack(snap);
-    const e: RecoveryEvent = { at: new Date().toISOString(), reason: "missing", restoredFrom: snap.path, setAside: null };
+    const e: RecoveryEvent = {
+      at: new Date().toISOString(),
+      reason: "missing",
+      restoredFrom: snap.path,
+      setAside: null,
+    };
     record(e);
     return e;
   }
@@ -146,16 +166,27 @@ export function prepareDatabaseFile(opts: { restoreMissing: boolean } = { restor
   const snap = newestHealthySnapshot();
   if (!snap) {
     // Nothing better to put back: keep working on the file as it is and warn the director.
-    const e: RecoveryEvent = { at: new Date().toISOString(), reason: "damaged-no-backup", restoredFrom: null, setAside: null };
+    const e: RecoveryEvent = {
+      at: new Date().toISOString(),
+      reason: "damaged-no-backup",
+      restoredFrom: null,
+      setAside: null,
+    };
     record(e);
     return e;
   }
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const aside = join(dataDir(), `hospital.damaged-${stamp}.db`);
   renameSync(file, aside);
-  for (const ext of ["-wal", "-shm"]) if (existsSync(file + ext)) renameSync(file + ext, aside + ext);
+  for (const ext of ["-wal", "-shm"])
+    if (existsSync(file + ext)) renameSync(file + ext, aside + ext);
   putBack(snap);
-  const e: RecoveryEvent = { at: new Date().toISOString(), reason: "damaged", restoredFrom: snap.path, setAside: aside };
+  const e: RecoveryEvent = {
+    at: new Date().toISOString(),
+    reason: "damaged",
+    restoredFrom: snap.path,
+    setAside: aside,
+  };
   record(e);
   return e;
 }

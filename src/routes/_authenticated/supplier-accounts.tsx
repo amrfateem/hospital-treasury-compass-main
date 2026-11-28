@@ -47,7 +47,8 @@ export const Route = createFileRoute("/_authenticated/supplier-accounts")({
       { title: "كشف حساب الموردين | مستشفى الرحمة التخصصي" },
       {
         name: "description",
-        content: "رصيد كل مورد: الفواتير الآجلة والنقدية والسداد، وكشف حساب تفصيلي برصيد جاري لكل مورد مع تسجيل السداد.",
+        content:
+          "رصيد كل مورد: الفواتير الآجلة والنقدية والسداد، وكشف حساب تفصيلي برصيد جاري لكل مورد مع تسجيل السداد.",
       },
       { property: "og:title", content: "كشف حساب الموردين | مستشفى الرحمة التخصصي" },
       { property: "og:description", content: "أرصدة الموردين وكشوف الحساب والسداد." },
@@ -108,14 +109,32 @@ function SupplierAccountsPage() {
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="عدد الموردين" value={int(balances.length)} icon={Truck} />
-        <StatCard label="إجمالي المستحق للموردين" value={money(totalDue)} icon={Scale} tone="expense" hint="ج.م" />
-        <StatCard label="إجمالي الفواتير" value={money(balances.reduce((s, b) => s + b.invoiced, 0))} icon={ClipboardList} hint="ج.م" />
-        <StatCard label="إجمالي المسدد" value={money(balances.reduce((s, b) => s + b.paid, 0))} icon={Banknote} tone="income" hint="ج.م" />
+        <StatCard
+          label="إجمالي المستحق للموردين"
+          value={money(totalDue)}
+          icon={Scale}
+          tone="expense"
+          hint="ج.م"
+        />
+        <StatCard
+          label="إجمالي الفواتير"
+          value={money(balances.reduce((s, b) => s + b.invoiced, 0))}
+          icon={ClipboardList}
+          hint="ج.م"
+        />
+        <StatCard
+          label="إجمالي المسدد"
+          value={money(balances.reduce((s, b) => s + b.paid, 0))}
+          icon={Banknote}
+          tone="income"
+          hint="ج.م"
+        />
       </div>
 
       {!direct && canAdd && (
         <p className="mb-4 rounded-lg border border-dashed bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
-          السداد للموردين للمدير المالي أو مدير المستشفى فقط — لأي سداد اعمل أمر صرف من صفحة أوامر الصرف.
+          السداد للموردين للمدير المالي أو مدير المستشفى فقط — لأي سداد اعمل أمر صرف من صفحة أوامر
+          الصرف.
         </p>
       )}
 
@@ -137,9 +156,18 @@ function SupplierAccountsPage() {
                 >
                   <span className="min-w-0">
                     <span className="block truncate font-semibold">{b.name}</span>
-                    {b.lastDate && <span className="text-[11px] text-muted-foreground">آخر حركة {dateLabel(b.lastDate)}</span>}
+                    {b.lastDate && (
+                      <span className="text-[11px] text-muted-foreground">
+                        آخر حركة {dateLabel(b.lastDate)}
+                      </span>
+                    )}
                   </span>
-                  <span className={cn("num shrink-0 font-bold", b.balance > 0 ? "text-expense" : "text-muted-foreground")}>
+                  <span
+                    className={cn(
+                      "num shrink-0 font-bold",
+                      b.balance > 0 ? "text-expense" : "text-muted-foreground",
+                    )}
+                  >
                     {money(b.balance)}
                   </span>
                 </button>
@@ -158,7 +186,10 @@ function SupplierAccountsPage() {
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="text-xl font-bold">{current}</h2>
               <p className="text-sm">
-                الرصيد المستحق: <b className={cn("num", st.balance > 0 ? "text-expense" : "text-income")}>{egp(st.balance)}</b>
+                الرصيد المستحق:{" "}
+                <b className={cn("num", st.balance > 0 ? "text-expense" : "text-income")}>
+                  {egp(st.balance)}
+                </b>
               </p>
             </div>
           )}
@@ -179,12 +210,20 @@ function SupplierAccountsPage() {
                 const pay = paymentOf(l.ref);
                 return (
                   <tr key={`${l.ref}-${i}`} className="border-b last:border-0 hover:bg-muted/50">
-                    <Td num className="text-right">{dateLabel(l.date)}</Td>
-                    <Td className="font-mono text-xs whitespace-nowrap"><span dir="ltr">{l.ref}</span></Td>
+                    <Td num className="text-right">
+                      {dateLabel(l.date)}
+                    </Td>
+                    <Td className="font-mono text-xs whitespace-nowrap">
+                      <span dir="ltr">{l.ref}</span>
+                    </Td>
                     <Td className="text-sm">{l.description}</Td>
                     <Td num>{l.debit ? money(l.debit) : "—"}</Td>
-                    <Td num className="text-income">{l.credit ? money(l.credit) : "—"}</Td>
-                    <Td num className="font-bold">{money(l.balance)}</Td>
+                    <Td num className="text-income">
+                      {l.credit ? money(l.credit) : "—"}
+                    </Td>
+                    <Td num className="font-bold">
+                      {money(l.balance)}
+                    </Td>
                     <Td>
                       {pay && canEdit && direct && (
                         <Button
@@ -192,7 +231,11 @@ function SupplierAccountsPage() {
                           size="icon"
                           aria-label="حذف السداد"
                           className="text-muted-foreground hover:text-destructive"
-                          onClick={() => window.confirm(`حذف السداد ${pay.number}؟`) && deleteSupplierPayment(pay.id) && toast.success("تم حذف السداد.")}
+                          onClick={() =>
+                            window.confirm(`حذف السداد ${pay.number}؟`) &&
+                            deleteSupplierPayment(pay.id) &&
+                            toast.success("تم حذف السداد.")
+                          }
                         >
                           <Trash2 />
                         </Button>
@@ -216,7 +259,12 @@ function SupplierAccountsPage() {
         </div>
       </div>
 
-      <PayDialog open={paying} supplier={current} due={st?.balance ?? 0} onClose={() => setPaying(false)} />
+      <PayDialog
+        open={paying}
+        supplier={current}
+        due={st?.balance ?? 0}
+        onClose={() => setPaying(false)}
+      />
 
       <OfficialDocument
         ref={pdf.ref}
@@ -254,7 +302,9 @@ function SupplierAccountsPage() {
               </tr>
             ))}
             <tr className="doc-total" data-pdf-break>
-              <td colSpan={3} className="text-start">الإجمالي</td>
+              <td colSpan={3} className="text-start">
+                الإجمالي
+              </td>
               <td>{money(st?.debit ?? 0)}</td>
               <td>{money(st?.credit ?? 0)}</td>
               <td>{money(st?.balance ?? 0)}</td>
@@ -315,10 +365,23 @@ function PayDialog({
         <form onSubmit={submit} className="grid gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <FieldRow label="التاريخ" htmlFor="sp-date">
-              <Input id="sp-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+              <Input
+                id="sp-date"
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                required
+              />
             </FieldRow>
             <FieldRow label="المبلغ (ج.م)" htmlFor="sp-amount">
-              <Input id="sp-amount" type="number" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
+              <Input
+                id="sp-amount"
+                type="number"
+                min="0"
+                step="0.01"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
             </FieldRow>
             <FieldRow label="من خزينة">
               <BoxSelect value={boxId} onChange={setBoxId} />
@@ -328,11 +391,18 @@ function PayDialog({
             </FieldRow>
           </div>
           <FieldRow label="ملاحظة (اختياري)" htmlFor="sp-note">
-            <Input id="sp-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="مثال: شيك رقم ..." />
+            <Input
+              id="sp-note"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="مثال: شيك رقم ..."
+            />
           </FieldRow>
           <DialogFooter className="gap-2 sm:justify-start">
             <Button type="submit">تسجيل السداد</Button>
-            <Button type="button" variant="ghost" onClick={onClose}>إلغاء</Button>
+            <Button type="button" variant="ghost" onClick={onClose}>
+              إلغاء
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

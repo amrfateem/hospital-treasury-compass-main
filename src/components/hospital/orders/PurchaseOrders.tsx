@@ -72,7 +72,9 @@ export function PurchaseOrders() {
   useEffect(() => {
     if (!printing) return;
     const id = requestAnimationFrame(() => {
-      void pdf.run(`طلبية-${printing.number}.pdf`, "تم تصدير الطلبية.").finally(() => setPrinting(null));
+      void pdf
+        .run(`طلبية-${printing.number}.pdf`, "تم تصدير الطلبية.")
+        .finally(() => setPrinting(null));
     });
     return () => cancelAnimationFrame(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -81,7 +83,11 @@ export function PurchaseOrders() {
   const rows = useMemo(
     () =>
       db.purchaseOrders
-        .filter((o) => (status === "all" || o.status === status) && matches(query, o.number, o.supplierName, ...o.lines.map((l) => l.description)))
+        .filter(
+          (o) =>
+            (status === "all" || o.status === status) &&
+            matches(query, o.number, o.supplierName, ...o.lines.map((l) => l.description)),
+        )
         .sort((a, b) => b.createdAt - a.createdAt),
     [db.purchaseOrders, status, query],
   );
@@ -102,7 +108,12 @@ export function PurchaseOrders() {
             ))}
           </SelectContent>
         </Select>
-        <SearchBox value={query} onChange={setQuery} placeholder="رقم الطلبية، المورد أو الصنف" className="md:flex-1" />
+        <SearchBox
+          value={query}
+          onChange={setQuery}
+          placeholder="رقم الطلبية، المورد أو الصنف"
+          className="md:flex-1"
+        />
         {canAdd && (
           <Button onClick={() => setEditing("new")}>
             <Plus /> طلبية جديدة
@@ -157,16 +168,32 @@ export function PurchaseOrders() {
               </Td>
               <Td>
                 <StatusBadge status={o.status} label={PURCHASE_STATUS_LABELS[o.status]} />
-                {o.decidedBy && <p className="mt-1 text-[10px] text-muted-foreground">بواسطة: {o.decidedBy}</p>}
+                {o.decidedBy && (
+                  <p className="mt-1 text-[10px] text-muted-foreground">بواسطة: {o.decidedBy}</p>
+                )}
               </Td>
               <Td>
                 <div className="flex flex-wrap justify-end gap-1">
                   {o.status === "pending" && approver(o) && (
                     <>
-                      <Button size="sm" variant="secondary" onClick={() => decidePurchaseOrder(o.id, true) && toast.success("تم اعتماد الطلبية.")}>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() =>
+                          decidePurchaseOrder(o.id, true) && toast.success("تم اعتماد الطلبية.")
+                        }
+                      >
                         <Check /> اعتماد
                       </Button>
-                      <Button size="icon" variant="ghost" aria-label="رفض" className="text-destructive" onClick={() => window.confirm("رفض الطلبية؟") && decidePurchaseOrder(o.id, false)}>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        aria-label="رفض"
+                        className="text-destructive"
+                        onClick={() =>
+                          window.confirm("رفض الطلبية؟") && decidePurchaseOrder(o.id, false)
+                        }
+                      >
                         <X />
                       </Button>
                     </>
@@ -176,21 +203,46 @@ export function PurchaseOrders() {
                       <PackageCheck /> استلام
                     </Button>
                   )}
-                  <Button size="icon" variant="ghost" aria-label="طباعة" onClick={() => setPrinting(o)} disabled={pdf.busy}>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    aria-label="طباعة"
+                    onClick={() => setPrinting(o)}
+                    disabled={pdf.busy}
+                  >
                     <FileDown />
                   </Button>
                   {o.status === "pending" && canEdit && (
-                    <Button size="icon" variant="ghost" aria-label="تعديل" onClick={() => setEditing(o)}>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label="تعديل"
+                      onClick={() => setEditing(o)}
+                    >
                       <Pencil />
                     </Button>
                   )}
                   {o.status === "approved" && !o.receipts.length && canEdit && (
-                    <Button size="icon" variant="ghost" aria-label="إلغاء الطلبية" title="إلغاء الطلبية" onClick={() => window.confirm("إلغاء الطلبية؟") && cancelPurchaseOrder(o.id)}>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label="إلغاء الطلبية"
+                      title="إلغاء الطلبية"
+                      onClick={() => window.confirm("إلغاء الطلبية؟") && cancelPurchaseOrder(o.id)}
+                    >
                       <Ban />
                     </Button>
                   )}
                   {!o.receipts.length && o.status !== "approved" && canEdit && (
-                    <Button size="icon" variant="ghost" aria-label="حذف" className="text-muted-foreground hover:text-destructive" onClick={() => window.confirm(`حذف الطلبية ${o.number}؟`) && deletePurchaseOrder(o.id)}>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label="حذف"
+                      className="text-muted-foreground hover:text-destructive"
+                      onClick={() =>
+                        window.confirm(`حذف الطلبية ${o.number}؟`) && deletePurchaseOrder(o.id)
+                      }
+                    >
                       <Trash2 />
                     </Button>
                   )}
@@ -202,11 +254,21 @@ export function PurchaseOrders() {
         </tbody>
       </TableCard>
 
-      <PODialog open={editing !== null} po={editing === "new" ? null : editing} onOpenChange={(o) => !o && setEditing(null)} />
+      <PODialog
+        open={editing !== null}
+        po={editing === "new" ? null : editing}
+        onOpenChange={(o) => !o && setEditing(null)}
+      />
       <ReceiveDialog po={receiving} onClose={() => setReceiving(null)} />
 
       {printing && (
-        <OfficialDocument ref={pdf.ref} settings={db.settings} title="طلبية شراء (أمر توريد)" subtitle={<span dir="ltr">{printing.number}</span>} issuedOn={dateLabel(printing.date)}>
+        <OfficialDocument
+          ref={pdf.ref}
+          settings={db.settings}
+          title="طلبية شراء (أمر توريد)"
+          subtitle={<span dir="ltr">{printing.number}</span>}
+          issuedOn={dateLabel(printing.date)}
+        >
           <DocInfoGrid
             items={[
               ["المورد", printing.supplierName],
@@ -246,20 +308,52 @@ export function PurchaseOrders() {
               </tr>
             </tbody>
           </table>
-          {printing.notes && <p data-pdf-break style={{ fontSize: 12.5, marginTop: 10 }}>ملاحظات: {printing.notes}</p>}
-          <SignatureBlock roles={["مسؤول المشتريات", "أمين المخزن", "المراجع الداخلي", "مدير المستشفى"]} />
+          {printing.notes && (
+            <p data-pdf-break style={{ fontSize: 12.5, marginTop: 10 }}>
+              ملاحظات: {printing.notes}
+            </p>
+          )}
+          <SignatureBlock
+            roles={["مسؤول المشتريات", "أمين المخزن", "المراجع الداخلي", "مدير المستشفى"]}
+          />
         </OfficialDocument>
       )}
     </div>
   );
 }
 
-type LineDraft = { id: string; stockItemId: string; description: string; qty: string; unitPrice: string };
-const emptyLine = (): LineDraft => ({ id: newId(), stockItemId: "", description: "", qty: "1", unitPrice: "" });
+type LineDraft = {
+  id: string;
+  stockItemId: string;
+  description: string;
+  qty: string;
+  unitPrice: string;
+};
+const emptyLine = (): LineDraft => ({
+  id: newId(),
+  stockItemId: "",
+  description: "",
+  qty: "1",
+  unitPrice: "",
+});
 
-function PODialog({ open, po, onOpenChange }: { open: boolean; po: PurchaseOrder | null; onOpenChange: (o: boolean) => void }) {
+function PODialog({
+  open,
+  po,
+  onOpenChange,
+}: {
+  open: boolean;
+  po: PurchaseOrder | null;
+  onOpenChange: (o: boolean) => void;
+}) {
   const db = useHospitalDB();
-  const [f, setF] = useState({ date: "", supplierName: "", department: GENERAL_DEPT_ID, category: "", notes: "" });
+  const [f, setF] = useState({
+    date: "",
+    supplierName: "",
+    department: GENERAL_DEPT_ID,
+    category: "",
+    notes: "",
+  });
   const [lines, setLines] = useState<LineDraft[]>([emptyLine()]);
   useEffect(() => {
     if (!open) return;
@@ -271,23 +365,38 @@ function PODialog({ open, po, onOpenChange }: { open: boolean; po: PurchaseOrder
       notes: po?.notes ?? "",
     });
     setLines(
-      po?.lines.map((l) => ({ id: l.id, stockItemId: l.stockItemId ?? "", description: l.description, qty: String(l.qty), unitPrice: String(l.unitPrice) })) ?? [emptyLine()],
+      po?.lines.map((l) => ({
+        id: l.id,
+        stockItemId: l.stockItemId ?? "",
+        description: l.description,
+        qty: String(l.qty),
+        unitPrice: String(l.unitPrice),
+      })) ?? [emptyLine()],
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, po]);
   const suppliers = useMemo(
-    () => [...new Set([...db.supplierInvoices.map((i) => i.supplierName), ...db.purchaseOrders.map((o) => o.supplierName)])].filter(Boolean),
+    () =>
+      [
+        ...new Set([
+          ...db.supplierInvoices.map((i) => i.supplierName),
+          ...db.purchaseOrders.map((o) => o.supplierName),
+        ]),
+      ].filter(Boolean),
     [db.supplierInvoices, db.purchaseOrders],
   );
   const sum = lines.reduce((s, l) => s + (Number(l.qty) || 0) * (Number(l.unitPrice) || 0), 0);
-  const setLine = (id: string, patch: Partial<LineDraft>) => setLines((ls) => ls.map((l) => (l.id === id ? { ...l, ...patch } : l)));
+  const setLine = (id: string, patch: Partial<LineDraft>) =>
+    setLines((ls) => ls.map((l) => (l.id === id ? { ...l, ...patch } : l)));
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     const ok = savePurchaseOrder(
       {
         ...f,
-        department: db.departments.some((d) => d.id === f.department) ? f.department : GENERAL_DEPT_ID,
+        department: db.departments.some((d) => d.id === f.department)
+          ? f.department
+          : GENERAL_DEPT_ID,
         lines: lines.map((l) => ({
           id: l.id,
           stockItemId: l.stockItemId || undefined,
@@ -308,16 +417,31 @@ function PODialog({ open, po, onOpenChange }: { open: boolean; po: PurchaseOrder
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent dir="rtl" className="max-h-[92vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader className="text-right sm:text-right">
-          <DialogTitle className="font-display text-2xl">{po ? "تعديل طلبية" : "طلبية شراء جديدة"}</DialogTitle>
-          <DialogDescription>بعد الاعتماد يتم الاستلام على المخزن وتسجيل فاتورة المورد.</DialogDescription>
+          <DialogTitle className="font-display text-2xl">
+            {po ? "تعديل طلبية" : "طلبية شراء جديدة"}
+          </DialogTitle>
+          <DialogDescription>
+            بعد الاعتماد يتم الاستلام على المخزن وتسجيل فاتورة المورد.
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <FieldRow label="التاريخ" htmlFor="pu-date">
-              <Input id="pu-date" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} required />
+              <Input
+                id="pu-date"
+                type="date"
+                value={f.date}
+                onChange={(e) => setF({ ...f, date: e.target.value })}
+                required
+              />
             </FieldRow>
             <FieldRow label="المورد" htmlFor="pu-sup">
-              <Input id="pu-sup" list="pu-suppliers" value={f.supplierName} onChange={(e) => setF({ ...f, supplierName: e.target.value })} />
+              <Input
+                id="pu-sup"
+                list="pu-suppliers"
+                value={f.supplierName}
+                onChange={(e) => setF({ ...f, supplierName: e.target.value })}
+              />
               <datalist id="pu-suppliers">
                 {suppliers.map((s) => (
                   <option key={s} value={s} />
@@ -351,12 +475,23 @@ function PODialog({ open, po, onOpenChange }: { open: boolean; po: PurchaseOrder
               <span />
             </div>
             {lines.map((l) => (
-              <div key={l.id} className="grid grid-cols-[1fr_5rem_6rem_2.5rem] items-center gap-2 border-b px-3 py-2 last:border-0">
+              <div
+                key={l.id}
+                className="grid grid-cols-[1fr_5rem_6rem_2.5rem] items-center gap-2 border-b px-3 py-2 last:border-0"
+              >
                 <div className="grid gap-1">
                   <Select
                     value={l.stockItemId || "free"}
                     onValueChange={(v) =>
-                      setLine(l.id, v === "free" ? { stockItemId: "" } : { stockItemId: v, description: db.stockItems.find((i) => i.id === v)?.name ?? "" })
+                      setLine(
+                        l.id,
+                        v === "free"
+                          ? { stockItemId: "" }
+                          : {
+                              stockItemId: v,
+                              description: db.stockItems.find((i) => i.id === v)?.name ?? "",
+                            },
+                      )
                     }
                   >
                     <SelectTrigger aria-label="صنف المخزن" className="h-8 text-xs">
@@ -374,25 +509,63 @@ function PODialog({ open, po, onOpenChange }: { open: boolean; po: PurchaseOrder
                     </SelectContent>
                   </Select>
                   {!l.stockItemId && (
-                    <Input className="h-8 text-xs" placeholder="وصف البند" value={l.description} onChange={(e) => setLine(l.id, { description: e.target.value })} aria-label="وصف البند" />
+                    <Input
+                      className="h-8 text-xs"
+                      placeholder="وصف البند"
+                      value={l.description}
+                      onChange={(e) => setLine(l.id, { description: e.target.value })}
+                      aria-label="وصف البند"
+                    />
                   )}
                 </div>
-                <Input className="h-8" type="number" min="0" step="any" value={l.qty} onChange={(e) => setLine(l.id, { qty: e.target.value })} aria-label="الكمية" />
-                <Input className="h-8" type="number" min="0" step="0.01" value={l.unitPrice} onChange={(e) => setLine(l.id, { unitPrice: e.target.value })} aria-label="سعر الوحدة" />
-                <Button type="button" size="icon" variant="ghost" aria-label="حذف السطر" disabled={lines.length === 1} onClick={() => setLines((ls) => ls.filter((x) => x.id !== l.id))}>
+                <Input
+                  className="h-8"
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={l.qty}
+                  onChange={(e) => setLine(l.id, { qty: e.target.value })}
+                  aria-label="الكمية"
+                />
+                <Input
+                  className="h-8"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={l.unitPrice}
+                  onChange={(e) => setLine(l.id, { unitPrice: e.target.value })}
+                  aria-label="سعر الوحدة"
+                />
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  aria-label="حذف السطر"
+                  disabled={lines.length === 1}
+                  onClick={() => setLines((ls) => ls.filter((x) => x.id !== l.id))}
+                >
                   <Trash2 />
                 </Button>
               </div>
             ))}
             <div className="flex items-center justify-between px-3 py-2">
-              <Button type="button" size="sm" variant="ghost" onClick={() => setLines((ls) => [...ls, emptyLine()])}>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => setLines((ls) => [...ls, emptyLine()])}
+              >
                 <Plus /> سطر جديد
               </Button>
               <span className="text-sm font-semibold">الإجمالي: {egp(sum)}</span>
             </div>
           </div>
           <FieldRow label="ملاحظات (اختياري)" htmlFor="pu-notes">
-            <Input id="pu-notes" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
+            <Input
+              id="pu-notes"
+              value={f.notes}
+              onChange={(e) => setF({ ...f, notes: e.target.value })}
+            />
           </FieldRow>
           <DialogFooter className="gap-2 sm:justify-start">
             <Button type="submit">حفظ الطلبية</Button>
@@ -408,14 +581,23 @@ function PODialog({ open, po, onOpenChange }: { open: boolean; po: PurchaseOrder
 
 function ReceiveDialog({ po, onClose }: { po: PurchaseOrder | null; onClose: () => void }) {
   const [date, setDate] = useState(isoDate(new Date()));
-  const [qty, setQty] = useState<Record<string, { qty: string; batchNo: string; expiry: string }>>({});
+  const [qty, setQty] = useState<Record<string, { qty: string; batchNo: string; expiry: string }>>(
+    {},
+  );
   const [payment, setPayment] = useState<"credit" | "cash" | "none">("credit");
   const [boxId, setBoxId] = useState(MAIN_BOX_ID);
   const [invNo, setInvNo] = useState("");
   useEffect(() => {
     if (!po) return;
     setDate(isoDate(new Date()));
-    setQty(Object.fromEntries(po.lines.map((l) => [l.id, { qty: String(Math.max(0, l.qty - l.received)), batchNo: "", expiry: "" }])));
+    setQty(
+      Object.fromEntries(
+        po.lines.map((l) => [
+          l.id,
+          { qty: String(Math.max(0, l.qty - l.received)), batchNo: "", expiry: "" },
+        ]),
+      ),
+    );
     setPayment("credit");
     setBoxId(MAIN_BOX_ID);
     setInvNo("");
@@ -427,11 +609,18 @@ function ReceiveDialog({ po, onClose }: { po: PurchaseOrder | null; onClose: () 
       <DialogContent dir="rtl" className="max-h-[92vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader className="text-right sm:text-right">
           <DialogTitle className="font-display text-2xl">استلام طلبية {po.number}</DialogTitle>
-          <DialogDescription>الأصناف المخزنية تُضاف للمخزن تلقائيًا، ويمكن تسجيل فاتورة المورد آجلة أو نقدية.</DialogDescription>
+          <DialogDescription>
+            الأصناف المخزنية تُضاف للمخزن تلقائيًا، ويمكن تسجيل فاتورة المورد آجلة أو نقدية.
+          </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
           <FieldRow label="تاريخ الاستلام" htmlFor="rc-date">
-            <Input id="rc-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <Input
+              id="rc-date"
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+            />
           </FieldRow>
           <div className="overflow-x-auto rounded-lg border">
             <table className="w-full min-w-[620px] text-sm">
@@ -448,22 +637,50 @@ function ReceiveDialog({ po, onClose }: { po: PurchaseOrder | null; onClose: () 
                 {po.lines.map((l) => {
                   const left = Math.max(0, l.qty - l.received);
                   const v = qty[l.id] ?? { qty: "", batchNo: "", expiry: "" };
-                  const set = (p: Partial<typeof v>) => setQty((q) => ({ ...q, [l.id]: { ...v, ...p } }));
+                  const set = (p: Partial<typeof v>) =>
+                    setQty((q) => ({ ...q, [l.id]: { ...v, ...p } }));
                   return (
                     <tr key={l.id} className="border-b last:border-0">
                       <td className="px-3 py-2">
                         {l.description}
-                        {!l.stockItemId && <span className="block text-[10px] text-muted-foreground">بند حر — لا يدخل المخزن</span>}
+                        {!l.stockItemId && (
+                          <span className="block text-[10px] text-muted-foreground">
+                            بند حر — لا يدخل المخزن
+                          </span>
+                        )}
                       </td>
                       <td className="num px-3 py-2">{left}</td>
                       <td className="px-3 py-2">
-                        <Input className="h-8 w-24" type="number" min="0" max={left} step="any" value={v.qty} onChange={(e) => set({ qty: e.target.value })} disabled={!left} aria-label="الكمية المستلمة" />
+                        <Input
+                          className="h-8 w-24"
+                          type="number"
+                          min="0"
+                          max={left}
+                          step="any"
+                          value={v.qty}
+                          onChange={(e) => set({ qty: e.target.value })}
+                          disabled={!left}
+                          aria-label="الكمية المستلمة"
+                        />
                       </td>
                       <td className="px-3 py-2">
-                        <Input className="h-8 w-28" value={v.batchNo} onChange={(e) => set({ batchNo: e.target.value })} disabled={!l.stockItemId || !left} aria-label="رقم التشغيلة" />
+                        <Input
+                          className="h-8 w-28"
+                          value={v.batchNo}
+                          onChange={(e) => set({ batchNo: e.target.value })}
+                          disabled={!l.stockItemId || !left}
+                          aria-label="رقم التشغيلة"
+                        />
                       </td>
                       <td className="px-3 py-2">
-                        <Input className="h-8 w-36" type="date" value={v.expiry} onChange={(e) => set({ expiry: e.target.value })} disabled={!l.stockItemId || !left} aria-label="تاريخ الصلاحية" />
+                        <Input
+                          className="h-8 w-36"
+                          type="date"
+                          value={v.expiry}
+                          onChange={(e) => set({ expiry: e.target.value })}
+                          disabled={!l.stockItemId || !left}
+                          aria-label="تاريخ الصلاحية"
+                        />
                       </td>
                     </tr>
                   );

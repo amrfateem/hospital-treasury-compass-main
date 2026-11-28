@@ -6,7 +6,14 @@
  * balance sheet, account ledger, daily cash flow) are computed from these entries, so every
  * number can be opened down to the entry that produced it.
  */
-import { assetValuation, doctorFirstPeriod, doctorReceiptShare, invoiceAmounts, lineDoctor, supplierInvoiceTotals } from "./finance";
+import {
+  assetValuation,
+  doctorFirstPeriod,
+  doctorReceiptShare,
+  invoiceAmounts,
+  lineDoctor,
+  supplierInvoiceTotals,
+} from "./finance";
 import { netOfRefunds } from "./refunds";
 import { eInvoiceTotals } from "./eta";
 import type { HospitalDB } from "./model";
@@ -140,7 +147,14 @@ type DB = Pick<
   Partial<
     Pick<
       HospitalDB,
-      "journalEntries" | "creditCharges" | "creditAccounts" | "customAccounts" | "advances" | "doctors" | "doctorPayouts" | "refunds"
+      | "journalEntries"
+      | "creditCharges"
+      | "creditAccounts"
+      | "customAccounts"
+      | "advances"
+      | "doctors"
+      | "doctorPayouts"
+      | "refunds"
     >
   >;
 
@@ -173,7 +187,12 @@ function lastDay(period: string) {
 export function chartOfAccounts(
   db: Pick<DB, "cashboxes" | "lists" | "creditAccounts" | "customAccounts" | "doctors">,
 ): Account[] {
-  const out: Account[] = Object.entries(GROUPS).map(([code, g]) => ({ code, name: g.name, type: g.type, group: code }));
+  const out: Account[] = Object.entries(GROUPS).map(([code, g]) => ({
+    code,
+    name: g.name,
+    type: g.type,
+    group: code,
+  }));
   for (const b of db.cashboxes) {
     const g = b.kind === "bank" ? "1200" : "1100";
     out.push({ code: `${g}-${b.id}`, name: b.name, type: "asset", group: g });
@@ -187,7 +206,8 @@ export function chartOfAccounts(
   for (const d of db.doctors ?? [])
     out.push({ code: `2450-${d.id}`, name: `د. ${d.name}`, type: "liability", group: "2450" });
   for (const c of db.customAccounts ?? [])
-    if (GROUPS[c.group]) out.push({ code: c.code, name: c.name, type: GROUPS[c.group]!.type, group: c.group });
+    if (GROUPS[c.group])
+      out.push({ code: c.code, name: c.name, type: GROUPS[c.group]!.type, group: c.group });
   return out;
 }
 
@@ -259,7 +279,8 @@ export function buildJournal(db: DB, asOf: string): JournalEntry[] {
   const doctors = db.doctors ?? [];
   const known = new Set(doctors.map((d) => d.id));
   const payoutDoctor = new Map<string, string>();
-  for (const p of db.doctorPayouts ?? []) if (known.has(p.doctorId)) payoutDoctor.set(p.id, p.doctorId);
+  for (const p of db.doctorPayouts ?? [])
+    if (known.has(p.doctorId)) payoutDoctor.set(p.id, p.doctorId);
   if (doctors.length) {
     const invs = db.patientInvoices.map((i) => netOfRefunds(i, db.refunds ?? []));
     for (const inv of invs) {
@@ -322,17 +343,18 @@ export function buildJournal(db: DB, asOf: string): JournalEntry[] {
               : t.source === "deposit"
                 ? "2500"
                 : t.source === "shift"
-                ? "4300"
-                : t.source === "owner-funding"
-                  ? "3300"
-                  : "4200";
+                  ? "4300"
+                  : t.source === "owner-funding"
+                    ? "3300"
+                    : "4200";
       lines = [dr(box, amt), cr(counter, amt, counter.startsWith("4") ? t.department : undefined)];
     } else {
       let counter: string;
       if (t.source === "supplier-payment") counter = "2100";
       else if (t.source === "payroll") counter = "5200";
       // Paying a doctor settles what was accrued to them (2450); unknown doctors stay an expense.
-      else if (t.source === "doctor") counter = payoutDoctor.get(t.ref ?? "") ? `2450-${payoutDoctor.get(t.ref ?? "")}` : "5300";
+      else if (t.source === "doctor")
+        counter = payoutDoctor.get(t.ref ?? "") ? `2450-${payoutDoctor.get(t.ref ?? "")}` : "5300";
       else if (t.source === "opening") counter = "3100";
       // Refunds reverse revenue, advances are owed back by the employee, deposits go back to the patient.
       else if (t.source === "refund") counter = "4100";
@@ -341,7 +363,14 @@ export function buildJournal(db: DB, asOf: string): JournalEntry[] {
       else if (t.source === "shift") counter = "5700";
       else if (t.source === "petty") counter = t.category ? `5400-${t.category}` : "5400";
       else counter = t.category ? `5100-${t.category}` : "5500";
-      lines = [dr(counter, amt, counter.startsWith("5") || counter.startsWith("4") ? t.department : undefined), cr(box, amt)];
+      lines = [
+        dr(
+          counter,
+          amt,
+          counter.startsWith("5") || counter.startsWith("4") ? t.department : undefined,
+        ),
+        cr(box, amt),
+      ];
     }
     push({
       id: `je-tx-${t.id}`,
@@ -386,7 +415,13 @@ export function buildJournal(db: DB, asOf: string): JournalEntry[] {
     for (let i = 0; i < 600; i++) {
       const start = nextMonthStart(period);
       if (start > asOf) break;
-      const acc = assetValuation(a.unitCost, a.quantity, a.purchaseDate, a.usefulLifeYears, start).depreciation;
+      const acc = assetValuation(
+        a.unitCost,
+        a.quantity,
+        a.purchaseDate,
+        a.usefulLifeYears,
+        start,
+      ).depreciation;
       const dep = round2(acc - prev);
       prev = acc;
       if (dep <= 0) break;
@@ -414,7 +449,10 @@ export function buildJournal(db: DB, asOf: string): JournalEntry[] {
       source: "credit-charge",
       sourceId: c.id,
       createdAt: c.createdAt,
-      lines: [dr(`1350-${c.accountId}`, c.amount), c.kind === "opening" ? cr("3100", c.amount) : cr("4100", c.amount, c.department)],
+      lines: [
+        dr(`1350-${c.accountId}`, c.amount),
+        c.kind === "opening" ? cr("3100", c.amount) : cr("4100", c.amount, c.department),
+      ],
     });
 
   // Advance installments taken from salaries: part of the salary cost, settling the advance.
@@ -433,8 +471,22 @@ export function buildJournal(db: DB, asOf: string): JournalEntry[] {
 
   // The accountant's own entries; accruals are reversed automatically on `reverseOn`.
   for (const m of db.journalEntries ?? []) {
-    const lines = m.lines.map((l) => ({ account: l.account, debit: round2(l.debit), credit: round2(l.credit), costCenter: l.costCenter }));
-    push({ id: `je-man-${m.id}`, date: m.date, number: m.number, description: m.description, source: "manual", sourceId: m.id, createdAt: m.createdAt, lines });
+    const lines = m.lines.map((l) => ({
+      account: l.account,
+      debit: round2(l.debit),
+      credit: round2(l.credit),
+      costCenter: l.costCenter,
+    }));
+    push({
+      id: `je-man-${m.id}`,
+      date: m.date,
+      number: m.number,
+      description: m.description,
+      source: "manual",
+      sourceId: m.id,
+      createdAt: m.createdAt,
+      lines,
+    });
     if (m.reverseOn)
       push({
         id: `je-rev-${m.id}`,
@@ -466,7 +518,9 @@ export function buildJournal(db: DB, asOf: string): JournalEntry[] {
     });
   }
 
-  return out.sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt || a.id.localeCompare(b.id));
+  return out.sort(
+    (a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt || a.id.localeCompare(b.id),
+  );
 }
 
 /** Net movement of an account (positive = its normal side). */
@@ -510,7 +564,13 @@ export function accountLedger(
   }
   const debit = round2(rows.reduce((s, r) => s + r.line.debit, 0));
   const credit = round2(rows.reduce((s, r) => s + r.line.credit, 0));
-  return { opening: round2(opening), rows, debit, credit, closing: round2(opening + rows.reduce((s, r) => s + signed(r.line.account, r.line), 0)) };
+  return {
+    opening: round2(opening),
+    rows,
+    debit,
+    credit,
+    closing: round2(opening + rows.reduce((s, r) => s + signed(r.line.account, r.line), 0)),
+  };
 }
 
 export interface TrialRow {
@@ -565,7 +625,12 @@ const byAccount = (rows: Map<string, number>) =>
     .sort((a, b) => a.account.localeCompare(b.account));
 
 /** قائمة الدخل for a date range, optionally for one cost center (analytic accounting). */
-export function incomeStatement(entries: JournalEntry[], from: string, to: string, costCenter?: string) {
+export function incomeStatement(
+  entries: JournalEntry[],
+  from: string,
+  to: string,
+  costCenter?: string,
+) {
   const rev = new Map<string, number>();
   const exp = new Map<string, number>();
   for (const e of entries) {
@@ -582,7 +647,13 @@ export function incomeStatement(entries: JournalEntry[], from: string, to: strin
   const expenses = byAccount(exp);
   const totalRevenue = round2(revenue.reduce((s, r) => s + r.amount, 0));
   const totalExpenses = round2(expenses.reduce((s, r) => s + r.amount, 0));
-  return { revenue, expenses, totalRevenue, totalExpenses, net: round2(totalRevenue - totalExpenses) };
+  return {
+    revenue,
+    expenses,
+    totalRevenue,
+    totalExpenses,
+    net: round2(totalRevenue - totalExpenses),
+  };
 }
 
 /** الميزانية العمومية (المركز المالي) as of a date. Profit to date sits in equity (3200). */
@@ -599,11 +670,14 @@ export function balanceSheet(entries: JournalEntry[], asOf: string) {
     }
   }
   const rows = byAccount(bal);
-  const assets = rows.filter((r) => typeOf(r.account) === "asset").map((r) =>
-    groupOf(r.account) === "1590" ? { ...r, amount: -r.amount } : r,
-  );
+  const assets = rows
+    .filter((r) => typeOf(r.account) === "asset")
+    .map((r) => (groupOf(r.account) === "1590" ? { ...r, amount: -r.amount } : r));
   const liabilities = rows.filter((r) => typeOf(r.account) === "liability");
-  const equity = [...rows.filter((r) => typeOf(r.account) === "equity"), { account: "3200", amount: round2(profit) }];
+  const equity = [
+    ...rows.filter((r) => typeOf(r.account) === "equity"),
+    { account: "3200", amount: round2(profit) },
+  ];
   const totalAssets = round2(assets.reduce((s, r) => s + r.amount, 0));
   const totalLiabilities = round2(liabilities.reduce((s, r) => s + r.amount, 0));
   const totalEquity = round2(equity.reduce((s, r) => s + r.amount, 0));
@@ -627,7 +701,9 @@ export function dailyCashFlow(entries: JournalEntry[], from: string, to: string)
   const days = new Map<string, { inflow: number; outflow: number }>();
   for (const e of entries) {
     if (e.date > to) break;
-    const net = e.lines.filter((l) => isCash(l.account)).reduce((s, l) => s + l.debit - l.credit, 0);
+    const net = e.lines
+      .filter((l) => isCash(l.account))
+      .reduce((s, l) => s + l.debit - l.credit, 0);
     if (e.source === "transfer") continue;
     if (e.date < from) {
       opening += net;
@@ -643,7 +719,13 @@ export function dailyCashFlow(entries: JournalEntry[], from: string, to: string)
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([date, d]) => {
       bal += d.inflow - d.outflow;
-      return { date, inflow: round2(d.inflow), outflow: round2(d.outflow), net: round2(d.inflow - d.outflow), balance: round2(bal) };
+      return {
+        date,
+        inflow: round2(d.inflow),
+        outflow: round2(d.outflow),
+        net: round2(d.inflow - d.outflow),
+        balance: round2(bal),
+      };
     });
   return {
     opening: round2(opening),
@@ -655,19 +737,27 @@ export function dailyCashFlow(entries: JournalEntry[], from: string, to: string)
 }
 
 /** Lines of the journal for one cost center in a range (analytic drill-down). */
-export function costCenterLines(entries: JournalEntry[], costCenter: string, from: string, to: string) {
+export function costCenterLines(
+  entries: JournalEntry[],
+  costCenter: string,
+  from: string,
+  to: string,
+) {
   const out: { entry: JournalEntry; line: JournalLine }[] = [];
   for (const e of entries) {
     if (e.date > to) break;
     if (e.date < from) continue;
     for (const l of e.lines)
-      if (l.costCenter === costCenter && ["revenue", "expense"].includes(typeOf(l.account))) out.push({ entry: e, line: l });
+      if (l.costCenter === costCenter && ["revenue", "expense"].includes(typeOf(l.account)))
+        out.push({ entry: e, line: l });
   }
   return out;
 }
 
 /** Where to open the source document of an entry. */
-export function sourceRoute(e: Pick<JournalEntry, "source" | "txSource">):
+export function sourceRoute(
+  e: Pick<JournalEntry, "source" | "txSource">,
+):
   | "/billing"
   | "/suppliers"
   | "/treasury"
@@ -721,4 +811,3 @@ export function sourceRoute(e: Pick<JournalEntry, "source" | "txSource">):
       }
   }
 }
-

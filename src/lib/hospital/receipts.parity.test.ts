@@ -1,6 +1,12 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { emptyDB, type Admission, type CreditAccount, type PatientInvoice, type Transaction } from "./model";
+import {
+  emptyDB,
+  type Admission,
+  type CreditAccount,
+  type PatientInvoice,
+  type Transaction,
+} from "./model";
 import {
   admissionDetail,
   admissionRows,
@@ -42,10 +48,20 @@ const tx = (id: string, amount: number, patch: Partial<Transaction> = {}): Trans
 
 function fixture() {
   const db = emptyDB();
-  const account: CreditAccount = { id: "acc-1", kind: "company", name: "شركة", active: true, createdAt: 1, termsDays: 30 };
+  const account: CreditAccount = {
+    id: "acc-1",
+    kind: "company",
+    name: "شركة",
+    active: true,
+    createdAt: 1,
+    termsDays: 30,
+  };
   db.creditAccounts.push(account);
   db.patientInvoices.push(
-    invoice(1, { payer: { payerId: "p1", percent: 50 }, insurerPaid: { date: "2026-11-26", boxId: "main", method: "bank" } }),
+    invoice(1, {
+      payer: { payerId: "p1", percent: 50 },
+      insurerPaid: { date: "2026-11-26", boxId: "main", method: "bank" },
+    }),
     invoice(2, { payer: { payerId: "p1", percent: 25 } }),
     invoice(3),
   );
@@ -74,7 +90,9 @@ function fixture() {
     charges: [{ id: "c1", date: "2026-11-25", description: "خدمة", qty: 1, unitPrice: 200 }],
     createdAt: 1,
   } as Admission);
-  db.transactions.push(tx("dep-1", 1000, { source: "deposit", ref: "adm-1", description: "تأمين دخول" }));
+  db.transactions.push(
+    tx("dep-1", 1000, { source: "deposit", ref: "adm-1", description: "تأمين دخول" }),
+  );
   return db;
 }
 

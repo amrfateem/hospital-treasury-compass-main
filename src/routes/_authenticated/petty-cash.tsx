@@ -1,5 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ArrowUpRight, CheckCircle2, Coins, FileDown, HandCoins, Hourglass, Plus, Receipt, Trash2 } from "lucide-react";
+import {
+  ArrowUpRight,
+  CheckCircle2,
+  Coins,
+  FileDown,
+  HandCoins,
+  Hourglass,
+  Plus,
+  Receipt,
+  Trash2,
+} from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -68,7 +78,10 @@ export const Route = createFileRoute("/_authenticated/petty-cash")({
         content: "طلبات واعتماد وصرف النثريات من الخزينة المختارة، مع المنصرف حسب البند والقسم.",
       },
       { property: "og:title", content: "النثريات | مستشفى الرحمة التخصصي" },
-      { property: "og:description", content: "دفتر النثريات المنصرفة من الخزينة الرئيسية حسب البند والقسم." },
+      {
+        property: "og:description",
+        content: "دفتر النثريات المنصرفة من الخزينة الرئيسية حسب البند والقسم.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -107,7 +120,12 @@ function PettyCashPage() {
 
   async function exportPdf() {
     if (pdf.busy) return;
-    if (count > 1000 && !window.confirm(`الدفتر فيه ${count} عملية — تجهيز ملف PDF قد يستغرق دقيقة أو أكثر. هل تريد المتابعة؟`))
+    if (
+      count > 1000 &&
+      !window.confirm(
+        `الدفتر فيه ${count} عملية — تجهيز ملف PDF قد يستغرق دقيقة أو أكثر. هل تريد المتابعة؟`,
+      )
+    )
       return;
     const loading = toast.loading(`جارٍ تجهيز ${count} عملية…`);
     try {
@@ -135,11 +153,7 @@ function PettyCashPage() {
                 <Plus /> {direct ? "صرف نثرية" : "طلب صرف نثرية"}
               </Button>
             )}
-            <Button
-              variant="outline"
-              disabled={pdf.busy}
-              onClick={() => void exportPdf()}
-            >
+            <Button variant="outline" disabled={pdf.busy} onClick={() => void exportPdf()}>
               <FileDown /> تصدير PDF
             </Button>
           </>
@@ -147,17 +161,39 @@ function PettyCashPage() {
       />
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="رصيد الخزينة الرئيسية" value={money(balance)} icon={Coins} tone="primary" hint="ج.م" />
-        <StatCard label="منصرف نثريات الفترة" value={money(spent)} icon={ArrowUpRight} tone="expense" hint={`${count} عملية صرف`} />
+        <StatCard
+          label="رصيد الخزينة الرئيسية"
+          value={money(balance)}
+          icon={Coins}
+          tone="primary"
+          hint="ج.م"
+        />
+        <StatCard
+          label="منصرف نثريات الفترة"
+          value={money(spent)}
+          icon={ArrowUpRight}
+          tone="expense"
+          hint={`${count} عملية صرف`}
+        />
         <StatCard label="منصرف النثريات من أول السنة" value={money(ytd)} icon={Receipt} />
-        <StatCard label="طلبات مستنية" value={String(waiting.length)} icon={Hourglass} hint={`${money(waiting.reduce((s, r) => s + r.amount, 0))} ج.م`} />
+        <StatCard
+          label="طلبات مستنية"
+          value={String(waiting.length)}
+          icon={Hourglass}
+          hint={`${money(waiting.reduce((s, r) => s + r.amount, 0))} ج.م`}
+        />
       </div>
 
       <PettyRequests canAdd={canAdd} canEdit={canEdit} balance={balance} balances={balances} />
 
       <FilterBar>
         <MonthYearPicker period={period} onChange={setPeriod} allowAll />
-        <SearchBox value={query} onChange={setQuery} placeholder="البيان، المستلم، اللي صرف أو الرقم" className="md:flex-1" />
+        <SearchBox
+          value={query}
+          onChange={setQuery}
+          placeholder="البيان، المستلم، اللي صرف أو الرقم"
+          className="md:flex-1"
+        />
       </FilterBar>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
@@ -184,10 +220,16 @@ function PettyCashPage() {
                 </Td>
                 <Td>
                   <p>{r.description}</p>
-                  {r.paidTo && <p className="text-[11px] text-muted-foreground">المستلم: {r.paidTo}</p>}
+                  {r.paidTo && (
+                    <p className="text-[11px] text-muted-foreground">المستلم: {r.paidTo}</p>
+                  )}
                 </Td>
                 <Td className="text-xs">
-                  {r.category && <p className="mb-1 font-medium">{listLabel(db.lists.pettyCategories, r.category)}</p>}
+                  {r.category && (
+                    <p className="mb-1 font-medium">
+                      {listLabel(db.lists.pettyCategories, r.category)}
+                    </p>
+                  )}
                   <DeptBadge id={r.department} />
                 </Td>
                 <Td className="text-xs">{r.by ?? "—"}</Td>
@@ -202,7 +244,8 @@ function PettyCashPage() {
                       aria-label="حذف"
                       className="text-muted-foreground hover:text-destructive"
                       onClick={() => {
-                        if (!window.confirm(`حذف ${r.receiptId}؟ المبلغ هيرجع للخزينة الرئيسية.`)) return;
+                        if (!window.confirm(`حذف ${r.receiptId}؟ المبلغ هيرجع للخزينة الرئيسية.`))
+                          return;
                         void deletePettyExpense(r.id).then((ok) => {
                           if (ok) toast.success("تم الحذف.");
                         });
@@ -218,13 +261,20 @@ function PettyCashPage() {
             {count > 0 && (
               <tr className="border-t-2 bg-muted/40 font-bold">
                 <Td colSpan={5}>إجمالي منصرف الفترة ({count} عملية)</Td>
-                <Td num className="text-expense">{money(spent)}</Td>
+                <Td num className="text-expense">
+                  {money(spent)}
+                </Td>
                 <Td />
               </tr>
             )}
           </tbody>
         </TableCard>
-        <Pager page={data?.page ?? 0} pages={data?.pages ?? 1} total={count} setPage={setPageIndex} />
+        <Pager
+          page={data?.page ?? 0}
+          pages={data?.pages ?? 1}
+          total={count}
+          setPage={setPageIndex}
+        />
 
         <div className="grid h-fit gap-4">
           <TotalsCard title="المنصرف حسب البند" rows={byCat} />
@@ -277,17 +327,29 @@ function PettyCashPage() {
   );
 }
 
-function TotalsCard({ title, rows }: { title: string; rows: { id: string; label: string; total: number; share: number }[] }) {
+function TotalsCard({
+  title,
+  rows,
+}: {
+  title: string;
+  rows: { id: string; label: string; total: number; share: number }[];
+}) {
   return (
     <section className="ledger-card p-4">
       <h2 className="mb-3 font-bold">{title}</h2>
       {rows.length ? (
         <ul className="space-y-2 text-sm">
           {rows.map((c) => (
-            <li key={c.id} className="flex items-center justify-between gap-2 border-b pb-2 last:border-0">
+            <li
+              key={c.id}
+              className="flex items-center justify-between gap-2 border-b pb-2 last:border-0"
+            >
               <span>{c.label}</span>
               <span className="num font-semibold">
-                {money(c.total)} <span className="text-[11px] font-normal text-muted-foreground">({Math.round(c.share * 100)}٪)</span>
+                {money(c.total)}{" "}
+                <span className="text-[11px] font-normal text-muted-foreground">
+                  ({Math.round(c.share * 100)}٪)
+                </span>
               </span>
             </li>
           ))}
@@ -341,7 +403,10 @@ function PettyRequests({
           const rBalance = balances[boxId] ?? 0;
           const boxName = db.cashboxes.find((b) => b.id === boxId)?.name ?? "الخزينة";
           return (
-            <li key={r.id} className="flex flex-col gap-2 border-b px-4 py-3 last:border-0 md:flex-row md:items-center">
+            <li
+              key={r.id}
+              className="flex flex-col gap-2 border-b px-4 py-3 last:border-0 md:flex-row md:items-center"
+            >
               <span className="font-mono text-xs" dir="ltr">
                 {r.number}
               </span>
@@ -351,8 +416,11 @@ function PettyRequests({
                   {r.paidTo ? ` — المستلم: ${r.paidTo}` : ""}
                 </p>
                 <p className="text-[11px] text-muted-foreground">
-                  {listLabel(db.lists.pettyCategories, r.category)} • {boxName} • طلبه {mine ? "أنت" : r.requestedBy} • {dateLabel(r.date)}
-                  {r.decidedBy ? ` • ${r.status === "rejected" ? "رفضه" : "اعتمده"} ${r.decidedBy}` : ""}
+                  {listLabel(db.lists.pettyCategories, r.category)} • {boxName} • طلبه{" "}
+                  {mine ? "أنت" : r.requestedBy} • {dateLabel(r.date)}
+                  {r.decidedBy
+                    ? ` • ${r.status === "rejected" ? "رفضه" : "اعتمده"} ${r.decidedBy}`
+                    : ""}
                   {r.decisionNote ? ` — ${r.decisionNote}` : ""}
                 </p>
               </div>
@@ -448,7 +516,9 @@ function SpendDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent dir="rtl" className="sm:max-w-lg">
         <DialogHeader className="text-right sm:text-right">
-          <DialogTitle className="font-display text-2xl">{direct ? "صرف نثرية" : "طلب صرف نثرية"}</DialogTitle>
+          <DialogTitle className="font-display text-2xl">
+            {direct ? "صرف نثرية" : "طلب صرف نثرية"}
+          </DialogTitle>
           <DialogDescription>
             {direct
               ? `بتتصرف من الخزينة المختارة مباشرة — الرصيد المتاح: ${egp(balances[f.boxId] ?? 0)}`
@@ -458,7 +528,13 @@ function SpendDialog({
         <form onSubmit={submit} className="grid gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <FieldRow label="التاريخ" htmlFor="pt-date">
-              <Input id="pt-date" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} required />
+              <Input
+                id="pt-date"
+                type="date"
+                value={f.date}
+                onChange={(e) => setF({ ...f, date: e.target.value })}
+                required
+              />
             </FieldRow>
             <FieldRow label="الخزينة">
               <BoxSelect value={f.boxId} onChange={(v) => setF({ ...f, boxId: v })} cashOnly />
@@ -482,14 +558,31 @@ function SpendDialog({
             <DeptSelect value={f.department} onChange={(v) => setF({ ...f, department: v })} />
           </FieldRow>
           <FieldRow label="البيان" htmlFor="pt-desc">
-            <Input id="pt-desc" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder="مثال: شاي وسكر للاستقبال" />
+            <Input
+              id="pt-desc"
+              value={f.description}
+              onChange={(e) => setF({ ...f, description: e.target.value })}
+              placeholder="مثال: شاي وسكر للاستقبال"
+            />
           </FieldRow>
           <div className="grid gap-4 sm:grid-cols-2">
             <FieldRow label="المستلم (اختياري)" htmlFor="pt-to">
-              <Input id="pt-to" value={f.paidTo} onChange={(e) => setF({ ...f, paidTo: e.target.value })} />
+              <Input
+                id="pt-to"
+                value={f.paidTo}
+                onChange={(e) => setF({ ...f, paidTo: e.target.value })}
+              />
             </FieldRow>
             <FieldRow label="المبلغ (ج.م)" htmlFor="pt-amount">
-              <Input id="pt-amount" type="number" min="0" step="0.01" inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} />
+              <Input
+                id="pt-amount"
+                type="number"
+                min="0"
+                step="0.01"
+                inputMode="decimal"
+                value={f.amount}
+                onChange={(e) => setF({ ...f, amount: e.target.value })}
+              />
             </FieldRow>
           </div>
           {error && <p className="text-sm text-destructive">{error}</p>}

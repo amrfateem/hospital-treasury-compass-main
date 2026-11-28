@@ -35,7 +35,10 @@ export interface Appointment {
   reason: string | null;
   notes: string | null;
 }
-export type AppointmentInput = Pick<Appointment, "patientId" | "doctorId" | "department" | "startsAt" | "durationMin" | "reason" | "notes"> & {
+export type AppointmentInput = Pick<
+  Appointment,
+  "patientId" | "doctorId" | "department" | "startsAt" | "durationMin" | "reason" | "notes"
+> & {
   id?: string | undefined;
 };
 
@@ -128,4 +131,5 @@ export function labFlag(result: string, range: string): "low" | "high" | "normal
 }
 
 /** A lab order is done once every test has a result. */
-export const labComplete = (tests: LabTest[]) => tests.length > 0 && tests.every((t) => t.result.trim() !== "");
+export const labComplete = (tests: LabTest[]) =>
+  tests.length > 0 && tests.every((t) => t.result.trim() !== "");

@@ -13,7 +13,12 @@ interface FileInput {
 }
 function validateFile(input: unknown): FileInput {
   const f = input as Partial<FileInput> | null;
-  if (!f || typeof f.base64 !== "string" || typeof f.mimeType !== "string" || typeof f.fileName !== "string")
+  if (
+    !f ||
+    typeof f.base64 !== "string" ||
+    typeof f.mimeType !== "string" ||
+    typeof f.fileName !== "string"
+  )
     throw new Error("Bad file");
   if (!TYPES.includes(f.mimeType)) throw new Error("Unsupported type");
   if (f.base64.length * 0.75 > MAX_BYTES) throw new Error("Too large");
@@ -41,14 +46,18 @@ export interface ReadInvoice {
   notes: string | null;
 }
 
-const nullable = (type: "string" | "number") => ({ type: [type, "null"] as ["string" | "number", "null"] });
+const nullable = (type: "string" | "number") => ({
+  type: [type, "null"] as ["string" | "number", "null"],
+});
 
 export const readSupplierInvoice = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .validator((input: { file: FileInput; categories: { id: string; name: string }[] }) => ({
     file: validateFile(input?.file),
     categories: Array.isArray(input?.categories)
-      ? input.categories.slice(0, 80).map((c) => ({ id: String(c.id).slice(0, 40), name: String(c.name).slice(0, 80) }))
+      ? input.categories
+          .slice(0, 80)
+          .map((c) => ({ id: String(c.id).slice(0, 40), name: String(c.name).slice(0, 80) }))
       : [],
   }))
   .handler(async ({ data, context }) => {
@@ -76,7 +85,22 @@ ${cats}
         {
           type: "object",
           additionalProperties: false,
-          required: ["supplierName", "supplierTaxId", "supplierInvoiceNo", "date", "subtotal", "vat", "total", "vatApplicable", "whtType", "categoryId", "description", "lines", "confidence", "notes"],
+          required: [
+            "supplierName",
+            "supplierTaxId",
+            "supplierInvoiceNo",
+            "date",
+            "subtotal",
+            "vat",
+            "total",
+            "vatApplicable",
+            "whtType",
+            "categoryId",
+            "description",
+            "lines",
+            "confidence",
+            "notes",
+          ],
           properties: {
             supplierName: { type: "string" },
             supplierTaxId: nullable("string"),
@@ -123,7 +147,14 @@ export interface ReadStatement {
   to: string | null;
   openingBalance: number | null;
   closingBalance: number | null;
-  lines: { date: string; description: string; reference: string | null; debit: number | null; credit: number | null; balance: number | null }[];
+  lines: {
+    date: string;
+    description: string;
+    reference: string | null;
+    debit: number | null;
+    credit: number | null;
+    balance: number | null;
+  }[];
 }
 
 export const readBankStatement = createServerFn({ method: "POST" })
@@ -146,7 +177,15 @@ export const readBankStatement = createServerFn({ method: "POST" })
         {
           type: "object",
           additionalProperties: false,
-          required: ["bankName", "accountNo", "from", "to", "openingBalance", "closingBalance", "lines"],
+          required: [
+            "bankName",
+            "accountNo",
+            "from",
+            "to",
+            "openingBalance",
+            "closingBalance",
+            "lines",
+          ],
           properties: {
             bankName: nullable("string"),
             accountNo: nullable("string"),

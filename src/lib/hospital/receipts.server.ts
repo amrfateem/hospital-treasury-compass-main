@@ -89,7 +89,9 @@ export function admissionRows(db: HospitalDB, today: string): AdmissionRow[] {
 export function admissionDetail(db: HospitalDB, id: string, today: string): AdmissionRow | null {
   const admission = db.admissions.find((a) => a.id === id);
   if (!admission) return null;
-  const invoice = admission.invoiceId ? (db.patientInvoices.find((i) => i.id === admission.invoiceId) ?? null) : null;
+  const invoice = admission.invoiceId
+    ? (db.patientInvoices.find((i) => i.id === admission.invoiceId) ?? null)
+    : null;
   return {
     admission,
     bill: admissionBill(admission, recentDate(admission, today)),
@@ -123,8 +125,14 @@ export interface ReceiptsRegister {
  * The receipts register: every receipt of the period/desk/search, grouped by day, with the desk
  * cards and what each patient still owes. Built here so the browser never holds the receipts.
  */
-export function receiptsRegister(db: HospitalDB, f: ReceiptsFilter, today: string): ReceiptsRegister {
-  const inPeriod = db.patientInvoices.filter((i) => f.period === "all" || i.date.startsWith(f.period));
+export function receiptsRegister(
+  db: HospitalDB,
+  f: ReceiptsFilter,
+  today: string,
+): ReceiptsRegister {
+  const inPeriod = db.patientInvoices.filter(
+    (i) => f.period === "all" || i.date.startsWith(f.period),
+  );
   const deskStats: ReceiptsRegister["deskStats"] = {};
   for (const i of inPeriod) {
     const k = deskOf(i.department).key;
@@ -139,7 +147,14 @@ export function receiptsRegister(db: HospitalDB, f: ReceiptsFilter, today: strin
       (i) =>
         (f.desk === "all" || deskOf(i.department).key === f.desk) &&
         (f.show !== "today" || i.date === today) &&
-        matches(f.query, i.patientName, i.number, i.patientPhone, i.patientMrn, ...i.items.map((x) => x.description)),
+        matches(
+          f.query,
+          i.patientName,
+          i.number,
+          i.patientPhone,
+          i.patientMrn,
+          ...i.items.map((x) => x.description),
+        ),
     )
     .map((i) => {
       const a = invoiceAmounts(i);
@@ -150,7 +165,9 @@ export function receiptsRegister(db: HospitalDB, f: ReceiptsFilter, today: strin
     .filter((r) => f.show !== "rest" || r.rest > 0)
     .sort((a, b) => b.inv.date.localeCompare(a.inv.date) || b.inv.createdAt - a.inv.createdAt);
   // What each patient still owes now (after later collections), to mark settled receipts.
-  const ids = [...new Set(rows.filter((r) => r.rest > 0 && r.inv.patientId).map((r) => r.inv.patientId!))];
+  const ids = [
+    ...new Set(rows.filter((r) => r.rest > 0 && r.inv.patientId).map((r) => r.inv.patientId!)),
+  ];
   const owedNow = ids.length ? patientMoney(db, ids) : {};
   const days: ReceiptsRegister["days"] = [];
   for (const r of rows) {

@@ -5,7 +5,13 @@ import { useQuery } from "@tanstack/react-query";
 import { StatCard } from "@/components/hospital/ui";
 import { DeptSelect } from "@/components/hospital/kit";
 import { RangePicker, thisMonth, type Range } from "@/components/hospital/accounting/RangePicker";
-import { detailView, groupView, ReportShell, SelectFilter, TopCard } from "@/components/hospital/reports/ReportKit";
+import {
+  detailView,
+  groupView,
+  ReportShell,
+  SelectFilter,
+  TopCard,
+} from "@/components/hospital/reports/ReportKit";
 import { dateLabel, int, money } from "@/lib/hospital/format";
 import { getPaymentsReport } from "@/lib/hospital/reports.functions";
 import type { PaymentLine } from "@/lib/hospital/reports";
@@ -15,7 +21,11 @@ export const Route = createFileRoute("/_authenticated/payment-reports")({
   head: () => ({
     meta: [
       { title: "تقارير المدفوعات بالتفصيل | مستشفى الرحمة التخصصي" },
-      { name: "description", content: "كل مبلغ خرج من خزائن المستشفى: حسب النوع والبند والقسم والخزينة والمستفيد واليوم، مع تصدير PDF وExcel." },
+      {
+        name: "description",
+        content:
+          "كل مبلغ خرج من خزائن المستشفى: حسب النوع والبند والقسم والخزينة والمستفيد واليوم، مع تصدير PDF وExcel.",
+      },
       { property: "og:title", content: "تقارير المدفوعات | مستشفى الرحمة التخصصي" },
       { property: "og:description", content: "تفصيل مدفوعات المستشفى لأي فترة مع تصدير PDF." },
       { property: "og:type", content: "website" },
@@ -87,16 +97,38 @@ function PaymentReportsPage() {
         <>
           <RangePicker value={range} onChange={setRange} />
           <DeptSelect value={department} onChange={setDepartment} allowAll className="w-52" />
-          <SelectFilter label="نوع الصرف" value={source} onChange={setSource} allLabel="كل الأنواع" options={sources.map((s) => [s.id, s.label])} />
-          <SelectFilter label="الخزينة" value={box} onChange={setBox} allLabel="كل الخزائن والبنوك" options={db.cashboxes.map((b) => [b.id, b.name])} />
+          <SelectFilter
+            label="نوع الصرف"
+            value={source}
+            onChange={setSource}
+            allLabel="كل الأنواع"
+            options={sources.map((s) => [s.id, s.label])}
+          />
+          <SelectFilter
+            label="الخزينة"
+            value={box}
+            onChange={setBox}
+            allLabel="كل الخزائن والبنوك"
+            options={db.cashboxes.map((b) => [b.id, b.name])}
+          />
         </>
       }
       summary={
         <div className="grid gap-6">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatCard label="إجمالي المدفوعات" value={money(t.total)} icon={TrendingDown} tone="expense" />
+            <StatCard
+              label="إجمالي المدفوعات"
+              value={money(t.total)}
+              icon={TrendingDown}
+              tone="expense"
+            />
             <StatCard label="عدد المستندات" value={int(t.count)} icon={ReceiptText} />
-            <StatCard label="متوسط الصرف اليومي" value={money(t.perDay)} icon={CalendarDays} tone="copper" />
+            <StatCard
+              label="متوسط الصرف اليومي"
+              value={money(t.perDay)}
+              icon={CalendarDays}
+              tone="copper"
+            />
             <StatCard label="أكبر بند" value={t.largest} icon={Layers} tone="primary" />
           </div>
           <div className="grid gap-6 lg:grid-cols-3">

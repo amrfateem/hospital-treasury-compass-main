@@ -35,10 +35,22 @@ import {
   type Section,
 } from "./permissions";
 import { closeBlocker, lockedChange, lockedMessage, yearSummary } from "./fiscal";
-import { buildClosing, closeDayBlocker, closedDays, lockedDayChange, lockedDayMessage } from "./daily-closing";
+import {
+  buildClosing,
+  closeDayBlocker,
+  closedDays,
+  lockedDayChange,
+  lockedDayMessage,
+} from "./daily-closing";
 import { autoMatch, bankBookItems, type BankLine, type BankStatement } from "./bank";
 import { DEFAULT_ETA_SETTINGS, type EInvoice, type EInvoiceStatus, type EtaSettings } from "./eta";
-import { accountDebts, accountSummary, balanceWith, collectionsOf, installmentProblem } from "./credit";
+import {
+  accountDebts,
+  accountSummary,
+  balanceWith,
+  collectionsOf,
+  installmentProblem,
+} from "./credit";
 import { GROUPS, isControlled } from "./ledger";
 import { contractProblem, nextContractNumber, type ContractInput } from "./hr";
 import { parseNationalId } from "./national-id";
@@ -289,12 +301,20 @@ export function withSupplierInvoice(db: HospitalDB, inv: SupplierInvoice): Hospi
  */
 function withSaleMoves(db: HospitalDB, inv: PatientInvoice, ctx: OpCtx): HospitalDB {
   const old = db.stockMoves.filter((m) => m.source === "sale" && m.ref === inv.id);
-  const lines = inv.admissionId ? [] : inv.items.map((it, i) => ({ it, i })).filter((x) => !!x.it.stockItemId);
+  const lines = inv.admissionId
+    ? []
+    : inv.items.map((it, i) => ({ it, i })).filter((x) => !!x.it.stockItemId);
   const same =
     old.length === lines.length &&
     lines.every(({ it, i }) => {
       const m = old.find((x) => x.id === `sm-${inv.id}-${i}`);
-      return !!m && m.itemId === it.stockItemId && m.qty === it.qty && m.date === inv.date && m.salePrice === it.unitPrice;
+      return (
+        !!m &&
+        m.itemId === it.stockItemId &&
+        m.qty === it.qty &&
+        m.date === inv.date &&
+        m.salePrice === it.unitPrice
+      );
     });
   if (same) return db;
   let moves = db.stockMoves.filter((m) => !(m.source === "sale" && m.ref === inv.id));
@@ -324,7 +344,8 @@ function withSaleMoves(db: HospitalDB, inv: PatientInvoice, ctx: OpCtx): Hospita
   return { ...db, stockMoves: moves };
 }
 
-const NO_SHIFT = "افتح ورديتك أولًا من صفحة الورديات — كل فلوس بتستلمها بتتسجل على ورديتك في خزنة قسمك.";
+const NO_SHIFT =
+  "افتح ورديتك أولًا من صفحة الورديات — كل فلوس بتستلمها بتتسجل على ورديتك في خزنة قسمك.";
 
 /**
  * Where money is taken or paid: desk staff always work on the one main treasury inside their own
@@ -360,7 +381,9 @@ function normalizeInvoiceItems(
     // A line keeps its own doctor only when it is a real doctor other than the receipt's.
     const { serviceId: _sid, doctorId: lineDr, ...it } = raw;
     const doctorId =
-      lineDr && lineDr !== invoiceDoctor && db.doctors.some((d) => d.id === lineDr) ? lineDr : undefined;
+      lineDr && lineDr !== invoiceDoctor && db.doctors.some((d) => d.id === lineDr)
+        ? lineDr
+        : undefined;
     const base: InvoiceItem = doctorId ? { ...it, doctorId } : it;
     const name = it.description.trim();
     if (it.stockItemId) {
@@ -369,7 +392,9 @@ function normalizeInvoiceItems(
       return base;
     }
     const candidates = db.lists.services.filter(
-      (s) => s.name.trim() === name && (!s.department || s.department === department || s.department === clinicId),
+      (s) =>
+        s.name.trim() === name &&
+        (!s.department || s.department === department || s.department === clinicId),
     );
     const svc =
       candidates.find((s) => s.department === department) ??
@@ -377,30 +402,44 @@ function normalizeInvoiceItems(
       candidates.find((s) => !s.department);
     if (!svc) return base; // Old/manual lines stay editable; the receipt screen hides the manual line for non-editors.
     const kind = base.kind ?? svc.kind;
-    const withSvc: InvoiceItem = kind ? { ...base, serviceId: svc.id, kind } : { ...base, serviceId: svc.id };
+    const withSvc: InvoiceItem = kind
+      ? { ...base, serviceId: svc.id, kind }
+      : { ...base, serviceId: svc.id };
     return svc.variablePrice ? withSvc : { ...withSvc, unitPrice: round2(svc.price) };
   });
 }
 
 /** Freezes each intervention's doctor share on its line, so changing a rate later never rewrites old receipts. */
-function freezeDoctorRules(db: HospitalDB, inv: Pick<PatientInvoice, "items" | "doctorId" | "department" | "clinicId">): InvoiceItem[] {
+function freezeDoctorRules(
+  db: HospitalDB,
+  inv: Pick<PatientInvoice, "items" | "doctorId" | "department" | "clinicId">,
+): InvoiceItem[] {
   return inv.items.map((raw) => {
     const { doctorRule: _r, ...it } = raw;
     const who = lineDoctor(it, inv);
     const doc = who ? db.doctors.find((d) => d.id === who) : undefined;
     if (!doc) return it;
-    const found = shareRuleFor(doc, it, serviceOfLine(db.lists.services, it, inv.department, inv.clinicId));
+    const found = shareRuleFor(
+      doc,
+      it,
+      serviceOfLine(db.lists.services, it, inv.department, inv.clinicId),
+    );
     return found && found.source !== "general" ? { ...it, doctorRule: found.rule } : it;
   });
 }
 
 /** A service that carries a doctor's share must say which doctor asked for / did it. */
-function requireShareDoctors(db: HospitalDB, inv: Pick<PatientInvoice, "items" | "doctorId" | "department" | "clinicId">) {
+function requireShareDoctors(
+  db: HospitalDB,
+  inv: Pick<PatientInvoice, "items" | "doctorId" | "department" | "clinicId">,
+) {
   for (const it of inv.items) {
     if (it.stockItemId || it.kind === "surgery" || lineDoctor(it, inv)) continue;
     const svc = serviceOfLine(db.lists.services, it, inv.department, inv.clinicId);
     if (svc?.doctorShare && svc.doctorShare.value > 0)
-      fail(`«${it.description}» ليها نسبة للطبيب — اختر الطبيب اللي طلبها أو عملها عشان حقه ما يضيعش.`);
+      fail(
+        `«${it.description}» ليها نسبة للطبيب — اختر الطبيب اللي طلبها أو عملها عشان حقه ما يضيعش.`,
+      );
   }
 }
 
@@ -415,7 +454,10 @@ function openAdmissionOf(db: HospitalDB, id: string): Admission {
   if (adm!.status !== "open") fail("المريض خرج وأُغلق حسابه — أعد فتحه أولًا للتعديل.");
   return adm!;
 }
-const putAdmission = (db: HospitalDB, adm: Admission): HospitalDB => ({ ...db, admissions: upsert(db.admissions, adm) });
+const putAdmission = (db: HospitalDB, adm: Admission): HospitalDB => ({
+  ...db,
+  admissions: upsert(db.admissions, adm),
+});
 
 /** Sections whose screens need every cash entry (not only the person's own drawer). */
 const CASH_SECTIONS: Section[] = [
@@ -463,14 +505,22 @@ export function viewFor(db: HospitalDB, actor: Actor): HospitalDB {
   }
   if (!see("payroll")) {
     // HR keeps the staff files; salaries stay with payroll.
-    v.employees = see("hr") ? db.employees.map((e) => ({ ...e, fixedSalary: 0, variableSalary: 0 })) : [];
+    v.employees = see("hr")
+      ? db.employees.map((e) => ({ ...e, fixedSalary: 0, variableSalary: 0 }))
+      : [];
     v.payrollPostings = [];
   }
   if (!see("hr")) {
     v.contracts = [];
     v.employees = v.employees.map((e) => ({ ...e, personal: undefined }));
   }
-  if (!see("suppliers") && !see("supplierAccounts") && !see("orders") && !see("accounting") && !see("eInvoicing")) {
+  if (
+    !see("suppliers") &&
+    !see("supplierAccounts") &&
+    !see("orders") &&
+    !see("accounting") &&
+    !see("eInvoicing")
+  ) {
     v.supplierInvoices = [];
     v.supplierPayments = [];
   }
@@ -481,9 +531,17 @@ export function viewFor(db: HospitalDB, actor: Actor): HospitalDB {
   if (!see("accounting")) v.journalEntries = [];
   if (!see("receivables")) {
     // Reception still picks the account on a receipt; nothing else about it is shown.
-    v.creditAccounts = db.creditAccounts.map((a) => ({ id: a.id, kind: a.kind, name: a.name, active: a.active, createdAt: 0 }));
+    v.creditAccounts = db.creditAccounts.map((a) => ({
+      id: a.id,
+      kind: a.kind,
+      name: a.name,
+      active: a.active,
+      createdAt: 0,
+    }));
     v.creditCharges = [];
-    v.transactions = v.transactions.filter((t) => t.source !== "collection" || CASH_SECTIONS.some(see));
+    v.transactions = v.transactions.filter(
+      (t) => t.source !== "collection" || CASH_SECTIONS.some(see),
+    );
   }
   if (!see("costCenters") && !see("accounting")) {
     v.budgets = [];
@@ -527,7 +585,9 @@ export function viewFor(db: HospitalDB, actor: Actor): HospitalDB {
   if (!see("approvals") && !see("review")) {
     v.editRequests = db.editRequests.filter((r) => r.requestedById === actor.id);
     v.patientDeleteRequests = see("patients")
-      ? db.patientDeleteRequests.filter((r) => r.status === "pending" || r.requestedById === actor.id)
+      ? db.patientDeleteRequests.filter(
+          (r) => r.status === "pending" || r.requestedById === actor.id,
+        )
       : [];
   }
   return v;
@@ -546,7 +606,9 @@ function checkInvoiceCredit(db: HospitalDB, inv: PatientInvoice): PatientInvoice
   if (acct!.creditLimit && acct!.creditLimit > 0) {
     const after = balanceWith(db, acct!, credit.amount, inv.id);
     if (after > acct!.creditLimit + 0.001)
-      fail(`تجاوز حد الائتمان لحساب ${acct!.name}: الرصيد سيصبح ${after} ج.م والحد ${acct!.creditLimit} ج.م.`);
+      fail(
+        `تجاوز حد الائتمان لحساب ${acct!.name}: الرصيد سيصبح ${after} ج.م والحد ${acct!.creditLimit} ج.م.`,
+      );
   }
   return { ...inv, credit };
 }
@@ -566,23 +628,34 @@ function checkJournalEntry(db: HospitalDB, e: ManualJournalEntry) {
     ...db.lists.pettyCategories.map((c) => `5400-${c.id}`),
   ]);
   for (const l of lines) {
-    if (l.debit < 0 || l.credit < 0 || (l.debit > 0 && l.credit > 0)) fail("كل سطر إما مدين أو دائن بمبلغ موجب.");
+    if (l.debit < 0 || l.credit < 0 || (l.debit > 0 && l.credit > 0))
+      fail("كل سطر إما مدين أو دائن بمبلغ موجب.");
     if (!valid.has(l.account)) fail(`الحساب ${l.account} غير موجود في دليل الحسابات.`);
     if (isControlled(l.account))
       fail("حسابات الخزائن والبنوك والتأمين والآجل والموردين تُسجَّل من صفحاتها، لا بقيد يدوي.");
-    if (l.costCenter && !db.departments.some((d) => d.id === l.costCenter)) fail("مركز التكلفة غير موجود.");
+    if (l.costCenter && !db.departments.some((d) => d.id === l.costCenter))
+      fail("مركز التكلفة غير موجود.");
   }
   const dr = round2(lines.reduce((s, l) => s + l.debit, 0));
   const cr = round2(lines.reduce((s, l) => s + l.credit, 0));
   if (Math.abs(dr - cr) > 0.001) fail(`القيد غير متوازن: المدين ${dr} والدائن ${cr}.`);
   if (e.reverseOn && e.reverseOn <= e.date) fail("تاريخ العكس يكون بعد تاريخ القيد.");
-  return { ...e, description: e.description.trim(), lines: lines.map((l) => ({ ...l, debit: round2(l.debit), credit: round2(l.credit) })) };
+  return {
+    ...e,
+    description: e.description.trim(),
+    lines: lines.map((l) => ({ ...l, debit: round2(l.debit), credit: round2(l.credit) })),
+  };
 }
 
 /** Every entry is stamped with the person's open shift, so each pound stays on their name. */
 function txBase(db: HospitalDB, boxId: string | undefined, ctx: OpCtx) {
   const box = boxId || MAIN_BOX_ID;
-  return { boxId: box, shiftId: openShiftOf(db, ctx.actor.id)?.id, by: ctx.actor.name, createdAt: ctx.now };
+  return {
+    boxId: box,
+    shiftId: openShiftOf(db, ctx.actor.id)?.id,
+    by: ctx.actor.name,
+    createdAt: ctx.now,
+  };
 }
 
 function requireBox(db: HospitalDB, id: string) {
@@ -595,9 +668,22 @@ function requireBox(db: HospitalDB, id: string) {
 export type BankStatementInput = Pick<
   BankStatement,
   "boxId" | "from" | "to" | "openingBalance" | "closingBalance" | "fileName"
-> & { lines: { date: string; description: string; reference?: string | undefined; amount: number; balance?: number | null | undefined }[] };
+> & {
+  lines: {
+    date: string;
+    description: string;
+    reference?: string | undefined;
+    amount: number;
+    balance?: number | null | undefined;
+  }[];
+};
 
-function updateBankLine(db: HospitalDB, statementId: string, lineId: string, fn: (l: BankLine) => BankLine): HospitalDB {
+function updateBankLine(
+  db: HospitalDB,
+  statementId: string,
+  lineId: string,
+  fn: (l: BankLine) => BankLine,
+): HospitalDB {
   const st = db.bankStatements.find((s) => s.id === statementId);
   if (!st) fail("الكشف غير موجود.");
   if (st!.status === "reconciled") fail("الكشف مُقفل كمطابَق — أعد فتحه أولًا.");
@@ -614,11 +700,19 @@ export function usedOnOtherStatements(db: Pick<HospitalDB, "bankStatements">, st
   return new Set(
     db.bankStatements
       .filter((s) => s.boxId === st.boxId && s.id !== st.id)
-      .flatMap((s) => s.lines.flatMap((l) => [...(l.matched ?? []), ...(l.adjustmentTxId ? [l.adjustmentTxId] : [])])),
+      .flatMap((s) =>
+        s.lines.flatMap((l) => [
+          ...(l.matched ?? []),
+          ...(l.adjustmentTxId ? [l.adjustmentTxId] : []),
+        ]),
+      ),
   );
 }
 
-export function bookFor(db: Pick<HospitalDB, "cashboxes" | "transactions" | "transfers">, boxId: string) {
+export function bookFor(
+  db: Pick<HospitalDB, "cashboxes" | "transactions" | "transfers">,
+  boxId: string,
+) {
   const bank = db.cashboxes.find((b) => b.id === boxId);
   if (!bank) return [];
   const bankIds = db.cashboxes.filter((b) => b.kind === "bank").map((b) => b.id);
@@ -637,12 +731,22 @@ function withAutoMatch(db: HospitalDB, id: string): HospitalDB {
   return {
     ...db,
     bankStatements: db.bankStatements.map((s) =>
-      s.id === id ? { ...s, lines: s.lines.map((l) => (found.has(l.id) ? { ...l, matched: [found.get(l.id)!] } : l)) } : s,
+      s.id === id
+        ? {
+            ...s,
+            lines: s.lines.map((l) =>
+              found.has(l.id) ? { ...l, matched: [found.get(l.id)!] } : l,
+            ),
+          }
+        : s,
     ),
   };
 }
 
-export type EInvoiceInput = Omit<EInvoice, "id" | "number" | "status" | "createdAt" | "createdBy" | "etaUuid" | "statusNote" | "submittedAt">;
+export type EInvoiceInput = Omit<
+  EInvoice,
+  "id" | "number" | "status" | "createdAt" | "createdBy" | "etaUuid" | "statusNote" | "submittedAt"
+>;
 
 /* ---------------- Operations ---------------- */
 
@@ -661,7 +765,12 @@ export const patientAccountId = (patientId: string) => `pt-${patientId}`;
  * Puts the unpaid remainder of a receipt on the patient's own account (created on first use),
  * so it shows on the patient's file, the receivables page and the ledger (patients receivable).
  */
-function withRemaining(db: HospitalDB, inv: PatientInvoice, remaining: number | undefined, ctx: OpCtx) {
+function withRemaining(
+  db: HospitalDB,
+  inv: PatientInvoice,
+  remaining: number | undefined,
+  ctx: OpCtx,
+) {
   const rest = round2(Number(remaining) || 0);
   if (rest < 0) fail("المبلغ المتبقي لا يكون بالسالب.");
   if (!(rest > 0)) return { db, inv };
@@ -685,9 +794,17 @@ function withRemaining(db: HospitalDB, inv: PatientInvoice, remaining: number | 
     };
     next = { ...db, creditAccounts: [...db.creditAccounts, created] };
   } else if (!acct.active) {
-    next = { ...db, creditAccounts: db.creditAccounts.map((a) => (a.id === accountId ? { ...a, active: true } : a)) };
+    next = {
+      ...db,
+      creditAccounts: db.creditAccounts.map((a) =>
+        a.id === accountId ? { ...a, active: true } : a,
+      ),
+    };
   }
-  return { db: next, inv: { ...inv, credit: { accountId, amount: rest, installments: inv.credit?.installments } } };
+  return {
+    db: next,
+    inv: { ...inv, credit: { accountId, amount: rest, installments: inv.credit?.installments } },
+  };
 }
 export type SupplierInvoiceInput = Omit<SupplierInvoice, "id" | "number" | "createdAt">;
 export type TransactionInput = {
@@ -701,7 +818,6 @@ export type TransactionInput = {
   method?: string | undefined;
   fx?: { currency: string; amount: number; rate: number } | undefined;
 };
-
 
 export type ExpenseInput = {
   date: string;
@@ -730,18 +846,32 @@ export type PurchaseOrderInput = Pick<
   PurchaseOrder,
   "date" | "supplierName" | "department" | "category" | "notes"
 > & {
-  lines: { id: string; stockItemId?: string | undefined; description: string; qty: number; unitPrice: number }[];
+  lines: {
+    id: string;
+    stockItemId?: string | undefined;
+    description: string;
+    qty: number;
+    unitPrice: number;
+  }[];
 };
 export type ReceiveInput = {
   poId: string;
   receiptId: string;
   date: string;
-  lines: { lineId: string; qty: number; batchNo?: string | undefined; expiry?: string | undefined }[];
+  lines: {
+    lineId: string;
+    qty: number;
+    batchNo?: string | undefined;
+    expiry?: string | undefined;
+  }[];
   payment: "none" | "credit" | "cash";
   boxId?: string | undefined;
   supplierInvoiceNo?: string | undefined;
 };
-export type IssueOrderInput = Pick<IssueOrder, "date" | "department" | "receiver" | "note" | "lines">;
+export type IssueOrderInput = Pick<
+  IssueOrder,
+  "date" | "department" | "receiver" | "note" | "lines"
+>;
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const positive = (n: number, msg = "المبلغ يجب أن يكون أكبر من صفر.") => {
@@ -773,53 +903,60 @@ interface DoctorPayoutInput {
 
 /** Pays a doctor from a cash box, never above what is owed (or, for a daily payout, above the day's unpaid shares). */
 function withDoctorPayout(db: HospitalDB, a: DoctorPayoutInput, ctx: OpCtx): HospitalDB {
-    const doc = db.doctors.find((d) => d.id === a.doctorId);
-    if (!doc) fail("الطبيب غير موجود.");
-    if (!(a.amount > 0)) fail("المبلغ يجب أن يكون أكبر من صفر.");
-    if (!/^\d{4}-\d{2}$/.test(a.period)) fail("اختر شهر المستحقات.");
-    requireBox(db, a.boxId);
-    // Never pay a doctor more than is owed: the month's remainder, or everything left up to it.
-    const invs = db.patientInvoices.map((i) => netOfRefunds(i, db.refunds));
-    const month = doctorDues(doc!, invs, db.doctorPayouts, a.period, db.lists.services).remaining;
-    const upTo = doctorAccount(doc!, invs, db.doctorPayouts, a.period, db.lists.services).balance;
-    const owed = round2(Math.max(month, upTo));
-    if (a.amount > owed + 0.01) fail(`المستحق للطبيب حتى ${a.period} هو ${owed} ج.م فقط.`);
-    if (a.kind === "daily") {
-      if (a.date.slice(0, 7) !== a.period) fail("صرف حق اليوم لازم يكون عن شهر نفس اليوم.");
-      const day = doctorDay(doc!, invs, db.doctorPayouts, a.date, db.lists.services).due;
-      if (a.amount > day + 0.01) fail(`حق ${doc!.name} اللي لسه ما اتصرفش لحد ${a.date} هو ${day} ج.م فقط.`);
-      // Paid in cash from the drawer at the end of the shift: never more than the treasury holds.
-      enoughCash(db, a.boxId, a.amount);
-    }
-    const number = nextNumber(
-      db.doctorPayouts.map((p) => p.number),
-      "DOC",
-      a.date,
-    );
-    return {
-      ...db,
-      doctorPayouts: [
-        ...db.doctorPayouts,
-        { ...a, kind: a.kind === "daily" ? ("daily" as const) : undefined, number, note: a.note?.trim() || undefined, createdAt: ctx.now },
-      ],
-      transactions: [
-        ...db.transactions,
-        {
-          id: `tx-${a.id}`,
-          date: a.date,
-          department: doc!.department,
-          kind: "out",
-          description: `${a.kind === "daily" ? `حق د. ${doc!.name} عن يوم ${a.date}` : `مستحقات د. ${doc!.name} عن ${a.period}`}${a.note ? ` — ${a.note}` : ""}`,
-          amount: a.amount,
-          receiptId: number,
-          source: "doctor",
-          ref: a.id,
-          ...txBase(db, a.boxId, ctx),
-          method: "cash",
-        },
-      ],
-    };
+  const doc = db.doctors.find((d) => d.id === a.doctorId);
+  if (!doc) fail("الطبيب غير موجود.");
+  if (!(a.amount > 0)) fail("المبلغ يجب أن يكون أكبر من صفر.");
+  if (!/^\d{4}-\d{2}$/.test(a.period)) fail("اختر شهر المستحقات.");
+  requireBox(db, a.boxId);
+  // Never pay a doctor more than is owed: the month's remainder, or everything left up to it.
+  const invs = db.patientInvoices.map((i) => netOfRefunds(i, db.refunds));
+  const month = doctorDues(doc!, invs, db.doctorPayouts, a.period, db.lists.services).remaining;
+  const upTo = doctorAccount(doc!, invs, db.doctorPayouts, a.period, db.lists.services).balance;
+  const owed = round2(Math.max(month, upTo));
+  if (a.amount > owed + 0.01) fail(`المستحق للطبيب حتى ${a.period} هو ${owed} ج.م فقط.`);
+  if (a.kind === "daily") {
+    if (a.date.slice(0, 7) !== a.period) fail("صرف حق اليوم لازم يكون عن شهر نفس اليوم.");
+    const day = doctorDay(doc!, invs, db.doctorPayouts, a.date, db.lists.services).due;
+    if (a.amount > day + 0.01)
+      fail(`حق ${doc!.name} اللي لسه ما اتصرفش لحد ${a.date} هو ${day} ج.م فقط.`);
+    // Paid in cash from the drawer at the end of the shift: never more than the treasury holds.
+    enoughCash(db, a.boxId, a.amount);
   }
+  const number = nextNumber(
+    db.doctorPayouts.map((p) => p.number),
+    "DOC",
+    a.date,
+  );
+  return {
+    ...db,
+    doctorPayouts: [
+      ...db.doctorPayouts,
+      {
+        ...a,
+        kind: a.kind === "daily" ? ("daily" as const) : undefined,
+        number,
+        note: a.note?.trim() || undefined,
+        createdAt: ctx.now,
+      },
+    ],
+    transactions: [
+      ...db.transactions,
+      {
+        id: `tx-${a.id}`,
+        date: a.date,
+        department: doc!.department,
+        kind: "out",
+        description: `${a.kind === "daily" ? `حق د. ${doc!.name} عن يوم ${a.date}` : `مستحقات د. ${doc!.name} عن ${a.period}`}${a.note ? ` — ${a.note}` : ""}`,
+        amount: a.amount,
+        receiptId: number,
+        source: "doctor",
+        ref: a.id,
+        ...txBase(db, a.boxId, ctx),
+        method: "cash",
+      },
+    ],
+  };
+}
 
 function requireDirectSpender(ctx: OpCtx) {
   if (!canSpendDirectly(ctx.actor))
@@ -827,7 +964,13 @@ function requireDirectSpender(ctx: OpCtx) {
 }
 
 /** Records a petty spend out of the chosen cash treasury (balance-checked); `ref` links it to its request. */
-function withPettySpend(db: HospitalDB, id: string, input: PettyInput, ctx: OpCtx, ref?: string): HospitalDB {
+function withPettySpend(
+  db: HospitalDB,
+  id: string,
+  input: PettyInput,
+  ctx: OpCtx,
+  ref?: string,
+): HospitalDB {
   positive(input.amount);
   if (!input.description.trim()) fail("اكتب بيان المصروف النثري.");
   const boxId = input.boxId || MAIN_BOX_ID;
@@ -874,7 +1017,8 @@ export const OPS = {
       } = raw as PatientInvoice & { remaining?: number };
       const reception = isDeskRole(ctx.actor.role);
       const existing = db.patientInvoices.find((x) => x.id === id) ?? null;
-      if (existing?.admissionId) fail("هذه فاتورة خروج مريض مقيم — تُعدَّل من صفحة حساب المريض المقيم.");
+      if (existing?.admissionId)
+        fail("هذه فاتورة خروج مريض مقيم — تُعدَّل من صفحة حساب المريض المقيم.");
       if (!input.patientName?.trim()) fail("اكتب اسم المريض.");
       if (needsReceiptApproval(ctx.actor) && existing && !canReceptionEdit(existing))
         fail("لا يمكن تعديل إيصال بعد طباعته إلا بموافقة المدير المالي — اطلب صلاحية التعديل.");
@@ -888,11 +1032,24 @@ export const OPS = {
       // writes the receipt may pick any active cash treasury. Only non-desk staff may route a
       // receipt to a bank account instead.
       let boxId = invoiceBox(db, input.department);
-      const requestedBox = input.boxId ? db.cashboxes.find((b) => b.id === input.boxId && b.active) : undefined;
+      const requestedBox = input.boxId
+        ? db.cashboxes.find((b) => b.id === input.boxId && b.active)
+        : undefined;
       if (requestedBox && isCashBox(requestedBox)) boxId = requestedBox.id;
-      else if (!isDeskRole(ctx.actor.role) && input.department !== "icu" && requestedBox?.kind === "bank")
+      else if (
+        !isDeskRole(ctx.actor.role) &&
+        input.department !== "icu" &&
+        requestedBox?.kind === "bank"
+      )
         boxId = requestedBox.id;
-      const items = normalizeInvoiceItems(db, input.department, input.clinicId, input.items ?? [], ctx, input.doctorId);
+      const items = normalizeInvoiceItems(
+        db,
+        input.department,
+        input.clinicId,
+        input.items ?? [],
+        ctx,
+        input.doctorId,
+      );
       requireShareDoctors(db, { ...input, items });
       const normalized = { ...input, items: freezeDoctorRules(db, { ...input, items }) };
       const shift = existing ? existing.shiftId : openShiftOf(db, ctx.actor.id)?.id;
@@ -919,7 +1076,10 @@ export const OPS = {
             createdBy: ctx.actor.name,
           };
       // Editing a receipt that had a remainder and now has none clears it from the patient's account.
-      const base = remaining === undefined || Number(remaining) > 0 || !inv.credit?.accountId.startsWith("pt-") ? inv : { ...inv, credit: undefined };
+      const base =
+        remaining === undefined || Number(remaining) > 0 || !inv.credit?.accountId.startsWith("pt-")
+          ? inv
+          : { ...inv, credit: undefined };
       const r = withRemaining(db, base, remaining, ctx);
       const saved = checkInvoiceCredit(r.db, r.inv);
       return withSaleMoves(withPatientInvoice(r.db, saved), saved, ctx);
@@ -927,81 +1087,104 @@ export const OPS = {
   ),
 
   /** Collects (part of) a patient's remainder at a desk; reception collects into its own drawer. */
-  collectPatientRemaining: op<{ id: string; patientId: string; date: string; amount: number; method: string; boxId?: string | undefined }>(
-    "billing",
-    (db, a, ctx) => {
-      positive(a.amount);
-      const acct = db.creditAccounts.find((x) => x.id === patientAccountId(a.patientId));
-      if (!acct) fail("لا يوجد مبلغ متبقٍ على هذا المريض.");
-      const boxId = deskBox(db, a.boxId, ctx);
-      const bal = accountSummary(db, acct!, a.date).balance;
-      if (a.amount > bal + 0.001) fail(`المتبقي على المريض ${bal} ج.م فقط.`);
-      const tx: Transaction = {
-        id: a.id,
-        date: a.date,
-        department: GENERAL_DEPT_ID,
-        kind: "in",
-        description: `تحصيل متبقي من المريض ${acct!.name}`,
-        amount: round2(a.amount),
-        receiptId: nextReceiptId(db, "COL", a.date),
-        source: "collection",
-        ref: acct!.id,
-        ...txBase(db, boxId, ctx),
-        method: a.method || "cash",
-        paidTo: acct!.name,
-      };
-      return { ...db, transactions: [...db.transactions, tx] };
-    },
-  ),
+  collectPatientRemaining: op<{
+    id: string;
+    patientId: string;
+    date: string;
+    amount: number;
+    method: string;
+    boxId?: string | undefined;
+  }>("billing", (db, a, ctx) => {
+    positive(a.amount);
+    const acct = db.creditAccounts.find((x) => x.id === patientAccountId(a.patientId));
+    if (!acct) fail("لا يوجد مبلغ متبقٍ على هذا المريض.");
+    const boxId = deskBox(db, a.boxId, ctx);
+    const bal = accountSummary(db, acct!, a.date).balance;
+    if (a.amount > bal + 0.001) fail(`المتبقي على المريض ${bal} ج.م فقط.`);
+    const tx: Transaction = {
+      id: a.id,
+      date: a.date,
+      department: GENERAL_DEPT_ID,
+      kind: "in",
+      description: `تحصيل متبقي من المريض ${acct!.name}`,
+      amount: round2(a.amount),
+      receiptId: nextReceiptId(db, "COL", a.date),
+      source: "collection",
+      ref: acct!.id,
+      ...txBase(db, boxId, ctx),
+      method: a.method || "cash",
+      paidTo: acct!.name,
+    };
+    return { ...db, transactions: [...db.transactions, tx] };
+  }),
 
   /* ----- Daily closing of the main treasury (opening + in − out = closing, signed on paper) ----- */
-  closeCashDay: op<{ id: string; date: string; boxId?: string | undefined; counted: number; note?: string | undefined }>(
+  closeCashDay: op<{
+    id: string;
+    date: string;
+    boxId?: string | undefined;
+    counted: number;
+    note?: string | undefined;
+  }>("treasury", (db, a, ctx) => {
+    const boxId = a.boxId || MAIN_BOX_ID;
+    const box = requireBox(db, boxId);
+    if (!isCashBox(box)) fail("الإقفال اليومي للخزائن النقدية فقط.");
+    const blocker = closeDayBlocker(db, a.date, ctx.today, boxId);
+    if (blocker) fail(blocker);
+    if (!Number.isFinite(Number(a.counted)) || Number(a.counted) < 0)
+      fail("اكتب النقدية الفعلية اللي اتعدّت في الخزينة.");
+    const rec = buildClosing(
+      db,
+      a,
+      { now: ctx.now, name: ctx.actor.name, id: ctx.actor.id, role: ctx.actor.role },
+      boxId,
+    );
+    if (Math.abs(rec.difference) > 0.001 && !rec.note)
+      fail(
+        `فيه ${rec.difference < 0 ? "عجز" : "زيادة"} ${Math.abs(rec.difference)} ج.م بين المعدود والمتوقع — اكتب السبب في الملاحظات.`,
+      );
+    if (db.dailyClosings.some((c) => c.id === a.id)) fail("هذا الإقفال مسجّل بالفعل.");
+    return { ...db, dailyClosings: [...db.dailyClosings, rec] };
+  }),
+
+  requestDayReopen: op<{ date: string; boxId?: string | undefined; reason: string }>(
     "treasury",
-    (db, a, ctx) => {
-      const boxId = a.boxId || MAIN_BOX_ID;
-      const box = requireBox(db, boxId);
-      if (!isCashBox(box)) fail("الإقفال اليومي للخزائن النقدية فقط.");
-      const blocker = closeDayBlocker(db, a.date, ctx.today, boxId);
-      if (blocker) fail(blocker);
-      if (!Number.isFinite(Number(a.counted)) || Number(a.counted) < 0) fail("اكتب النقدية الفعلية اللي اتعدّت في الخزينة.");
-      const rec = buildClosing(db, a, { now: ctx.now, name: ctx.actor.name, id: ctx.actor.id, role: ctx.actor.role }, boxId);
-      if (Math.abs(rec.difference) > 0.001 && !rec.note)
-        fail(`فيه ${rec.difference < 0 ? "عجز" : "زيادة"} ${Math.abs(rec.difference)} ج.م بين المعدود والمتوقع — اكتب السبب في الملاحظات.`);
-      if (db.dailyClosings.some((c) => c.id === a.id)) fail("هذا الإقفال مسجّل بالفعل.");
-      return { ...db, dailyClosings: [...db.dailyClosings, rec] };
+    (db, { date, reason, boxId }, ctx) => {
+      if (!reason?.trim()) fail("اكتب سبب إعادة فتح اليوم.");
+      const list = closedDays(db, boxId || MAIN_BOX_ID);
+      const rec = list.find((c) => c.date === date);
+      if (!rec) fail("هذا اليوم ليس مقفولًا.");
+      if (list[list.length - 1]!.date !== date)
+        fail("أعد فتح الأيام الأحدث أولًا — تُفتح الأيام بعكس ترتيب إقفالها.");
+      if (rec!.reopen?.status === "pending")
+        fail("يوجد طلب إعادة فتح لهذا اليوم بانتظار اعتماد المدير المالي.");
+      const direct = ctx.actor.role === "admin";
+      const reopen = {
+        reason: reason.trim(),
+        requestedBy: ctx.actor.name,
+        requestedById: ctx.actor.id,
+        requestedRole: ctx.actor.role,
+        requestedAt: ctx.now,
+        status: direct ? ("approved" as const) : ("pending" as const),
+        ...(direct ? { decidedBy: ctx.actor.name, decidedAt: ctx.now } : {}),
+      };
+      return {
+        ...db,
+        dailyClosings: db.dailyClosings.map((c) =>
+          c.id === rec!.id
+            ? { ...c, reopen, status: direct ? ("reopened" as const) : c.status }
+            : c,
+        ),
+      };
     },
   ),
-
-  requestDayReopen: op<{ date: string; boxId?: string | undefined; reason: string }>("treasury", (db, { date, reason, boxId }, ctx) => {
-    if (!reason?.trim()) fail("اكتب سبب إعادة فتح اليوم.");
-    const list = closedDays(db, boxId || MAIN_BOX_ID);
-    const rec = list.find((c) => c.date === date);
-    if (!rec) fail("هذا اليوم ليس مقفولًا.");
-    if (list[list.length - 1]!.date !== date) fail("أعد فتح الأيام الأحدث أولًا — تُفتح الأيام بعكس ترتيب إقفالها.");
-    if (rec!.reopen?.status === "pending") fail("يوجد طلب إعادة فتح لهذا اليوم بانتظار اعتماد المدير المالي.");
-    const direct = ctx.actor.role === "admin";
-    const reopen = {
-      reason: reason.trim(),
-      requestedBy: ctx.actor.name,
-      requestedById: ctx.actor.id,
-      requestedRole: ctx.actor.role,
-      requestedAt: ctx.now,
-      status: direct ? ("approved" as const) : ("pending" as const),
-      ...(direct ? { decidedBy: ctx.actor.name, decidedAt: ctx.now } : {}),
-    };
-    return {
-      ...db,
-      dailyClosings: db.dailyClosings.map((c) =>
-        c.id === rec!.id ? { ...c, reopen, status: direct ? ("reopened" as const) : c.status } : c,
-      ),
-    };
-  }),
 
   decideDayReopen: op<{ id: string; approve: boolean; note?: string | undefined }>(
     "approvals",
     (db, { id, approve, note }, ctx) => {
       const rec = db.dailyClosings.find((c) => c.id === id);
-      if (!rec?.reopen || rec.reopen.status !== "pending") fail("لا يوجد طلب إعادة فتح بانتظار الاعتماد لهذا اليوم.");
+      if (!rec?.reopen || rec.reopen.status !== "pending")
+        fail("لا يوجد طلب إعادة فتح بانتظار الاعتماد لهذا اليوم.");
       requireApprover(ctx, rec!.reopen!);
       const decided = {
         ...rec!.reopen!,
@@ -1013,7 +1196,9 @@ export const OPS = {
       return {
         ...db,
         dailyClosings: db.dailyClosings.map((c) =>
-          c.id === id ? { ...c, reopen: decided, status: approve ? ("reopened" as const) : c.status } : c,
+          c.id === id
+            ? { ...c, reopen: decided, status: approve ? ("reopened" as const) : c.status }
+            : c,
         ),
       };
     },
@@ -1021,7 +1206,8 @@ export const OPS = {
 
   /* ----- Fiscal years: close & archive (1 January – 31 December) ----- */
   closeFiscalYear: op<{ year: number }>("closing", (db, { year }, ctx) => {
-    if (!canSpendDirectly(ctx.actor)) fail("إقفال السنة المالية للمدير المالي أو مدير المستشفى فقط.");
+    if (!canSpendDirectly(ctx.actor))
+      fail("إقفال السنة المالية للمدير المالي أو مدير المستشفى فقط.");
     if (!Number.isInteger(year)) fail("سنة غير صحيحة.");
     const blocker = closeBlocker(db, year, ctx.today);
     if (blocker) fail(blocker);
@@ -1035,7 +1221,9 @@ export const OPS = {
     };
     return {
       ...db,
-      fiscalYears: [...db.fiscalYears.filter((f) => f.year !== year), record].sort((a, b) => a.year - b.year),
+      fiscalYears: [...db.fiscalYears.filter((f) => f.year !== year), record].sort(
+        (a, b) => a.year - b.year,
+      ),
     };
   }),
 
@@ -1050,18 +1238,32 @@ export const OPS = {
       ...db,
       fiscalYears: db.fiscalYears.map((f) =>
         f.year === year
-          ? { ...f, status: "reopened" as const, reopenedAt: ctx.now, reopenedBy: ctx.actor.name, reopenReason: reason.trim() }
+          ? {
+              ...f,
+              status: "reopened" as const,
+              reopenedAt: ctx.now,
+              reopenedBy: ctx.actor.name,
+              reopenReason: reason.trim(),
+            }
           : f,
       ),
     };
   }),
 
   /* ----- Patient files: deletion only after the finance manager approves ----- */
-  requestPatientDelete: op<{ id: string; patientId: string; patientName: string; patientMrn: string; reason: string }>(
+  requestPatientDelete: op<{
+    id: string;
+    patientId: string;
+    patientName: string;
+    patientMrn: string;
+    reason: string;
+  }>(
     "patients",
     (db, a, ctx) => {
       if (!a.reason.trim()) fail("اكتب سبب حذف ملف المريض.");
-      if (db.patientDeleteRequests.some((r) => r.patientId === a.patientId && r.status === "pending"))
+      if (
+        db.patientDeleteRequests.some((r) => r.patientId === a.patientId && r.status === "pending")
+      )
         fail("يوجد طلب حذف لهذا المريض بانتظار اعتماد المدير المالي.");
       const acct = db.creditAccounts.find((x) => x.id === patientAccountId(a.patientId));
       if (acct) {
@@ -1090,17 +1292,27 @@ export const OPS = {
     "add",
   ),
   /** Approving deletes the medical file (done by the server right after this op is saved). */
-  decidePatientDelete: op<{ id: string; approve: boolean }>("approvals", (db, { id, approve }, ctx) => {
-    const req = db.patientDeleteRequests.find((r) => r.id === id);
-    if (!req || req.status !== "pending") fail("الطلب غير موجود أو تم البت فيه.");
-    requireApprover(ctx, req!);
-    return {
-      ...db,
-      patientDeleteRequests: db.patientDeleteRequests.map((r) =>
-        r.id === id ? { ...r, status: approve ? ("approved" as const) : ("rejected" as const), decidedBy: ctx.actor.name, decidedAt: ctx.now } : r,
-      ),
-    };
-  }),
+  decidePatientDelete: op<{ id: string; approve: boolean }>(
+    "approvals",
+    (db, { id, approve }, ctx) => {
+      const req = db.patientDeleteRequests.find((r) => r.id === id);
+      if (!req || req.status !== "pending") fail("الطلب غير موجود أو تم البت فيه.");
+      requireApprover(ctx, req!);
+      return {
+        ...db,
+        patientDeleteRequests: db.patientDeleteRequests.map((r) =>
+          r.id === id
+            ? {
+                ...r,
+                status: approve ? ("approved" as const) : ("rejected" as const),
+                decidedBy: ctx.actor.name,
+                decidedAt: ctx.now,
+              }
+            : r,
+        ),
+      };
+    },
+  ),
 
   deletePatientInvoice: op<{ id: string }>("billing", (db, { id }, ctx) => {
     const inv = db.patientInvoices.find((x) => x.id === id);
@@ -1169,36 +1381,39 @@ export const OPS = {
     };
   }),
 
-  decideInvoiceChange: op<{ id: string; approve: boolean }>("approvals", (db, { id, approve }, ctx) => {
-    const req = db.editRequests.find((r) => r.id === id);
-    if (!req || req.status !== "pending") return db;
-    requireApprover(ctx, req);
-    let next: HospitalDB = {
-      ...db,
-      editRequests: db.editRequests.map((r) =>
-        r.id === id
-          ? {
-              ...r,
-              status: approve ? "approved" : "rejected",
-              decidedBy: ctx.actor.name,
-              decidedAt: ctx.now,
-            }
-          : r,
-      ),
-    };
-    if (approve && req.action === "edit")
-      next = {
-        ...next,
-        patientInvoices: next.patientInvoices.map((i) =>
-          i.id === req.invoiceId ? { ...i, unlocked: true } : i,
+  decideInvoiceChange: op<{ id: string; approve: boolean }>(
+    "approvals",
+    (db, { id, approve }, ctx) => {
+      const req = db.editRequests.find((r) => r.id === id);
+      if (!req || req.status !== "pending") return db;
+      requireApprover(ctx, req);
+      let next: HospitalDB = {
+        ...db,
+        editRequests: db.editRequests.map((r) =>
+          r.id === id
+            ? {
+                ...r,
+                status: approve ? "approved" : "rejected",
+                decidedBy: ctx.actor.name,
+                decidedAt: ctx.now,
+              }
+            : r,
         ),
       };
-    if (approve && req.action === "delete") {
-      const kept = next.editRequests;
-      next = { ...withoutPatientInvoice(next, req.invoiceId), editRequests: kept };
-    }
-    return next;
-  }),
+      if (approve && req.action === "edit")
+        next = {
+          ...next,
+          patientInvoices: next.patientInvoices.map((i) =>
+            i.id === req.invoiceId ? { ...i, unlocked: true } : i,
+          ),
+        };
+      if (approve && req.action === "delete") {
+        const kept = next.editRequests;
+        next = { ...withoutPatientInvoice(next, req.invoiceId), editRequests: kept };
+      }
+      return next;
+    },
+  ),
 
   collectInsurer: op<{ invoiceId: string; date: string; boxId: string; method: string }>(
     "insurance",
@@ -1230,28 +1445,33 @@ export const OPS = {
    * Each person opens their own shift on the main treasury: the cash they take and pay is counted
    * against them at closing. The opening float (change handed to them) stays inside the treasury.
    */
-  openShift: op<{ id: string; boxId?: string | undefined; openingFloat: number }>("shifts", (db, a, ctx) => {
-    if (openShiftOf(db, ctx.actor.id)) fail("عندك وردية مفتوحة بالفعل — قفّلها الأول.");
-    const boxId = isDeskRole(ctx.actor.role) ? boxForRole(ctx.actor.role) : (a.boxId || MAIN_BOX_ID);
-    const box = requireBox(db, boxId);
-    if (!isCashBox(box)) fail("الورديات تُفتح على الخزائن النقدية فقط.");
-    const n = db.shifts.length + 1;
-    return {
-      ...db,
-      shifts: [
-        ...db.shifts,
-        {
-          id: a.id,
-          number: String(n),
-          boxId,
-          openedAt: ctx.now,
-          openedBy: ctx.actor.name,
-          openedById: ctx.actor.id,
-          openingFloat: Math.max(0, a.openingFloat || 0),
-        },
-      ],
-    };
-  }),
+  openShift: op<{ id: string; boxId?: string | undefined; openingFloat: number }>(
+    "shifts",
+    (db, a, ctx) => {
+      if (openShiftOf(db, ctx.actor.id)) fail("عندك وردية مفتوحة بالفعل — قفّلها الأول.");
+      const boxId = isDeskRole(ctx.actor.role)
+        ? boxForRole(ctx.actor.role)
+        : a.boxId || MAIN_BOX_ID;
+      const box = requireBox(db, boxId);
+      if (!isCashBox(box)) fail("الورديات تُفتح على الخزائن النقدية فقط.");
+      const n = db.shifts.length + 1;
+      return {
+        ...db,
+        shifts: [
+          ...db.shifts,
+          {
+            id: a.id,
+            number: String(n),
+            boxId,
+            openedAt: ctx.now,
+            openedBy: ctx.actor.name,
+            openedById: ctx.actor.id,
+            openingFloat: Math.max(0, a.openingFloat || 0),
+          },
+        ],
+      };
+    },
+  ),
 
   closeShift: op<{
     shiftId: string;
@@ -1261,7 +1481,11 @@ export const OPS = {
   }>("shifts", (db, a, ctx) => {
     const shift = db.shifts.find((s) => s.id === a.shiftId);
     if (!shift || shift.closedAt) fail("الوردية غير موجودة أو مغلقة بالفعل.");
-    if (shift!.openedById !== ctx.actor.id && !canSpendDirectly(ctx.actor) && ctx.actor.role !== "accountant")
+    if (
+      shift!.openedById !== ctx.actor.id &&
+      !canSpendDirectly(ctx.actor) &&
+      ctx.actor.role !== "accountant"
+    )
       fail("تقدر تقفّل ورديتك انت بس.");
     const s = shift!;
     const expected = shiftExpected(s, db.transactions);
@@ -1347,30 +1571,33 @@ export const OPS = {
   })),
 
   /** Owner money placed in a cash treasury: capital, not revenue, and not collected by anyone. */
-  fundCashbox: op<{ id: string; boxId: string; date: string; amount: number; note?: string | undefined }>(
-    "treasury",
-    (db, a, ctx) => {
-      if (ctx.actor.role !== "admin") fail("تمويل الخزينة من صاحب المستشفى يسجله المدير فقط.");
-      const box = requireBox(db, a.boxId);
-      if (!isCashBox(box)) fail("التمويل يكون لخزينة نقدية.");
-      if (!(a.amount > 0)) fail("اكتب مبلغ التمويل.");
-      const tx: Transaction = {
-        id: a.id,
-        date: a.date,
-        department: GENERAL_DEPT_ID,
-        kind: "in",
-        description: `تمويل من صاحب المستشفى — ${box.name}${a.note?.trim() ? ` — ${a.note.trim()}` : ""}`,
-        amount: round2(a.amount),
-        receiptId: nextReceiptId(db, "FND", a.date),
-        source: "owner-funding",
-        boxId: a.boxId,
-        method: "cash",
-        by: "صاحب المستشفى",
-        createdAt: ctx.now,
-      };
-      return { ...db, transactions: [...db.transactions, tx] };
-    },
-  ),
+  fundCashbox: op<{
+    id: string;
+    boxId: string;
+    date: string;
+    amount: number;
+    note?: string | undefined;
+  }>("treasury", (db, a, ctx) => {
+    if (ctx.actor.role !== "admin") fail("تمويل الخزينة من صاحب المستشفى يسجله المدير فقط.");
+    const box = requireBox(db, a.boxId);
+    if (!isCashBox(box)) fail("التمويل يكون لخزينة نقدية.");
+    if (!(a.amount > 0)) fail("اكتب مبلغ التمويل.");
+    const tx: Transaction = {
+      id: a.id,
+      date: a.date,
+      department: GENERAL_DEPT_ID,
+      kind: "in",
+      description: `تمويل من صاحب المستشفى — ${box.name}${a.note?.trim() ? ` — ${a.note.trim()}` : ""}`,
+      amount: round2(a.amount),
+      receiptId: nextReceiptId(db, "FND", a.date),
+      source: "owner-funding",
+      boxId: a.boxId,
+      method: "cash",
+      by: "صاحب المستشفى",
+      createdAt: ctx.now,
+    };
+    return { ...db, transactions: [...db.transactions, tx] };
+  }),
 
   deleteOwnerFunding: op<{ id: string }>("treasury", (db, { id }, ctx) => {
     if (ctx.actor.role !== "admin") fail("حذف تمويل صاحب المستشفى للمدير فقط.");
@@ -1384,8 +1611,12 @@ export const OPS = {
     const existing = db.cashboxes.find((x) => x.id === b.id);
     const cashTreasury = b.id === MAIN_BOX_ID || b.id === ICU_BOX_ID;
     if (!cashTreasury && existing?.kind !== "bank")
-      fail("الخزائن النقدية هي الرئيسية والعناية المركزة فقط. الحسابات البنكية بتتضاف من صفحة البنوك.");
-    const box: Cashbox = cashTreasury ? { ...b, kind: "main", active: true } : { ...b, kind: "bank" };
+      fail(
+        "الخزائن النقدية هي الرئيسية والعناية المركزة فقط. الحسابات البنكية بتتضاف من صفحة البنوك.",
+      );
+    const box: Cashbox = cashTreasury
+      ? { ...b, kind: "main", active: true }
+      : { ...b, kind: "bank" };
     return { ...db, cashboxes: upsert(db.cashboxes, box) };
   }),
 
@@ -1400,29 +1631,34 @@ export const OPS = {
   }),
 
   /* ----- Treasury ----- */
-  addTransaction: op<{ id: string; input: TransactionInput }>("treasury", (db, { id, input: raw }, ctx) => {
-    if (raw.source !== "manual" && raw.source !== "opening") fail("هذا النوع من الحركات يُسجَّل من صفحته.");
-    const input = raw.fx ? { ...raw, amount: round2(raw.fx.amount * raw.fx.rate) } : raw;
-    if (raw.fx && !(raw.fx.rate > 0 && raw.fx.amount > 0)) fail("اكتب المبلغ بالعملة وسعر الصرف.");
-    if (!(input.amount > 0)) fail("المبلغ يجب أن يكون أكبر من صفر.");
-    if (input.kind === "out") {
-      requireDirectSpender(ctx);
-      enoughCash(db, input.boxId || MAIN_BOX_ID, input.amount);
-    }
-    return {
-      ...db,
-      transactions: [
-        ...db.transactions,
-        {
-          ...input,
-          ...txBase(db, input.boxId, ctx),
-          method: input.method || "cash",
-          id,
-          receiptId: nextReceiptId(db, "TRX", input.date),
-        },
-      ],
-    };
-  }),
+  addTransaction: op<{ id: string; input: TransactionInput }>(
+    "treasury",
+    (db, { id, input: raw }, ctx) => {
+      if (raw.source !== "manual" && raw.source !== "opening")
+        fail("هذا النوع من الحركات يُسجَّل من صفحته.");
+      const input = raw.fx ? { ...raw, amount: round2(raw.fx.amount * raw.fx.rate) } : raw;
+      if (raw.fx && !(raw.fx.rate > 0 && raw.fx.amount > 0))
+        fail("اكتب المبلغ بالعملة وسعر الصرف.");
+      if (!(input.amount > 0)) fail("المبلغ يجب أن يكون أكبر من صفر.");
+      if (input.kind === "out") {
+        requireDirectSpender(ctx);
+        enoughCash(db, input.boxId || MAIN_BOX_ID, input.amount);
+      }
+      return {
+        ...db,
+        transactions: [
+          ...db.transactions,
+          {
+            ...input,
+            ...txBase(db, input.boxId, ctx),
+            method: input.method || "cash",
+            id,
+            receiptId: nextReceiptId(db, "TRX", input.date),
+          },
+        ],
+      };
+    },
+  ),
 
   updateTransaction: op<{ id: string; patch: Omit<TransactionInput, "source"> }>(
     "treasury",
@@ -1453,7 +1689,10 @@ export const OPS = {
   saveEmployee: op<Employee>("payroll", (db, e) => {
     // The personal file belongs to HR; payroll edits never wipe it.
     const old = db.employees.find((x) => x.id === e.id);
-    return { ...db, employees: upsert(db.employees, { ...e, personal: e.personal ?? old?.personal }) };
+    return {
+      ...db,
+      employees: upsert(db.employees, { ...e, personal: e.personal ?? old?.personal }),
+    };
   }),
   deleteEmployee: op<{ id: string }>("payroll", (db, { id }) => ({
     ...db,
@@ -1470,7 +1709,9 @@ export const OPS = {
     // Advance installments are taken from the salaries (worked out here, never trusted from the browser).
     const netOf = (employeeId: string) => {
       const e = db.employees.find((x) => x.id === employeeId);
-      return e && isEmployedInPeriod(e.hireDate, period) ? computeMonthlyPayroll(e.fixedSalary, e.variableSalary, db.settings).net : 0;
+      return e && isEmployedInPeriod(e.hireDate, period)
+        ? computeMonthlyPayroll(e.fixedSalary, e.variableSalary, db.settings).net
+        : 0;
     };
     const cuts = payrollDeductions(db.advances, period, netOf);
     const cutByDept = new Map<string, number>();
@@ -1502,7 +1743,11 @@ export const OPS = {
       transactions: [...db.transactions, ...txs],
       payrollPostings: [...db.payrollPostings, period],
       advances: cuts.length
-        ? db.advances.map((a) => (cutOf.has(a.id) ? { ...a, deductions: [...a.deductions, { period, amount: cutOf.get(a.id)! }] } : a))
+        ? db.advances.map((a) =>
+            cutOf.has(a.id)
+              ? { ...a, deductions: [...a.deductions, { period, amount: cutOf.get(a.id)! }] }
+              : a,
+          )
         : db.advances,
     };
   }),
@@ -1512,7 +1757,11 @@ export const OPS = {
     transactions: db.transactions.filter((t) => !(t.source === "payroll" && t.ref === period)),
     payrollPostings: db.payrollPostings.filter((p) => p !== period),
     advances: db.advances.some((a) => a.deductions.some((d) => d.period === period))
-      ? db.advances.map((a) => (a.deductions.some((d) => d.period === period) ? { ...a, deductions: a.deductions.filter((d) => d.period !== period) } : a))
+      ? db.advances.map((a) =>
+          a.deductions.some((d) => d.period === period)
+            ? { ...a, deductions: a.deductions.filter((d) => d.period !== period) }
+            : a,
+        )
       : db.advances,
   })),
 
@@ -1596,7 +1845,9 @@ export const OPS = {
     return {
       ...db,
       supplierPayments: db.supplierPayments.filter((p) => p.id !== id),
-      transactions: db.transactions.filter((t) => !(t.source === "supplier-payment" && t.ref === id)),
+      transactions: db.transactions.filter(
+        (t) => !(t.source === "supplier-payment" && t.ref === id),
+      ),
     };
   }),
 
@@ -1615,7 +1866,8 @@ export const OPS = {
   deleteDoctor: op<{ id: string }>("doctors", (db, { id }) => {
     if (
       db.patientInvoices.some(
-        (i) => i.doctorId === id || i.anesthetistId === id || i.items.some((it) => it.doctorId === id),
+        (i) =>
+          i.doctorId === id || i.anesthetistId === id || i.items.some((it) => it.doctorId === id),
       ) ||
       db.doctorPayouts.some((p) => p.doctorId === id)
     )
@@ -1630,7 +1882,8 @@ export const OPS = {
   payDoctorDaily: op<Omit<DoctorPayoutInput, "kind">>(
     "treasury",
     (db, a, ctx) => {
-      if (!canPayDoctorDaily(ctx.actor)) fail("صرف حق الأطباء اليومي للمحاسب أو المدير المالي أو المدير فقط.");
+      if (!canPayDoctorDaily(ctx.actor))
+        fail("صرف حق الأطباء اليومي للمحاسب أو المدير المالي أو المدير فقط.");
       return withDoctorPayout(db, { ...a, kind: "daily" }, ctx);
     },
     "add",
@@ -1657,7 +1910,9 @@ export const OPS = {
     if (!(m.qty > 0)) fail("الكمية يجب أن تكون أكبر من صفر.");
     if (m.type === "out") {
       if (!canSpendDirectly(ctx.actor))
-        fail("الصرف من المخزن يتم بطلب صرف للقسم يعتمده المدير المالي — من صفحة أوامر الصرف والطلبيات.");
+        fail(
+          "الصرف من المخزن يتم بطلب صرف للقسم يعتمده المدير المالي — من صفحة أوامر الصرف والطلبيات.",
+        );
       const bal = stockStatus(item!, db.stockMoves, ctx.today).balance;
       if (m.qty > bal) fail(`الرصيد المتاح ${bal} فقط.`);
     }
@@ -1778,11 +2033,19 @@ export const OPS = {
     const r = db.pettyRequests.find((x) => x.id === a.id);
     if (!r) fail("طلب النثرية غير موجود.");
     if (r!.status !== "approved") fail("لا تُصرف نثرية إلا بعد اعتماد المدير المالي.");
-    const next = withPettySpend(db, `tx-${r!.id}`, { ...r!, boxId: r!.boxId, date: a.date || r!.date }, ctx, r!.id);
+    const next = withPettySpend(
+      db,
+      `tx-${r!.id}`,
+      { ...r!, boxId: r!.boxId, date: a.date || r!.date },
+      ctx,
+      r!.id,
+    );
     return {
       ...next,
       pettyRequests: db.pettyRequests.map((x) =>
-        x.id === a.id ? { ...x, status: "paid", paidBy: ctx.actor.name, paidOn: a.date || r!.date } : x,
+        x.id === a.id
+          ? { ...x, status: "paid", paidBy: ctx.actor.name, paidOn: a.date || r!.date }
+          : x,
       ),
     };
   }),
@@ -1792,36 +2055,42 @@ export const OPS = {
     return { ...db, pettyRequests: db.pettyRequests.filter((x) => x.id !== id) };
   }),
   /** Retired: petty spends come straight out of the chosen treasury (kept so queued old entries get an answer). */
-  topUpPetty: op<{ id: string; date: string; amount: number; from: string; note?: string | undefined }>(
-    "pettyCash",
-    () => fail("النثريات بتتصرف من الخزينة المختارة مباشرة — مفيش تغذية لخزينة منفصلة."),
+  topUpPetty: op<{
+    id: string;
+    date: string;
+    amount: number;
+    from: string;
+    note?: string | undefined;
+  }>("pettyCash", () =>
+    fail("النثريات بتتصرف من الخزينة المختارة مباشرة — مفيش تغذية لخزينة منفصلة."),
   ),
   deletePettyTopUp: op<{ id: string }>("pettyCash", () =>
     fail("النثريات بتتصرف من الخزينة المختارة مباشرة — مفيش تغذية لخزينة منفصلة."),
   ),
 
   /* ----- Financial review (المراجعة) ----- */
-  reviewTransaction: op<{ txId: string; status: "approved" | "flagged"; note?: string | undefined }>(
-    "review",
-    (db, a, ctx) => {
-      const tx = db.transactions.find((t) => t.id === a.txId);
-      if (!tx) fail("الحركة غير موجودة.");
-      if (a.status === "flagged" && !a.note?.trim()) fail("اكتب الملاحظة على الحركة.");
-      return {
-        ...db,
-        reviews: {
-          ...db.reviews,
-          [a.txId]: {
-            status: a.status,
-            note: a.note?.trim() || undefined,
-            by: ctx.actor.name,
-            at: ctx.now,
-            amount: tx!.amount,
-          },
+  reviewTransaction: op<{
+    txId: string;
+    status: "approved" | "flagged";
+    note?: string | undefined;
+  }>("review", (db, a, ctx) => {
+    const tx = db.transactions.find((t) => t.id === a.txId);
+    if (!tx) fail("الحركة غير موجودة.");
+    if (a.status === "flagged" && !a.note?.trim()) fail("اكتب الملاحظة على الحركة.");
+    return {
+      ...db,
+      reviews: {
+        ...db.reviews,
+        [a.txId]: {
+          status: a.status,
+          note: a.note?.trim() || undefined,
+          by: ctx.actor.name,
+          at: ctx.now,
+          amount: tx!.amount,
         },
-      };
-    },
-  ),
+      },
+    };
+  }),
   clearReview: op<{ txId: string }>("review", (db, { txId }) => {
     const reviews = { ...db.reviews };
     delete reviews[txId];
@@ -1829,37 +2098,40 @@ export const OPS = {
   }),
 
   /* ----- Payment orders (أوامر الصرف) ----- */
-  savePaymentOrder: op<{ id: string; input: PaymentOrderInput }>("orders", (db, { id, input }, ctx) => {
-    positive(input.amount);
-    if (!input.beneficiary.trim()) fail("اكتب اسم المستفيد.");
-    if (!input.description.trim()) fail("اكتب سبب الصرف.");
-    const existing = db.paymentOrders.find((o) => o.id === id);
-    if (existing && existing.status !== "pending")
-      fail("لا يمكن تعديل أمر صرف بعد اعتماده أو رفضه.");
-    const clean = {
-      ...input,
-      beneficiary: input.beneficiary.trim(),
-      description: input.description.trim(),
-      amount: round2(input.amount),
-    };
-    const order: PaymentOrder = existing
-      ? { ...existing, ...clean }
-      : {
-          ...clean,
-          id,
-          number: nextNumber(
-            db.paymentOrders.map((o) => o.number),
-            "ORD",
-            input.date,
-          ),
-          status: "pending",
-          requestedBy: ctx.actor.name,
-          requestedById: ctx.actor.id,
-          requestedRole: ctx.actor.role,
-          createdAt: ctx.now,
-        };
-    return { ...db, paymentOrders: upsert(db.paymentOrders, order) };
-  }),
+  savePaymentOrder: op<{ id: string; input: PaymentOrderInput }>(
+    "orders",
+    (db, { id, input }, ctx) => {
+      positive(input.amount);
+      if (!input.beneficiary.trim()) fail("اكتب اسم المستفيد.");
+      if (!input.description.trim()) fail("اكتب سبب الصرف.");
+      const existing = db.paymentOrders.find((o) => o.id === id);
+      if (existing && existing.status !== "pending")
+        fail("لا يمكن تعديل أمر صرف بعد اعتماده أو رفضه.");
+      const clean = {
+        ...input,
+        beneficiary: input.beneficiary.trim(),
+        description: input.description.trim(),
+        amount: round2(input.amount),
+      };
+      const order: PaymentOrder = existing
+        ? { ...existing, ...clean }
+        : {
+            ...clean,
+            id,
+            number: nextNumber(
+              db.paymentOrders.map((o) => o.number),
+              "ORD",
+              input.date,
+            ),
+            status: "pending",
+            requestedBy: ctx.actor.name,
+            requestedById: ctx.actor.id,
+            requestedRole: ctx.actor.role,
+            createdAt: ctx.now,
+          };
+      return { ...db, paymentOrders: upsert(db.paymentOrders, order) };
+    },
+  ),
   decidePaymentOrder: op<{ id: string; approve: boolean; note?: string | undefined }>(
     "approvals",
     (db, a, ctx) => {
@@ -1909,7 +2181,14 @@ export const OPS = {
         transactions: [...db.transactions.filter((t) => t.id !== tx.id), tx],
         paymentOrders: db.paymentOrders.map((x) =>
           x.id === a.id
-            ? { ...x, status: "paid", paidBy: ctx.actor.name, paidOn: a.date, boxId: a.boxId, method: a.method }
+            ? {
+                ...x,
+                status: "paid",
+                paidBy: ctx.actor.name,
+                paidOn: a.date,
+                boxId: a.boxId,
+                method: a.method,
+              }
             : x,
         ),
       };
@@ -1939,8 +2218,7 @@ export const OPS = {
       if (!lines.length) fail("أضف صنفًا واحدًا على الأقل.");
       for (const l of lines) positive(l.qty, "الكمية يجب أن تكون أكبر من صفر.");
       const existing = db.purchaseOrders.find((o) => o.id === id);
-      if (existing && existing.status !== "pending")
-        fail("لا يمكن تعديل الطلبية بعد اعتمادها.");
+      if (existing && existing.status !== "pending") fail("لا يمكن تعديل الطلبية بعد اعتمادها.");
       const clean = {
         ...input,
         supplierName: input.supplierName.trim(),
@@ -1983,7 +2261,12 @@ export const OPS = {
       ...db,
       purchaseOrders: db.purchaseOrders.map((x) =>
         x.id === a.id
-          ? { ...x, status: a.approve ? "approved" : "rejected", decidedBy: ctx.actor.name, decidedAt: ctx.now }
+          ? {
+              ...x,
+              status: a.approve ? "approved" : "rejected",
+              decidedBy: ctx.actor.name,
+              decidedAt: ctx.now,
+            }
           : x,
       ),
     };
@@ -1999,15 +2282,22 @@ export const OPS = {
       const line = po!.lines.find((l) => l.id === g.lineId);
       if (!line) fail("صنف غير موجود في الطلبية.");
       if (g.qty > round2(line!.qty - line!.received) + 0.0001)
-        fail(`الكمية المستلمة من "${line!.description}" أكبر من المتبقي (${round2(line!.qty - line!.received)}).`);
+        fail(
+          `الكمية المستلمة من "${line!.description}" أكبر من المتبقي (${round2(line!.qty - line!.received)}).`,
+        );
     }
     const number = nextNumber(
-      po!.receipts.map((r) => r.number).concat(db.purchaseOrders.flatMap((o) => o.receipts.map((r) => r.number))),
+      po!.receipts
+        .map((r) => r.number)
+        .concat(db.purchaseOrders.flatMap((o) => o.receipts.map((r) => r.number))),
       "GRN",
       a.date,
     );
     const value = round2(
-      got.reduce((s, g) => s + g.qty * (po!.lines.find((l) => l.id === g.lineId)!.unitPrice || 0), 0),
+      got.reduce(
+        (s, g) => s + g.qty * (po!.lines.find((l) => l.id === g.lineId)!.unitPrice || 0),
+        0,
+      ),
     );
     const moves: StockMove[] = got.flatMap((g) => {
       const line = po!.lines.find((l) => l.id === g.lineId)!;
@@ -2095,7 +2385,9 @@ export const OPS = {
     if (po.receipts.length) fail("الطلبية عليها استلامات؛ لا يمكن إلغاؤها.");
     return {
       ...db,
-      purchaseOrders: db.purchaseOrders.map((x) => (x.id === id ? { ...x, status: "cancelled" } : x)),
+      purchaseOrders: db.purchaseOrders.map((x) =>
+        x.id === id ? { ...x, status: "cancelled" } : x,
+      ),
     };
   }),
   deletePurchaseOrder: op<{ id: string }>("orders", (db, { id }) => {
@@ -2218,10 +2510,13 @@ export const OPS = {
       departments: [...db.departments, ...DEFAULT_DEPARTMENTS.filter((d) => !ids.has(d.id))],
     };
   }),
-  saveListItem: op<{ key: keyof HospitalLists; item: ListItem }>("settings", (db, { key, item }) => ({
-    ...db,
-    lists: { ...db.lists, [key]: upsert(db.lists[key] as ListItem[], item) },
-  })),
+  saveListItem: op<{ key: keyof HospitalLists; item: ListItem }>(
+    "settings",
+    (db, { key, item }) => ({
+      ...db,
+      lists: { ...db.lists, [key]: upsert(db.lists[key] as ListItem[], item) },
+    }),
+  ),
   deleteListItem: op<{ key: keyof HospitalLists; id: string }>("settings", (db, { key, id }) => ({
     ...db,
     lists: { ...db.lists, [key]: (db.lists[key] as ListItem[]).filter((x) => x.id !== id) },
@@ -2300,11 +2595,16 @@ export const OPS = {
       fail("لا يمكن تعديل فاتورة إلكترونية بعد رفعها — ألغها وأصدر فاتورة جديدة.");
     if (!input.lines?.length) fail("أضف بندًا واحدًا على الأقل.");
     if (!input.receiver?.name?.trim()) fail("اكتب اسم المستلم.");
-    const dup = input.source === "patient" && input.refIds[0]
-      ? db.eInvoices.find(
-          (x) => x.id !== id && x.source === "patient" && x.refIds[0] === input.refIds[0] && x.status !== "cancelled",
-        )
-      : undefined;
+    const dup =
+      input.source === "patient" && input.refIds[0]
+        ? db.eInvoices.find(
+            (x) =>
+              x.id !== id &&
+              x.source === "patient" &&
+              x.refIds[0] === input.refIds[0] &&
+              x.status !== "cancelled",
+          )
+        : undefined;
     if (dup) fail(`هذا الإيصال له فاتورة إلكترونية بالفعل (${dup.number}).`);
     const lines = input.lines.map((l) => ({
       ...l,
@@ -2330,37 +2630,39 @@ export const OPS = {
         };
     return { ...db, eInvoices: upsert(db.eInvoices, inv) };
   }),
-  setEInvoiceStatus: op<{ id: string; status: EInvoiceStatus; etaUuid?: string | undefined; note?: string | undefined }>(
-    "eInvoicing",
-    (db, a, ctx) => {
-      const inv = db.eInvoices.find((x) => x.id === a.id);
-      if (!inv) fail("الفاتورة غير موجودة.");
-      const allowed: Record<EInvoiceStatus, EInvoiceStatus[]> = {
-        draft: ["submitted", "cancelled"],
-        submitted: ["accepted", "rejected", "draft"],
-        accepted: ["cancelled"],
-        rejected: ["draft", "cancelled"],
-        cancelled: [],
-      };
-      if (!allowed[inv!.status].includes(a.status)) fail("لا يمكن نقل الفاتورة لهذه الحالة.");
-      if (a.status === "submitted" && !a.etaUuid?.trim())
-        fail("اكتب الرقم الموحد للفاتورة (UUID) الذي ظهر بعد الرفع على منظومة المصلحة.");
-      return {
-        ...db,
-        eInvoices: db.eInvoices.map((x) =>
-          x.id === a.id
-            ? {
-                ...x,
-                status: a.status,
-                etaUuid: a.status === "draft" ? undefined : (a.etaUuid?.trim() || x.etaUuid),
-                statusNote: a.note?.trim() || undefined,
-                submittedAt: a.status === "submitted" ? ctx.now : x.submittedAt,
-              }
-            : x,
-        ),
-      };
-    },
-  ),
+  setEInvoiceStatus: op<{
+    id: string;
+    status: EInvoiceStatus;
+    etaUuid?: string | undefined;
+    note?: string | undefined;
+  }>("eInvoicing", (db, a, ctx) => {
+    const inv = db.eInvoices.find((x) => x.id === a.id);
+    if (!inv) fail("الفاتورة غير موجودة.");
+    const allowed: Record<EInvoiceStatus, EInvoiceStatus[]> = {
+      draft: ["submitted", "cancelled"],
+      submitted: ["accepted", "rejected", "draft"],
+      accepted: ["cancelled"],
+      rejected: ["draft", "cancelled"],
+      cancelled: [],
+    };
+    if (!allowed[inv!.status].includes(a.status)) fail("لا يمكن نقل الفاتورة لهذه الحالة.");
+    if (a.status === "submitted" && !a.etaUuid?.trim())
+      fail("اكتب الرقم الموحد للفاتورة (UUID) الذي ظهر بعد الرفع على منظومة المصلحة.");
+    return {
+      ...db,
+      eInvoices: db.eInvoices.map((x) =>
+        x.id === a.id
+          ? {
+              ...x,
+              status: a.status,
+              etaUuid: a.status === "draft" ? undefined : a.etaUuid?.trim() || x.etaUuid,
+              statusNote: a.note?.trim() || undefined,
+              submittedAt: a.status === "submitted" ? ctx.now : x.submittedAt,
+            }
+          : x,
+      ),
+    };
+  }),
   deleteEInvoice: op<{ id: string }>("eInvoicing", (db, { id }) => {
     const inv = db.eInvoices.find((x) => x.id === id);
     if (inv && inv.status !== "draft") fail("تُحذف المسودات فقط — الفاتورة المرفوعة تُلغى.");
@@ -2376,86 +2678,109 @@ export const OPS = {
     if (!b.name.trim()) fail("اكتب اسم الحساب البنكي.");
     const existing = db.cashboxes.find((x) => x.id === b.id);
     if (existing && existing.kind !== "bank") fail("هذه خزينة نقدية وليست حسابًا بنكيًا.");
-    const box: Cashbox = { ...b, kind: "bank", name: b.name.trim(), methods: [...new Set(b.methods ?? [])] };
+    const box: Cashbox = {
+      ...b,
+      kind: "bank",
+      name: b.name.trim(),
+      methods: [...new Set(b.methods ?? [])],
+    };
     return { ...db, cashboxes: upsert(db.cashboxes, box) };
   }),
-  importBankStatement: op<{ id: string; input: BankStatementInput }>("bank", (db, { id, input }, ctx) => {
-    const bank = db.cashboxes.find((b) => b.id === input.boxId);
-    if (!bank || bank.kind !== "bank") fail("اختر الحساب البنكي.");
-    if (!input.lines?.length) fail("الكشف بلا حركات.");
-    if (input.lines.length > 2000) fail("الكشف كبير جدًا — قسّمه على أكثر من ملف (٢٠٠٠ حركة كحد أقصى).");
-    const st: BankStatement = {
-      ...input,
-      id,
-      number: nextNumber(
-        db.bankStatements.map((x) => x.number),
-        "BST",
-        input.to,
-      ),
-      lines: input.lines.map((l, i) => ({
-        id: `${id}-${i}`,
-        date: l.date,
-        description: String(l.description ?? "").slice(0, 300),
-        reference: l.reference ? String(l.reference).slice(0, 80) : undefined,
-        amount: round2(Number(l.amount) || 0),
-        balance: l.balance === undefined || l.balance === null ? undefined : round2(Number(l.balance)),
-      })),
-      importedAt: ctx.now,
-      importedBy: ctx.actor.name,
-      status: "open",
-    };
-    return withAutoMatch({ ...db, bankStatements: [...db.bankStatements, st] }, id);
-  }),
-  autoMatchBankStatement: op<{ id: string }>("bank", (db, { id }) => withAutoMatch(db, id)),
-  matchBankLine: op<{ statementId: string; lineId: string; bookIds: string[] }>("bank", (db, a) =>
-    updateBankLine(db, a.statementId, a.lineId, (l) => ({ ...l, matched: [...new Set(a.bookIds)].slice(0, 50) })),
-  ),
-  unmatchBankLine: op<{ statementId: string; lineId: string }>("bank", (db, a) =>
-    updateBankLine(db, a.statementId, a.lineId, (l) => ({ ...l, matched: undefined, adjustmentTxId: undefined })),
-  ),
-  addBankAdjustment: op<{ statementId: string; lineId: string; category: string; department: string; description: string }>(
+  importBankStatement: op<{ id: string; input: BankStatementInput }>(
     "bank",
-    (db, a, ctx) => {
-      const st = db.bankStatements.find((s) => s.id === a.statementId);
-      const line = st?.lines.find((l) => l.id === a.lineId);
-      if (!st || !line) fail("الحركة غير موجودة.");
-      if (line!.matched?.length || line!.adjustmentTxId) fail("هذه الحركة مطابقة بالفعل.");
-      const out = line!.amount < 0;
-      if (out) {
-        requireDirectSpender(ctx);
-        if (!a.category) fail("اختر بند المصروف.");
-      }
-      const txId = `bnk-${line!.id}`;
-      const tx: Transaction = {
-        id: txId,
-        date: line!.date,
-        department: a.department || GENERAL_DEPT_ID,
-        kind: out ? "out" : "in",
-        description: (a.description || line!.description).trim().slice(0, 300),
-        amount: Math.abs(line!.amount),
-        receiptId: nextReceiptId(db, out ? "BNK" : "BNI", line!.date),
-        source: out ? "expense" : "manual",
-        ...txBase(db, st!.boxId, ctx),
-        method: "transfer",
-        ...(out ? { category: a.category } : {}),
+    (db, { id, input }, ctx) => {
+      const bank = db.cashboxes.find((b) => b.id === input.boxId);
+      if (!bank || bank.kind !== "bank") fail("اختر الحساب البنكي.");
+      if (!input.lines?.length) fail("الكشف بلا حركات.");
+      if (input.lines.length > 2000)
+        fail("الكشف كبير جدًا — قسّمه على أكثر من ملف (٢٠٠٠ حركة كحد أقصى).");
+      const st: BankStatement = {
+        ...input,
+        id,
+        number: nextNumber(
+          db.bankStatements.map((x) => x.number),
+          "BST",
+          input.to,
+        ),
+        lines: input.lines.map((l, i) => ({
+          id: `${id}-${i}`,
+          date: l.date,
+          description: String(l.description ?? "").slice(0, 300),
+          reference: l.reference ? String(l.reference).slice(0, 80) : undefined,
+          amount: round2(Number(l.amount) || 0),
+          balance:
+            l.balance === undefined || l.balance === null ? undefined : round2(Number(l.balance)),
+        })),
+        importedAt: ctx.now,
+        importedBy: ctx.actor.name,
+        status: "open",
       };
-      const next = { ...db, transactions: [...db.transactions.filter((t) => t.id !== txId), tx] };
-      return updateBankLine(next, a.statementId, a.lineId, (l) => ({ ...l, adjustmentTxId: txId }));
+      return withAutoMatch({ ...db, bankStatements: [...db.bankStatements, st] }, id);
     },
   ),
-  setBankStatementStatus: op<{ id: string; status: "open" | "reconciled" }>("bank", (db, a, ctx) => ({
-    ...db,
-    bankStatements: db.bankStatements.map((s) =>
-      s.id === a.id
-        ? {
-            ...s,
-            status: a.status,
-            reconciledAt: a.status === "reconciled" ? ctx.now : undefined,
-            reconciledBy: a.status === "reconciled" ? ctx.actor.name : undefined,
-          }
-        : s,
-    ),
-  })),
+  autoMatchBankStatement: op<{ id: string }>("bank", (db, { id }) => withAutoMatch(db, id)),
+  matchBankLine: op<{ statementId: string; lineId: string; bookIds: string[] }>("bank", (db, a) =>
+    updateBankLine(db, a.statementId, a.lineId, (l) => ({
+      ...l,
+      matched: [...new Set(a.bookIds)].slice(0, 50),
+    })),
+  ),
+  unmatchBankLine: op<{ statementId: string; lineId: string }>("bank", (db, a) =>
+    updateBankLine(db, a.statementId, a.lineId, (l) => ({
+      ...l,
+      matched: undefined,
+      adjustmentTxId: undefined,
+    })),
+  ),
+  addBankAdjustment: op<{
+    statementId: string;
+    lineId: string;
+    category: string;
+    department: string;
+    description: string;
+  }>("bank", (db, a, ctx) => {
+    const st = db.bankStatements.find((s) => s.id === a.statementId);
+    const line = st?.lines.find((l) => l.id === a.lineId);
+    if (!st || !line) fail("الحركة غير موجودة.");
+    if (line!.matched?.length || line!.adjustmentTxId) fail("هذه الحركة مطابقة بالفعل.");
+    const out = line!.amount < 0;
+    if (out) {
+      requireDirectSpender(ctx);
+      if (!a.category) fail("اختر بند المصروف.");
+    }
+    const txId = `bnk-${line!.id}`;
+    const tx: Transaction = {
+      id: txId,
+      date: line!.date,
+      department: a.department || GENERAL_DEPT_ID,
+      kind: out ? "out" : "in",
+      description: (a.description || line!.description).trim().slice(0, 300),
+      amount: Math.abs(line!.amount),
+      receiptId: nextReceiptId(db, out ? "BNK" : "BNI", line!.date),
+      source: out ? "expense" : "manual",
+      ...txBase(db, st!.boxId, ctx),
+      method: "transfer",
+      ...(out ? { category: a.category } : {}),
+    };
+    const next = { ...db, transactions: [...db.transactions.filter((t) => t.id !== txId), tx] };
+    return updateBankLine(next, a.statementId, a.lineId, (l) => ({ ...l, adjustmentTxId: txId }));
+  }),
+  setBankStatementStatus: op<{ id: string; status: "open" | "reconciled" }>(
+    "bank",
+    (db, a, ctx) => ({
+      ...db,
+      bankStatements: db.bankStatements.map((s) =>
+        s.id === a.id
+          ? {
+              ...s,
+              status: a.status,
+              reconciledAt: a.status === "reconciled" ? ctx.now : undefined,
+              reconciledBy: a.status === "reconciled" ? ctx.actor.name : undefined,
+            }
+          : s,
+      ),
+    }),
+  ),
   deleteBankStatement: op<{ id: string }>("bank", (db, { id }) => ({
     ...db,
     bankStatements: db.bankStatements.filter((s) => s.id !== id),
@@ -2473,7 +2798,8 @@ export const OPS = {
       ...a,
       name: a.name.trim(),
       creditLimit: a.creditLimit && a.creditLimit > 0 ? round2(a.creditLimit) : undefined,
-      termsDays: a.termsDays && a.termsDays > 0 ? Math.min(365, Math.floor(a.termsDays)) : undefined,
+      termsDays:
+        a.termsDays && a.termsDays > 0 ? Math.min(365, Math.floor(a.termsDays)) : undefined,
       createdAt: existing?.createdAt ?? ctx.now,
     };
     return { ...db, creditAccounts: upsert(db.creditAccounts, acct) };
@@ -2485,99 +2811,121 @@ export const OPS = {
       fail("على الحساب حركات — أوقفه بدل حذفه.");
     return { ...db, creditAccounts: db.creditAccounts.filter((a) => a.id !== id) };
   }),
-  saveCreditCharge: op<{ id: string; input: Omit<CreditCharge, "id" | "number" | "createdAt" | "by"> }>(
-    "receivables",
-    (db, { id, input }, ctx) => {
-      positive(input.amount);
-      const acct = db.creditAccounts.find((a) => a.id === input.accountId);
-      if (!acct) fail("اختر الحساب.");
-      if (!input.description?.trim()) fail("اكتب بيان المديونية.");
-      const problem = installmentProblem(input.amount, input.installments, input.date);
-      if (problem) fail(problem);
-      const existing = db.creditCharges.find((c) => c.id === id);
-      const charge: CreditCharge = {
-        ...input,
-        id,
-        amount: round2(input.amount),
-        description: input.description.trim(),
-        department: input.department || GENERAL_DEPT_ID,
-        number: existing?.number ?? nextNumber(db.creditCharges.map((c) => c.number), "DBT", input.date),
-        createdAt: existing?.createdAt ?? ctx.now,
-        by: existing?.by ?? ctx.actor.name,
-      };
-      return { ...db, creditCharges: upsert(db.creditCharges, charge) };
-    },
-  ),
+  saveCreditCharge: op<{
+    id: string;
+    input: Omit<CreditCharge, "id" | "number" | "createdAt" | "by">;
+  }>("receivables", (db, { id, input }, ctx) => {
+    positive(input.amount);
+    const acct = db.creditAccounts.find((a) => a.id === input.accountId);
+    if (!acct) fail("اختر الحساب.");
+    if (!input.description?.trim()) fail("اكتب بيان المديونية.");
+    const problem = installmentProblem(input.amount, input.installments, input.date);
+    if (problem) fail(problem);
+    const existing = db.creditCharges.find((c) => c.id === id);
+    const charge: CreditCharge = {
+      ...input,
+      id,
+      amount: round2(input.amount),
+      description: input.description.trim(),
+      department: input.department || GENERAL_DEPT_ID,
+      number:
+        existing?.number ??
+        nextNumber(
+          db.creditCharges.map((c) => c.number),
+          "DBT",
+          input.date,
+        ),
+      createdAt: existing?.createdAt ?? ctx.now,
+      by: existing?.by ?? ctx.actor.name,
+    };
+    return { ...db, creditCharges: upsert(db.creditCharges, charge) };
+  }),
   deleteCreditCharge: op<{ id: string }>("receivables", (db, { id }) => ({
     ...db,
     creditCharges: db.creditCharges.filter((c) => c.id !== id),
   })),
-  collectCredit: op<{ id: string; accountId: string; date: string; amount: number; boxId: string; method: string; note?: string | undefined }>(
-    "receivables",
-    (db, a, ctx) => {
-      positive(a.amount);
-      const acct = db.creditAccounts.find((x) => x.id === a.accountId);
-      if (!acct) fail("الحساب غير موجود.");
-      requireBox(db, a.boxId || MAIN_BOX_ID);
-      const bal = accountSummary(db, acct!, a.date).balance;
-      if (a.amount > bal + 0.001) fail(`رصيد الحساب ${bal} ج.م فقط.`);
-      const tx: Transaction = {
-        id: a.id,
-        date: a.date,
-        department: GENERAL_DEPT_ID,
-        kind: "in",
-        description: `تحصيل من ${acct!.name}${a.note?.trim() ? ` — ${a.note.trim()}` : ""}`,
-        amount: round2(a.amount),
-        receiptId: nextReceiptId(db, "COL", a.date),
-        source: "collection",
-        ref: acct!.id,
-        ...txBase(db, a.boxId, ctx),
-        method: a.method || "cash",
-        paidTo: acct!.name,
-      };
-      return { ...db, transactions: [...db.transactions, tx] };
-    },
-  ),
+  collectCredit: op<{
+    id: string;
+    accountId: string;
+    date: string;
+    amount: number;
+    boxId: string;
+    method: string;
+    note?: string | undefined;
+  }>("receivables", (db, a, ctx) => {
+    positive(a.amount);
+    const acct = db.creditAccounts.find((x) => x.id === a.accountId);
+    if (!acct) fail("الحساب غير موجود.");
+    requireBox(db, a.boxId || MAIN_BOX_ID);
+    const bal = accountSummary(db, acct!, a.date).balance;
+    if (a.amount > bal + 0.001) fail(`رصيد الحساب ${bal} ج.م فقط.`);
+    const tx: Transaction = {
+      id: a.id,
+      date: a.date,
+      department: GENERAL_DEPT_ID,
+      kind: "in",
+      description: `تحصيل من ${acct!.name}${a.note?.trim() ? ` — ${a.note.trim()}` : ""}`,
+      amount: round2(a.amount),
+      receiptId: nextReceiptId(db, "COL", a.date),
+      source: "collection",
+      ref: acct!.id,
+      ...txBase(db, a.boxId, ctx),
+      method: a.method || "cash",
+      paidTo: acct!.name,
+    };
+    return { ...db, transactions: [...db.transactions, tx] };
+  }),
   deleteCreditCollection: op<{ id: string }>("receivables", (db, { id }) => ({
     ...db,
     transactions: db.transactions.filter((t) => !(t.id === id && t.source === "collection")),
   })),
 
   /* ---------- Manual journal entries & chart of accounts ---------- */
-  saveJournalEntry: op<{ id: string; input: Omit<ManualJournalEntry, "id" | "number" | "createdAt" | "createdBy"> }>(
-    "accounting",
-    (db, { id, input }, ctx) => {
-      const existing = db.journalEntries.find((e) => e.id === id);
-      const entry = checkJournalEntry(db, {
-        ...input,
-        id,
-        number: existing?.number ?? nextNumber(db.journalEntries.map((e) => e.number), "JV", input.date),
-        createdAt: existing?.createdAt ?? ctx.now,
-        createdBy: existing?.createdBy ?? ctx.actor.name,
-      });
-      return { ...db, journalEntries: upsert(db.journalEntries, entry) };
-    },
-  ),
+  saveJournalEntry: op<{
+    id: string;
+    input: Omit<ManualJournalEntry, "id" | "number" | "createdAt" | "createdBy">;
+  }>("accounting", (db, { id, input }, ctx) => {
+    const existing = db.journalEntries.find((e) => e.id === id);
+    const entry = checkJournalEntry(db, {
+      ...input,
+      id,
+      number:
+        existing?.number ??
+        nextNumber(
+          db.journalEntries.map((e) => e.number),
+          "JV",
+          input.date,
+        ),
+      createdAt: existing?.createdAt ?? ctx.now,
+      createdBy: existing?.createdBy ?? ctx.actor.name,
+    });
+    return { ...db, journalEntries: upsert(db.journalEntries, entry) };
+  }),
   deleteJournalEntry: op<{ id: string }>("accounting", (db, { id }) => ({
     ...db,
     journalEntries: db.journalEntries.filter((e) => e.id !== id),
   })),
-  saveCustomAccount: op<{ code?: string | undefined; name: string; group: string }>("accounting", (db, a) => {
-    if (!a.name?.trim()) fail("اكتب اسم الحساب.");
-    if (!GROUPS[a.group]) fail("اختر المجموعة الرئيسية للحساب.");
-    if (isControlled(a.group)) fail("هذه المجموعة تُدار من صفحاتها (الخزائن، البنوك، التأمين، الآجل، الموردين).");
-    const existing = a.code ? db.customAccounts.find((c) => c.code === a.code) : undefined;
-    let code = existing?.code;
-    if (!code) {
-      let n = db.customAccounts.filter((c) => c.group === a.group).length + 1;
-      while (db.customAccounts.some((c) => c.code === `${a.group}-c${n}`)) n++;
-      code = `${a.group}-c${n}`;
-    }
-    const acct: CustomAccount = { code, name: a.name.trim(), group: existing?.group ?? a.group };
-    return { ...db, customAccounts: [...db.customAccounts.filter((c) => c.code !== code), acct] };
-  }),
+  saveCustomAccount: op<{ code?: string | undefined; name: string; group: string }>(
+    "accounting",
+    (db, a) => {
+      if (!a.name?.trim()) fail("اكتب اسم الحساب.");
+      if (!GROUPS[a.group]) fail("اختر المجموعة الرئيسية للحساب.");
+      if (isControlled(a.group))
+        fail("هذه المجموعة تُدار من صفحاتها (الخزائن، البنوك، التأمين، الآجل، الموردين).");
+      const existing = a.code ? db.customAccounts.find((c) => c.code === a.code) : undefined;
+      let code = existing?.code;
+      if (!code) {
+        let n = db.customAccounts.filter((c) => c.group === a.group).length + 1;
+        while (db.customAccounts.some((c) => c.code === `${a.group}-c${n}`)) n++;
+        code = `${a.group}-c${n}`;
+      }
+      const acct: CustomAccount = { code, name: a.name.trim(), group: existing?.group ?? a.group };
+      return { ...db, customAccounts: [...db.customAccounts.filter((c) => c.code !== code), acct] };
+    },
+  ),
   deleteCustomAccount: op<{ code: string }>("accounting", (db, { code }) => {
-    if (db.journalEntries.some((e) => e.lines.some((l) => l.account === code))) fail("الحساب مستخدم في قيود — لا يمكن حذفه.");
+    if (db.journalEntries.some((e) => e.lines.some((l) => l.account === code)))
+      fail("الحساب مستخدم في قيود — لا يمكن حذفه.");
     return { ...db, customAccounts: db.customAccounts.filter((c) => c.code !== code) };
   }),
 
@@ -2585,11 +2933,20 @@ export const OPS = {
   saveBudget: op<Budget>("costCenters", (db, b) => {
     if (!(b.year >= 2000 && b.year <= 2100)) fail("السنة غير صحيحة.");
     if (!db.departments.some((d) => d.id === b.department)) fail("القسم غير موجود.");
-    const clean = (xs: number[]) => Array.from({ length: 12 }, (_, i) => round2(Math.max(0, Number(xs?.[i]) || 0)));
-    const budget: Budget = { year: b.year, department: b.department, revenue: clean(b.revenue), expense: clean(b.expense) };
+    const clean = (xs: number[]) =>
+      Array.from({ length: 12 }, (_, i) => round2(Math.max(0, Number(xs?.[i]) || 0)));
+    const budget: Budget = {
+      year: b.year,
+      department: b.department,
+      revenue: clean(b.revenue),
+      expense: clean(b.expense),
+    };
     return {
       ...db,
-      budgets: [...db.budgets.filter((x) => !(x.year === b.year && x.department === b.department)), budget],
+      budgets: [
+        ...db.budgets.filter((x) => !(x.year === b.year && x.department === b.department)),
+        budget,
+      ],
     };
   }),
 
@@ -2621,11 +2978,15 @@ export const OPS = {
     medicalDevices: db.medicalDevices.filter((d) => d.id !== id),
     deviceLogs: db.deviceLogs.filter((l) => l.deviceId !== id),
   })),
-  setDeviceStatus: op<{ id: string; status: DeviceStatus }>("devices", (db, { id, status }) => {
-    const d = db.medicalDevices.find((x) => x.id === id);
-    if (!d) fail("الجهاز غير موجود.");
-    return { ...db, medicalDevices: upsert(db.medicalDevices, { ...d!, status }) };
-  }, "add"),
+  setDeviceStatus: op<{ id: string; status: DeviceStatus }>(
+    "devices",
+    (db, { id, status }) => {
+      const d = db.medicalDevices.find((x) => x.id === id);
+      if (!d) fail("الجهاز غير موجود.");
+      return { ...db, medicalDevices: upsert(db.medicalDevices, { ...d!, status }) };
+    },
+    "add",
+  ),
   saveDeviceLog: op<DeviceLog>("devices", (db, l, ctx) => {
     const device = db.medicalDevices.find((d) => d.id === l.deviceId);
     if (!device) fail("الجهاز غير موجود.");
@@ -2645,11 +3006,14 @@ export const OPS = {
       createdAt: existing?.createdAt ?? ctx.now,
       recordedBy: existing?.recordedBy ?? ctx.actor.name,
     };
-    const status = l.statusAfter ?? (l.kind === "calibration" && l.result === "fail" ? "out" : undefined);
+    const status =
+      l.statusAfter ?? (l.kind === "calibration" && l.result === "fail" ? "out" : undefined);
     return {
       ...db,
       deviceLogs: upsert(db.deviceLogs, log),
-      medicalDevices: status ? upsert(db.medicalDevices, { ...device!, status }) : db.medicalDevices,
+      medicalDevices: status
+        ? upsert(db.medicalDevices, { ...device!, status })
+        : db.medicalDevices,
     };
   }),
   deleteDeviceLog: op<{ id: string }>("devices", (db, { id }) => ({
@@ -2659,7 +3023,8 @@ export const OPS = {
   saveCalibrationGuide: op<CalibrationGuide>("devices", (db, g, ctx) => {
     if (!db.departments.some((x) => x.id === g.department)) fail("اختر القسم.");
     if (!g.title?.trim()) fail("اكتب عنوان الدليل.");
-    if (!g.fileId && !g.steps?.some((x) => x.trim())) fail("اكتب خطوات المعايرة أو ارفع ملف الدليل.");
+    if (!g.fileId && !g.steps?.some((x) => x.trim()))
+      fail("اكتب خطوات المعايرة أو ارفع ملف الدليل.");
     const clean = (xs: string[] | undefined) => (xs ?? []).map((x) => x.trim()).filter(Boolean);
     const existing = db.calibrationGuides.find((x) => x.id === g.id);
     const guide: CalibrationGuide = {
@@ -2701,7 +3066,13 @@ export const OPS = {
     if (existing && existing.status !== "sent") fail("السركي اتستلم — لا يمكن تعديله.");
     const handover: FileHandover = {
       id: h.id,
-      number: existing?.number ?? nextNumber(db.fileHandovers.map((x) => x.number), "HND", h.date),
+      number:
+        existing?.number ??
+        nextNumber(
+          db.fileHandovers.map((x) => x.number),
+          "HND",
+          h.date,
+        ),
       date: h.date,
       time: /^\d{2}:\d{2}$/.test(h.time) ? h.time : "00:00",
       fromDept: h.fromDept,
@@ -2716,33 +3087,37 @@ export const OPS = {
     };
     return { ...db, fileHandovers: upsert(db.fileHandovers, handover) };
   }),
-  receiveFileHandover: op<{ id: string; received: boolean[]; receivedBy: string; note?: string; reject?: boolean }>(
-    "fileHandover",
-    (db, { id, received, receivedBy, note, reject }, ctx) => {
-      const h = db.fileHandovers.find((x) => x.id === id);
-      if (!h) fail("السركي غير موجود.");
-      if (h!.status !== "sent") fail("السركي اتستلم قبل كده.");
-      if (!receivedBy?.trim()) fail("اكتب اسم المستلم.");
-      if (reject && !note?.trim()) fail("اكتب سبب رفض الاستلام.");
-      const items = h!.items.map((it, i) => ({ ...it, received: !reject && !!received[i] }));
-      const status = receiveStatus(items, !!reject);
-      if (status !== "received" && !note?.trim()) fail("اكتب ملاحظة بالملفات الناقصة أو سبب الرفض.");
-      const next: FileHandover = {
-        ...h!,
-        items,
-        status,
-        receivedBy: receivedBy.trim(),
-        receivedById: ctx.actor.id,
-        receivedAt: ctx.now,
-        receiveNote: note?.trim() || undefined,
-      };
-      return { ...db, fileHandovers: upsert(db.fileHandovers, next) };
-    },
-  ),
+  receiveFileHandover: op<{
+    id: string;
+    received: boolean[];
+    receivedBy: string;
+    note?: string;
+    reject?: boolean;
+  }>("fileHandover", (db, { id, received, receivedBy, note, reject }, ctx) => {
+    const h = db.fileHandovers.find((x) => x.id === id);
+    if (!h) fail("السركي غير موجود.");
+    if (h!.status !== "sent") fail("السركي اتستلم قبل كده.");
+    if (!receivedBy?.trim()) fail("اكتب اسم المستلم.");
+    if (reject && !note?.trim()) fail("اكتب سبب رفض الاستلام.");
+    const items = h!.items.map((it, i) => ({ ...it, received: !reject && !!received[i] }));
+    const status = receiveStatus(items, !!reject);
+    if (status !== "received" && !note?.trim()) fail("اكتب ملاحظة بالملفات الناقصة أو سبب الرفض.");
+    const next: FileHandover = {
+      ...h!,
+      items,
+      status,
+      receivedBy: receivedBy.trim(),
+      receivedById: ctx.actor.id,
+      receivedAt: ctx.now,
+      receiveNote: note?.trim() || undefined,
+    };
+    return { ...db, fileHandovers: upsert(db.fileHandovers, next) };
+  }),
   deleteFileHandover: op<{ id: string }>("fileHandover", (db, { id }, ctx) => {
     const h = db.fileHandovers.find((x) => x.id === id);
     if (!h) return db;
-    if (h.status !== "sent" && ctx.actor.role !== "admin") fail("السركي المستلم لا يُحذف — مستند رسمي.");
+    if (h.status !== "sent" && ctx.actor.role !== "admin")
+      fail("السركي المستلم لا يُحذف — مستند رسمي.");
     return { ...db, fileHandovers: db.fileHandovers.filter((x) => x.id !== id) };
   }),
 
@@ -2750,7 +3125,8 @@ export const OPS = {
   saveFiscalBudget: op<FiscalBudget>("costCenters", (db, b, ctx) => {
     if (!(b.year >= 2000 && b.year <= 2100)) fail("السنة غير صحيحة.");
     const existing = db.fiscalBudgets.find((x) => x.year === b.year);
-    if (existing?.status === "approved") fail("موازنة السنة دي معتمدة — ألغِ الاعتماد الأول عشان تعدّلها.");
+    if (existing?.status === "approved")
+      fail("موازنة السنة دي معتمدة — ألغِ الاعتماد الأول عشان تعدّلها.");
     const lines: FiscalBudgetLine[] = (b.lines ?? [])
       .filter((l) => l.label?.trim())
       .map((l) => ({
@@ -2774,16 +3150,19 @@ export const OPS = {
     };
     return { ...db, fiscalBudgets: [...db.fiscalBudgets.filter((x) => x.year !== b.year), budget] };
   }),
-  approveFiscalBudget: op<{ year: number; approve: boolean }>("costCenters", (db, { year, approve }, ctx) => {
-    if (!canSpendDirectly(ctx.actor)) fail("اعتماد الموازنة للمدير المالي أو مدير المستشفى فقط.");
-    const b = db.fiscalBudgets.find((x) => x.year === year);
-    if (!b) fail("مفيش موازنة محفوظة للسنة دي.");
-    if (approve && !b!.lines.length) fail("الموازنة فاضية — أضف البنود الأول.");
-    const next: FiscalBudget = approve
-      ? { ...b!, status: "approved", approvedBy: ctx.actor.name, approvedAt: ctx.now }
-      : { ...b!, status: "draft", approvedBy: undefined, approvedAt: undefined };
-    return { ...db, fiscalBudgets: [...db.fiscalBudgets.filter((x) => x.year !== year), next] };
-  }),
+  approveFiscalBudget: op<{ year: number; approve: boolean }>(
+    "costCenters",
+    (db, { year, approve }, ctx) => {
+      if (!canSpendDirectly(ctx.actor)) fail("اعتماد الموازنة للمدير المالي أو مدير المستشفى فقط.");
+      const b = db.fiscalBudgets.find((x) => x.year === year);
+      if (!b) fail("مفيش موازنة محفوظة للسنة دي.");
+      if (approve && !b!.lines.length) fail("الموازنة فاضية — أضف البنود الأول.");
+      const next: FiscalBudget = approve
+        ? { ...b!, status: "approved", approvedBy: ctx.actor.name, approvedAt: ctx.now }
+        : { ...b!, status: "draft", approvedBy: undefined, approvedAt: undefined };
+      return { ...db, fiscalBudgets: [...db.fiscalBudgets.filter((x) => x.year !== year), next] };
+    },
+  ),
   deleteFiscalBudget: op<{ year: number }>("costCenters", (db, { year }) => {
     const b = db.fiscalBudgets.find((x) => x.year === year);
     if (b?.status === "approved") fail("لا يمكن حذف موازنة معتمدة.");
@@ -2792,14 +3171,31 @@ export const OPS = {
 
   /* ---------- Profit distribution policy ---------- */
   saveProfitPolicy: op<ProfitPolicy>("reports", (db, p, ctx) => {
-    if (!canSpendDirectly(ctx.actor)) fail("سياسة توزيع الأرباح للمدير المالي أو مدير المستشفى فقط.");
+    if (!canSpendDirectly(ctx.actor))
+      fail("سياسة توزيع الأرباح للمدير المالي أو مدير المستشفى فقط.");
     if (!(p.year >= 2000 && p.year <= 2100)) fail("السنة غير صحيحة.");
-    const partners = (p.partners ?? []).map((x) => ({ name: x.name?.trim() ?? "", pct: round2(Number(x.pct) || 0) }));
-    const clean = { ...p, partners, taxPct: round2(Number(p.taxPct) || 0), reservePct: round2(Number(p.reservePct) || 0) };
+    const partners = (p.partners ?? []).map((x) => ({
+      name: x.name?.trim() ?? "",
+      pct: round2(Number(x.pct) || 0),
+    }));
+    const clean = {
+      ...p,
+      partners,
+      taxPct: round2(Number(p.taxPct) || 0),
+      reservePct: round2(Number(p.reservePct) || 0),
+    };
     const problem = policyProblem(clean);
     if (problem) fail(problem);
-    const policy: ProfitPolicy = { ...clean, notes: p.notes?.trim() || undefined, updatedAt: ctx.now, by: ctx.actor.name };
-    return { ...db, profitPolicies: [...db.profitPolicies.filter((x) => x.year !== p.year), policy] };
+    const policy: ProfitPolicy = {
+      ...clean,
+      notes: p.notes?.trim() || undefined,
+      updatedAt: ctx.now,
+      by: ctx.actor.name,
+    };
+    return {
+      ...db,
+      profitPolicies: [...db.profitPolicies.filter((x) => x.year !== p.year), policy],
+    };
   }),
 
   /* ---------- Branches & currencies ---------- */
@@ -2809,7 +3205,8 @@ export const OPS = {
   }),
   deleteBranch: op<{ id: string }>("settings", (db, { id }) => {
     if (id === MAIN_BRANCH_ID) fail("الفرع الرئيسي لا يُحذف.");
-    if (db.cashboxes.some((c) => c.branchId === id)) fail("في خزائن أو حسابات بنكية تابعة للفرع — انقلها أولًا.");
+    if (db.cashboxes.some((c) => c.branchId === id))
+      fail("في خزائن أو حسابات بنكية تابعة للفرع — انقلها أولًا.");
     return { ...db, branches: db.branches.filter((b) => b.id !== id) };
   }),
   saveCurrencies: op<{ currencies: Currency[] }>("settings", (db, { currencies }) => {
@@ -2820,7 +3217,11 @@ export const OPS = {
       if (seen.has(code)) fail(`العملة ${code} مكررة.`);
       seen.add(code);
       if (!c.name.trim()) fail("اكتب اسم العملة.");
-      return { code, name: c.name.trim(), rate: round2(Math.max(0, Number(c.rate) || 0) * 100) / 100 };
+      return {
+        code,
+        name: c.name.trim(),
+        rate: round2(Math.max(0, Number(c.rate) || 0) * 100) / 100,
+      };
     });
     return { ...db, settings: { ...db.settings, currencies: list } };
   }),
@@ -2847,8 +3248,12 @@ export const OPS = {
   }),
   saveContract: op<{ id: string; input: ContractInput }>("hr", (db, { id, input }, ctx) => {
     const existing = db.contracts.find((c) => c.id === id);
-    if (existing && existing.status !== "draft") fail("العقد موقَّع؛ لا يمكن تعديله. حرر عقدًا جديدًا أو جدد العقد.");
-    const problem = contractProblem(input, db.employees.find((e) => e.id === input.employeeId));
+    if (existing && existing.status !== "draft")
+      fail("العقد موقَّع؛ لا يمكن تعديله. حرر عقدًا جديدًا أو جدد العقد.");
+    const problem = contractProblem(
+      input,
+      db.employees.find((e) => e.id === input.employeeId),
+    );
     if (problem) fail(problem);
     const contract: EmploymentContract = {
       ...input,
@@ -2865,47 +3270,60 @@ export const OPS = {
     return { ...db, contracts: upsert(db.contracts, contract) };
   }),
   // Contracts are signed on paper with a pen; this records it (an uploaded scan is optional).
-  signContract: op<{ id: string; via: "paper" | "scan"; signedAt: string }>("hr", (db, { id, via, signedAt }) => {
-    const c = db.contracts.find((x) => x.id === id)!;
-    if (!c) fail("العقد غير موجود.");
-    if (c.status !== "draft") fail("العقد موقَّع بالفعل.");
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(signedAt)) fail("اكتب تاريخ التوقيع.");
-    if (signedAt < c.date) fail("تاريخ التوقيع قبل تاريخ تحرير العقد.");
-    // Signing a new contract ends any earlier signed contract of the same person, and the
-    // signed terms become the employee's job, department and salary used by payroll.
-    return {
-      ...db,
-      employees: db.employees.map((e) =>
-        e.id === c.employeeId
-          ? {
-              ...e,
-              jobTitle: c.jobTitle,
-              department: c.department,
-              hireDate: e.hireDate || c.startDate,
-              fixedSalary: c.basicSalary,
-              variableSalary: c.allowances,
-            }
-          : e,
-      ),
-      contracts: db.contracts.map((x) =>
-        x.id === id
-          ? { ...x, status: "signed" as const, signedVia: via, signedAt }
-          : x.employeeId === c.employeeId && x.status === "signed"
-            ? { ...x, status: "ended" as const, endedOn: signedAt, endReason: `استُبدل بالعقد ${c.number}` }
-            : x,
-      ),
-    };
-  }),
-  endContract: op<{ id: string; endedOn: string; reason: string }>("hr", (db, { id, endedOn, reason }) => {
-    const c = db.contracts.find((x) => x.id === id)!;
-    if (!c || c.status !== "signed") fail("يمكن إنهاء العقود الموقَّعة فقط.");
-    if (!reason.trim()) fail("اكتب سبب إنهاء العقد.");
-    if (endedOn < c.startDate) fail("تاريخ الإنهاء قبل بداية العقد.");
-    return {
-      ...db,
-      contracts: db.contracts.map((x) => (x.id === id ? { ...x, status: "ended" as const, endedOn, endReason: reason.trim() } : x)),
-    };
-  }),
+  signContract: op<{ id: string; via: "paper" | "scan"; signedAt: string }>(
+    "hr",
+    (db, { id, via, signedAt }) => {
+      const c = db.contracts.find((x) => x.id === id)!;
+      if (!c) fail("العقد غير موجود.");
+      if (c.status !== "draft") fail("العقد موقَّع بالفعل.");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(signedAt)) fail("اكتب تاريخ التوقيع.");
+      if (signedAt < c.date) fail("تاريخ التوقيع قبل تاريخ تحرير العقد.");
+      // Signing a new contract ends any earlier signed contract of the same person, and the
+      // signed terms become the employee's job, department and salary used by payroll.
+      return {
+        ...db,
+        employees: db.employees.map((e) =>
+          e.id === c.employeeId
+            ? {
+                ...e,
+                jobTitle: c.jobTitle,
+                department: c.department,
+                hireDate: e.hireDate || c.startDate,
+                fixedSalary: c.basicSalary,
+                variableSalary: c.allowances,
+              }
+            : e,
+        ),
+        contracts: db.contracts.map((x) =>
+          x.id === id
+            ? { ...x, status: "signed" as const, signedVia: via, signedAt }
+            : x.employeeId === c.employeeId && x.status === "signed"
+              ? {
+                  ...x,
+                  status: "ended" as const,
+                  endedOn: signedAt,
+                  endReason: `استُبدل بالعقد ${c.number}`,
+                }
+              : x,
+        ),
+      };
+    },
+  ),
+  endContract: op<{ id: string; endedOn: string; reason: string }>(
+    "hr",
+    (db, { id, endedOn, reason }) => {
+      const c = db.contracts.find((x) => x.id === id)!;
+      if (!c || c.status !== "signed") fail("يمكن إنهاء العقود الموقَّعة فقط.");
+      if (!reason.trim()) fail("اكتب سبب إنهاء العقد.");
+      if (endedOn < c.startDate) fail("تاريخ الإنهاء قبل بداية العقد.");
+      return {
+        ...db,
+        contracts: db.contracts.map((x) =>
+          x.id === id ? { ...x, status: "ended" as const, endedOn, endReason: reason.trim() } : x,
+        ),
+      };
+    },
+  ),
   deleteContract: op<{ id: string }>("hr", (db, { id }) => {
     const c = db.contracts.find((x) => x.id === id);
     if (c && c.status !== "draft") fail("لا يمكن حذف عقد موقَّع؛ يمكن إنهاؤه فقط.");
@@ -2915,25 +3333,51 @@ export const OPS = {
   /* ----- Inpatient accounts (حساب المريض المقيم) ----- */
   openAdmission: op<{
     id: string;
-    input: Pick<Admission, "date" | "patientName" | "patientPhone" | "patientId" | "patientMrn" | "ward" | "room" | "doctorId" | "payer" | "roomRate" | "supervisionRate" | "notes">;
+    input: Pick<
+      Admission,
+      | "date"
+      | "patientName"
+      | "patientPhone"
+      | "patientId"
+      | "patientMrn"
+      | "ward"
+      | "room"
+      | "doctorId"
+      | "payer"
+      | "roomRate"
+      | "supervisionRate"
+      | "notes"
+    >;
   }>(
     "billing",
     (db, { id, input }, ctx) => {
       if (db.admissions.some((a) => a.id === id)) fail("الحساب موجود بالفعل.");
       if (!input.patientName?.trim()) fail("اكتب اسم المريض.");
       if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) fail("حدد تاريخ الدخول.");
-      if (!db.departments.some((d) => d.id === input.ward)) fail("اختر القسم الذي يقيم فيه المريض.");
-      if (!(Number(input.roomRate) >= 0) || !(Number(input.supervisionRate) >= 0)) fail("أسعار الإقامة لا تكون بالسالب.");
-      if (input.patientId && db.admissions.some((a) => a.patientId === input.patientId && a.status === "open"))
+      if (!db.departments.some((d) => d.id === input.ward))
+        fail("اختر القسم الذي يقيم فيه المريض.");
+      if (!(Number(input.roomRate) >= 0) || !(Number(input.supervisionRate) >= 0))
+        fail("أسعار الإقامة لا تكون بالسالب.");
+      if (
+        input.patientId &&
+        db.admissions.some((a) => a.patientId === input.patientId && a.status === "open")
+      )
         fail("هذا المريض له حساب إقامة مفتوح بالفعل.");
       const adm: Admission = {
         ...input,
         patientName: input.patientName.trim(),
         roomRate: round2(Number(input.roomRate) || 0),
         supervisionRate: round2(Number(input.supervisionRate) || 0),
-        payer: input.payer && input.payer.percent > 0 ? { payerId: input.payer.payerId, percent: Math.min(100, input.payer.percent) } : undefined,
+        payer:
+          input.payer && input.payer.percent > 0
+            ? { payerId: input.payer.payerId, percent: Math.min(100, input.payer.percent) }
+            : undefined,
         id,
-        number: nextNumber(db.admissions.map((a) => a.number), "ADM", input.date),
+        number: nextNumber(
+          db.admissions.map((a) => a.number),
+          "ADM",
+          input.date,
+        ),
         charges: [],
         status: "open",
         createdAt: ctx.now,
@@ -2943,21 +3387,31 @@ export const OPS = {
     },
     "add",
   ),
-  updateAdmission: op<{ id: string; patch: Pick<Admission, "ward" | "room" | "doctorId" | "payer" | "roomRate" | "supervisionRate" | "notes"> }>(
-    "billing",
-    (db, { id, patch }) => {
-      const adm = openAdmissionOf(db, id);
-      if (!db.departments.some((d) => d.id === patch.ward)) fail("اختر القسم.");
-      return putAdmission(db, {
-        ...adm,
-        ...patch,
-        roomRate: round2(Math.max(0, Number(patch.roomRate) || 0)),
-        supervisionRate: round2(Math.max(0, Number(patch.supervisionRate) || 0)),
-        payer: patch.payer && patch.payer.percent > 0 ? patch.payer : undefined,
-      });
-    },
-  ),
-  addAdmissionDeposit: op<{ id: string; admissionId: string; date: string; amount: number; method: string; boxId?: string | undefined }>(
+  updateAdmission: op<{
+    id: string;
+    patch: Pick<
+      Admission,
+      "ward" | "room" | "doctorId" | "payer" | "roomRate" | "supervisionRate" | "notes"
+    >;
+  }>("billing", (db, { id, patch }) => {
+    const adm = openAdmissionOf(db, id);
+    if (!db.departments.some((d) => d.id === patch.ward)) fail("اختر القسم.");
+    return putAdmission(db, {
+      ...adm,
+      ...patch,
+      roomRate: round2(Math.max(0, Number(patch.roomRate) || 0)),
+      supervisionRate: round2(Math.max(0, Number(patch.supervisionRate) || 0)),
+      payer: patch.payer && patch.payer.percent > 0 ? patch.payer : undefined,
+    });
+  }),
+  addAdmissionDeposit: op<{
+    id: string;
+    admissionId: string;
+    date: string;
+    amount: number;
+    method: string;
+    boxId?: string | undefined;
+  }>(
     "billing",
     (db, a, ctx) => {
       positive(a.amount);
@@ -2989,7 +3443,10 @@ export const OPS = {
     requireDirectSpender(ctx);
     return { ...db, transactions: db.transactions.filter((x) => x.id !== id) };
   }),
-  addAdmissionCharge: op<{ admissionId: string; charge: Omit<AdmissionCharge, "createdAt" | "by"> }>(
+  addAdmissionCharge: op<{
+    admissionId: string;
+    charge: Omit<AdmissionCharge, "createdAt" | "by">;
+  }>(
     "billing",
     (db, { admissionId, charge }, ctx) => {
       const adm = openAdmissionOf(db, admissionId);
@@ -2997,7 +3454,13 @@ export const OPS = {
       if (!charge.description?.trim()) fail("اكتب بيان الخدمة.");
       if (!(charge.qty > 0) || !(charge.unitPrice > 0)) fail("اكتب الكمية والسعر.");
       if (charge.date < adm.date) fail("تاريخ الخدمة قبل تاريخ الدخول.");
-      const c: AdmissionCharge = { ...charge, description: charge.description.trim(), unitPrice: round2(charge.unitPrice), createdAt: ctx.now, by: ctx.actor.name };
+      const c: AdmissionCharge = {
+        ...charge,
+        description: charge.description.trim(),
+        unitPrice: round2(charge.unitPrice),
+        createdAt: ctx.now,
+        by: ctx.actor.name,
+      };
       let next = putAdmission(db, { ...adm, charges: [...adm.charges, c] });
       if (c.stockItemId) {
         const item = db.stockItems.find((x) => x.id === c.stockItemId);
@@ -3029,12 +3492,18 @@ export const OPS = {
     },
     "add",
   ),
-  removeAdmissionCharge: op<{ admissionId: string; chargeId: string }>("billing", (db, { admissionId, chargeId }) => {
-    const adm = openAdmissionOf(db, admissionId);
-    if (!adm.charges.some((c) => c.id === chargeId)) return db;
-    const next = putAdmission(db, { ...adm, charges: adm.charges.filter((c) => c.id !== chargeId) });
-    return { ...next, stockMoves: db.stockMoves.filter((m) => m.id !== `sm-adm-${chargeId}`) };
-  }),
+  removeAdmissionCharge: op<{ admissionId: string; chargeId: string }>(
+    "billing",
+    (db, { admissionId, chargeId }) => {
+      const adm = openAdmissionOf(db, admissionId);
+      if (!adm.charges.some((c) => c.id === chargeId)) return db;
+      const next = putAdmission(db, {
+        ...adm,
+        charges: adm.charges.filter((c) => c.id !== chargeId),
+      });
+      return { ...next, stockMoves: db.stockMoves.filter((m) => m.id !== `sm-adm-${chargeId}`) };
+    },
+  ),
   dischargeAdmission: op<{
     admissionId: string;
     invoiceId: string;
@@ -3049,26 +3518,43 @@ export const OPS = {
     "billing",
     (db, a, ctx) => {
       const adm = openAdmissionOf(db, a.admissionId);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(a.dischargeDate) || a.dischargeDate < adm.date) fail("تاريخ الخروج قبل تاريخ الدخول.");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(a.dischargeDate) || a.dischargeDate < adm.date)
+        fail("تاريخ الخروج قبل تاريخ الدخول.");
       if (db.patientInvoices.some((i) => i.id === a.invoiceId)) fail("الفاتورة موجودة بالفعل.");
       const boxId = invoiceBox(db, adm.ward);
       if (isDeskRole(ctx.actor.role) && !openShiftOf(db, ctx.actor.id)) fail(NO_SHIFT);
       const base: PatientInvoice = {
         id: a.invoiceId,
-        number: nextNumber(db.patientInvoices.map((i) => i.number), "INV", a.dischargeDate),
+        number: nextNumber(
+          db.patientInvoices.map((i) => i.number),
+          "INV",
+          a.dischargeDate,
+        ),
         date: a.dischargeDate,
         patientName: adm.patientName,
         patientPhone: adm.patientPhone,
         patientId: adm.patientId,
         patientMrn: adm.patientMrn,
         department: adm.ward,
-        items: adm.charges.map((c) => ({ description: c.description, qty: c.qty, unitPrice: c.unitPrice, kind: c.kind, stockItemId: c.stockItemId })),
+        items: adm.charges.map((c) => ({
+          description: c.description,
+          qty: c.qty,
+          unitPrice: c.unitPrice,
+          kind: c.kind,
+          stockItemId: c.stockItemId,
+        })),
         discount: round2(Math.max(0, Number(a.discount) || 0)),
         paymentMethod: a.paymentMethod || "cash",
         notes: a.notes?.trim() || undefined,
         createdAt: ctx.now,
         kind: "inpatient",
-        stay: { admitDate: adm.date, dischargeDate: a.dischargeDate, roomRate: adm.roomRate, supervisionRate: adm.supervisionRate, room: adm.room },
+        stay: {
+          admitDate: adm.date,
+          dischargeDate: a.dischargeDate,
+          roomRate: adm.roomRate,
+          supervisionRate: adm.supervisionRate,
+          room: adm.room,
+        },
         doctorId: adm.doctorId,
         payer: adm.payer,
         boxId,
@@ -3105,7 +3591,12 @@ export const OPS = {
           ],
         };
       }
-      return putAdmission(next, { ...adm, status: "discharged", dischargeDate: a.dischargeDate, invoiceId: a.invoiceId });
+      return putAdmission(next, {
+        ...adm,
+        status: "discharged",
+        dischargeDate: a.dischargeDate,
+        invoiceId: a.invoiceId,
+      });
     },
     "add",
   ),
@@ -3124,12 +3615,21 @@ export const OPS = {
   deleteAdmission: op<{ id: string }>("billing", (db, { id }) => {
     const adm = openAdmissionOf(db, id);
     if (adm.charges.length) fail("على الحساب خدمات مسجلة — احذفها أولًا.");
-    if (db.transactions.some((t) => t.source === "deposit" && t.ref === id)) fail("على الحساب تأمين مدفوع — لا يمكن حذفه.");
+    if (db.transactions.some((t) => t.source === "deposit" && t.ref === id))
+      fail("على الحساب تأمين مدفوع — لا يمكن حذفه.");
     return { ...db, admissions: db.admissions.filter((a) => a.id !== id) };
   }),
 
   /* ----- Patient refunds (المرتجعات): request → finance approval → paid back ----- */
-  requestRefund: op<{ id: string; input: { invoiceId: string; date: string; lines: { index: number; qty: number }[]; reason: string } }>(
+  requestRefund: op<{
+    id: string;
+    input: {
+      invoiceId: string;
+      date: string;
+      lines: { index: number; qty: number }[];
+      reason: string;
+    };
+  }>(
     "billing",
     (db, { id, input }, ctx) => {
       if (db.refunds.some((r) => r.id === id)) fail("الطلب موجود بالفعل.");
@@ -3141,7 +3641,11 @@ export const OPS = {
       const ok = plan as Exclude<typeof plan, { error: string }>;
       const r: Refund = {
         id,
-        number: nextNumber(db.refunds.map((x) => x.number), "RFD", input.date),
+        number: nextNumber(
+          db.refunds.map((x) => x.number),
+          "RFD",
+          input.date,
+        ),
         date: input.date,
         invoiceId: inv!.id,
         invoiceNumber: inv!.number,
@@ -3160,27 +3664,49 @@ export const OPS = {
     },
     "add",
   ),
-  decideRefund: op<{ id: string; approve: boolean; note?: string | undefined }>("approvals", (db, { id, approve, note }, ctx) => {
-    const r = db.refunds.find((x) => x.id === id);
-    if (!r || r.status !== "pending") fail("الطلب غير موجود أو تم البت فيه.");
-    requireApprover(ctx, r!);
-    return {
-      ...db,
-      refunds: db.refunds.map((x) =>
-        x.id === id ? { ...x, status: approve ? ("approved" as const) : ("rejected" as const), decidedBy: ctx.actor.name, decidedAt: ctx.now, decisionNote: note?.trim() || undefined } : x,
-      ),
-    };
-  }),
+  decideRefund: op<{ id: string; approve: boolean; note?: string | undefined }>(
+    "approvals",
+    (db, { id, approve, note }, ctx) => {
+      const r = db.refunds.find((x) => x.id === id);
+      if (!r || r.status !== "pending") fail("الطلب غير موجود أو تم البت فيه.");
+      requireApprover(ctx, r!);
+      return {
+        ...db,
+        refunds: db.refunds.map((x) =>
+          x.id === id
+            ? {
+                ...x,
+                status: approve ? ("approved" as const) : ("rejected" as const),
+                decidedBy: ctx.actor.name,
+                decidedAt: ctx.now,
+                decisionNote: note?.trim() || undefined,
+              }
+            : x,
+        ),
+      };
+    },
+  ),
   payRefund: op<{ id: string; date: string; boxId?: string | undefined; method: string }>(
     "billing",
     (db, a, ctx) => {
       const r = db.refunds.find((x) => x.id === a.id);
       if (!r) fail("المرتجع غير موجود.");
-      if (r!.status !== "approved") fail(r!.status === "paid" ? "تم صرف هذا المرتجع من قبل." : "المرتجع لم يُعتمد من المدير المالي بعد.");
+      if (r!.status !== "approved")
+        fail(
+          r!.status === "paid"
+            ? "تم صرف هذا المرتجع من قبل."
+            : "المرتجع لم يُعتمد من المدير المالي بعد.",
+        );
       const boxId = deskBox(db, a.boxId, ctx);
       enoughCash(db, boxId, r!.amount);
       const sale = (itemId: string) =>
-        db.stockMoves.find((m) => m.itemId === itemId && (m.source === "sale" || m.source === "admission") && (m.ref === r!.invoiceId || m.ref === db.patientInvoices.find((i) => i.id === r!.invoiceId)?.admissionId));
+        db.stockMoves.find(
+          (m) =>
+            m.itemId === itemId &&
+            (m.source === "sale" || m.source === "admission") &&
+            (m.ref === r!.invoiceId ||
+              m.ref === db.patientInvoices.find((i) => i.id === r!.invoiceId)?.admissionId),
+        );
       const back: StockMove[] = r!.lines
         .filter((l) => l.stockItemId && db.stockItems.some((i) => i.id === l.stockItemId))
         .map((l, i) => ({
@@ -3214,7 +3740,18 @@ export const OPS = {
         ...db,
         transactions: [...db.transactions, tx],
         stockMoves: back.length ? [...db.stockMoves, ...back] : db.stockMoves,
-        refunds: db.refunds.map((x) => (x.id === r!.id ? { ...x, status: "paid" as const, paidBy: ctx.actor.name, paidOn: a.date, boxId, method: a.method || "cash" } : x)),
+        refunds: db.refunds.map((x) =>
+          x.id === r!.id
+            ? {
+                ...x,
+                status: "paid" as const,
+                paidBy: ctx.actor.name,
+                paidOn: a.date,
+                boxId,
+                method: a.method || "cash",
+              }
+            : x,
+        ),
       };
     },
     "add",
@@ -3223,11 +3760,13 @@ export const OPS = {
     const r = db.refunds.find((x) => x.id === id);
     if (!r) return db;
     if (r.status === "paid") requireDirectSpender(ctx);
-    else if (r.requestedById !== ctx.actor.id && !canSpendDirectly(ctx.actor)) fail("يحذف الطلب من قدّمه أو المدير المالي.");
+    else if (r.requestedById !== ctx.actor.id && !canSpendDirectly(ctx.actor))
+      fail("يحذف الطلب من قدّمه أو المدير المالي.");
     const moves = db.stockMoves.filter((m) => !(m.source === "return" && m.ref === id));
     for (const l of r.lines) {
       const item = l.stockItemId ? db.stockItems.find((i) => i.id === l.stockItemId) : undefined;
-      if (item && stockStatus(item, moves, ctx.today).balance < 0) fail(`لا يمكن الحذف: الكمية المرتجعة من «${item.name}» صُرفت بعدها.`);
+      if (item && stockStatus(item, moves, ctx.today).balance < 0)
+        fail(`لا يمكن الحذف: الكمية المرتجعة من «${item.name}» صُرفت بعدها.`);
     }
     return {
       ...db,
@@ -3238,7 +3777,17 @@ export const OPS = {
   }),
 
   /* ----- Staff advances (سلف الموظفين): request → approval → pay → monthly deduction ----- */
-  requestAdvance: op<{ id: string; input: { date: string; employeeId: string; amount: number; months: number; startPeriod: string; reason: string } }>(
+  requestAdvance: op<{
+    id: string;
+    input: {
+      date: string;
+      employeeId: string;
+      amount: number;
+      months: number;
+      startPeriod: string;
+      reason: string;
+    };
+  }>(
     "payroll",
     (db, { id, input }, ctx) => {
       if (db.advances.some((a) => a.id === id)) fail("الطلب موجود بالفعل.");
@@ -3252,7 +3801,11 @@ export const OPS = {
       if (!input.reason?.trim()) fail("اكتب سبب السلفة.");
       const adv: Advance = {
         id,
-        number: nextNumber(db.advances.map((a) => a.number), "ADV", input.date),
+        number: nextNumber(
+          db.advances.map((a) => a.number),
+          "ADV",
+          input.date,
+        ),
         date: input.date,
         employeeId: e!.id,
         employeeName: e!.name,
@@ -3272,24 +3825,36 @@ export const OPS = {
     },
     "add",
   ),
-  decideAdvance: op<{ id: string; approve: boolean; note?: string | undefined }>("approvals", (db, { id, approve, note }, ctx) => {
-    const a = db.advances.find((x) => x.id === id);
-    if (!a || a.status !== "pending") fail("الطلب غير موجود أو تم البت فيه.");
-    requireApprover(ctx, a!);
-    return {
-      ...db,
-      advances: db.advances.map((x) =>
-        x.id === id ? { ...x, status: approve ? ("approved" as const) : ("rejected" as const), decidedBy: ctx.actor.name, decidedAt: ctx.now, decisionNote: note?.trim() || undefined } : x,
-      ),
-    };
-  }),
+  decideAdvance: op<{ id: string; approve: boolean; note?: string | undefined }>(
+    "approvals",
+    (db, { id, approve, note }, ctx) => {
+      const a = db.advances.find((x) => x.id === id);
+      if (!a || a.status !== "pending") fail("الطلب غير موجود أو تم البت فيه.");
+      requireApprover(ctx, a!);
+      return {
+        ...db,
+        advances: db.advances.map((x) =>
+          x.id === id
+            ? {
+                ...x,
+                status: approve ? ("approved" as const) : ("rejected" as const),
+                decidedBy: ctx.actor.name,
+                decidedAt: ctx.now,
+                decisionNote: note?.trim() || undefined,
+              }
+            : x,
+        ),
+      };
+    },
+  ),
   payAdvance: op<{ id: string; date: string; boxId: string; method: string }>(
     "payroll",
     (db, a, ctx) => {
       requireDirectSpender(ctx);
       const adv = db.advances.find((x) => x.id === a.id);
       if (!adv) fail("السلفة غير موجودة.");
-      if (adv!.status !== "approved") fail(adv!.status === "paid" ? "تم صرف هذه السلفة من قبل." : "السلفة لم تُعتمد بعد.");
+      if (adv!.status !== "approved")
+        fail(adv!.status === "paid" ? "تم صرف هذه السلفة من قبل." : "السلفة لم تُعتمد بعد.");
       requireBox(db, a.boxId);
       enoughCash(db, a.boxId, adv!.amount);
       const tx: Transaction = {
@@ -3309,7 +3874,18 @@ export const OPS = {
       return {
         ...db,
         transactions: [...db.transactions, tx],
-        advances: db.advances.map((x) => (x.id === adv!.id ? { ...x, status: "paid" as const, paidBy: ctx.actor.name, paidOn: a.date, boxId: a.boxId, method: a.method || "cash" } : x)),
+        advances: db.advances.map((x) =>
+          x.id === adv!.id
+            ? {
+                ...x,
+                status: "paid" as const,
+                paidBy: ctx.actor.name,
+                paidOn: a.date,
+                boxId: a.boxId,
+                method: a.method || "cash",
+              }
+            : x,
+        ),
       };
     },
     "add",
@@ -3319,8 +3895,10 @@ export const OPS = {
     if (!a) return db;
     if (a.status === "paid") {
       requireDirectSpender(ctx);
-      if (a.deductions.length) fail("خُصمت أقساط من هذه السلفة في المرتبات — ألغِ ترحيل تلك الشهور أولًا.");
-    } else if (a.requestedById !== ctx.actor.id && !canSpendDirectly(ctx.actor)) fail("يحذف الطلب من قدّمه أو المدير المالي.");
+      if (a.deductions.length)
+        fail("خُصمت أقساط من هذه السلفة في المرتبات — ألغِ ترحيل تلك الشهور أولًا.");
+    } else if (a.requestedById !== ctx.actor.id && !canSpendDirectly(ctx.actor))
+      fail("يحذف الطلب من قدّمه أو المدير المالي.");
     return {
       ...db,
       advances: db.advances.filter((x) => x.id !== id),
@@ -3352,7 +3930,12 @@ export function auditSummary(name: string, args: unknown): string {
   if (name === "replaceAll") return label;
   if (name === "closeCashDay" || name === "requestDayReopen") {
     const d = args as { date?: string; counted?: number; reason?: string };
-    return [label, d.date, typeof d.counted === "number" ? `المعدود ${round2(d.counted)} ج.م` : "", d.reason ?? ""]
+    return [
+      label,
+      d.date,
+      typeof d.counted === "number" ? `المعدود ${round2(d.counted)} ج.م` : "",
+      d.reason ?? "",
+    ]
       .filter(Boolean)
       .join(" — ")
       .slice(0, 220);
@@ -3366,7 +3949,18 @@ export function auditSummary(name: string, args: unknown): string {
   }
   const a = (args ?? {}) as Loose;
   const x = (a.input && typeof a.input === "object" ? a.input : a) as Loose;
-  const keys = ["patientName", "beneficiary", "supplierName", "receiver", "name", "description", "reason", "period", "note", "mode"];
+  const keys = [
+    "patientName",
+    "beneficiary",
+    "supplierName",
+    "receiver",
+    "name",
+    "description",
+    "reason",
+    "period",
+    "note",
+    "mode",
+  ];
   const texts = keys
     .map((k) => x[k])
     .filter((v): v is string => typeof v === "string" && !!v.trim())

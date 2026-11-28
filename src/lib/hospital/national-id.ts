@@ -4,11 +4,34 @@
  * sequence (its last digit is odd for males, even for females) and a check digit.
  */
 export const GOVERNORATES: Record<string, string> = {
-  "01": "القاهرة", "02": "الإسكندرية", "03": "بورسعيد", "04": "السويس", "11": "دمياط", "12": "الدقهلية",
-  "13": "الشرقية", "14": "القليوبية", "15": "كفر الشيخ", "16": "الغربية", "17": "المنوفية", "18": "البحيرة",
-  "19": "الإسماعيلية", "21": "الجيزة", "22": "بني سويف", "23": "الفيوم", "24": "المنيا", "25": "أسيوط",
-  "26": "سوهاج", "27": "قنا", "28": "أسوان", "29": "الأقصر", "31": "البحر الأحمر", "32": "الوادي الجديد",
-  "33": "مطروح", "34": "شمال سيناء", "35": "جنوب سيناء", "88": "خارج الجمهورية",
+  "01": "القاهرة",
+  "02": "الإسكندرية",
+  "03": "بورسعيد",
+  "04": "السويس",
+  "11": "دمياط",
+  "12": "الدقهلية",
+  "13": "الشرقية",
+  "14": "القليوبية",
+  "15": "كفر الشيخ",
+  "16": "الغربية",
+  "17": "المنوفية",
+  "18": "البحيرة",
+  "19": "الإسماعيلية",
+  "21": "الجيزة",
+  "22": "بني سويف",
+  "23": "الفيوم",
+  "24": "المنيا",
+  "25": "أسيوط",
+  "26": "سوهاج",
+  "27": "قنا",
+  "28": "أسوان",
+  "29": "الأقصر",
+  "31": "البحر الأحمر",
+  "32": "الوادي الجديد",
+  "33": "مطروح",
+  "34": "شمال سيناء",
+  "35": "جنوب سيناء",
+  "88": "خارج الجمهورية",
 };
 
 export interface NationalIdInfo {
@@ -18,7 +41,10 @@ export interface NationalIdInfo {
 }
 
 /** Reads birth date, gender and governorate, or explains why the number is not valid. */
-export function parseNationalId(raw: string, today = new Date()): NationalIdInfo | { error: string } {
+export function parseNationalId(
+  raw: string,
+  today = new Date(),
+): NationalIdInfo | { error: string } {
   const id = raw.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/\s/g, "");
   if (!/^\d{14}$/.test(id)) return { error: "الرقم القومي 14 رقمًا." };
   const century = id[0] === "2" ? 1900 : id[0] === "3" ? 2000 : 0;
@@ -29,7 +55,8 @@ export function parseNationalId(raw: string, today = new Date()): NationalIdInfo
   const date = new Date(Date.UTC(y, m - 1, d));
   if (date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d)
     return { error: "تاريخ الميلاد داخل الرقم القومي غير صحيح." };
-  if (date.getTime() > today.getTime()) return { error: "تاريخ الميلاد داخل الرقم القومي في المستقبل." };
+  if (date.getTime() > today.getTime())
+    return { error: "تاريخ الميلاد داخل الرقم القومي في المستقبل." };
   const gov = GOVERNORATES[id.slice(7, 9)];
   if (!gov) return { error: "كود المحافظة داخل الرقم القومي غير معروف." };
   return {

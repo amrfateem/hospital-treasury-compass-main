@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_SERVICES, findDeskService, servicesForDesk } from "./catalog";
 import type { ServiceItem } from "./model";
 
-const svc = (id: string, name: string, department?: string, extra: Partial<ServiceItem> = {}): ServiceItem => ({
+const svc = (
+  id: string,
+  name: string,
+  department?: string,
+  extra: Partial<ServiceItem> = {},
+): ServiceItem => ({
   id,
   name,
   price: 100,
@@ -21,7 +26,11 @@ describe("receipt shows only the chosen department's services", () => {
   });
 
   it("shared (no-department) services are kept apart, not mixed into the department list", () => {
-    const list = [svc("a", "CBC", "lab"), svc("b", "رسوم ملف", undefined), svc("c", "أشعة صدر", "radiology")];
+    const list = [
+      svc("a", "CBC", "lab"),
+      svc("b", "رسوم ملف", undefined),
+      svc("c", "أشعة صدر", "radiology"),
+    ];
     const r = servicesForDesk(list, { department: "lab" });
     expect(r.own.map((s) => s.id)).toEqual(["a"]);
     expect(r.shared.map((s) => s.id)).toEqual(["b"]);
@@ -29,12 +38,17 @@ describe("receipt shows only the chosen department's services", () => {
 
   it("clinics desk adds the chosen specialty clinic's services only", () => {
     const list = [svc("a", "كشف", "clinics"), svc("b", "رسم مخ", "neuro"), svc("c", "منظار", "gi")];
-    expect(servicesForDesk(list, { department: "clinics", clinicDept: "neuro" }).own.map((s) => s.id)).toEqual(["a", "b"]);
+    expect(
+      servicesForDesk(list, { department: "clinics", clinicDept: "neuro" }).own.map((s) => s.id),
+    ).toEqual(["a", "b"]);
     expect(servicesForDesk(list, { department: "clinics" }).own.map((s) => s.id)).toEqual(["a"]);
   });
 
   it("no department chosen yet shows nothing", () => {
-    expect(servicesForDesk(DEFAULT_SERVICES, { department: null })).toEqual({ own: [], shared: [] });
+    expect(servicesForDesk(DEFAULT_SERVICES, { department: null })).toEqual({
+      own: [],
+      shared: [],
+    });
   });
 
   it("ICU day rates are not listed as services (they are the stay fields)", () => {

@@ -60,7 +60,8 @@ export const Route = createFileRoute("/_authenticated/insurance")({
       { title: "مستحقات التأمين والتعاقدات | مستشفى الرحمة التخصصي" },
       {
         name: "description",
-        content: "نصيب شركات التأمين والنقابات من فواتير المرضى: المستحق، المحصّل، والمتأخر لكل جهة، وتسجيل التحصيل.",
+        content:
+          "نصيب شركات التأمين والنقابات من فواتير المرضى: المستحق، المحصّل، والمتأخر لكل جهة، وتسجيل التحصيل.",
       },
       { property: "og:title", content: "مستحقات التأمين والتعاقدات | مستشفى الرحمة التخصصي" },
       { property: "og:description", content: "متابعة مستحقات شركات التأمين والنقابات وتحصيلها." },
@@ -103,7 +104,10 @@ function InsurancePage() {
   const collected = sum(inPeriod, (r) => !!r.inv.insurerPaid);
   const paged = usePaged(rows, `${period}|${payer}|${status}|${query}`);
   const byPayer = useMemo(() => {
-    const m = new Map<string, { count: number; share: number; collected: number; oldest: string }>();
+    const m = new Map<
+      string,
+      { count: number; share: number; collected: number; oldest: string }
+    >();
     for (const r of inPeriod) {
       const k = r.inv.payer!.payerId;
       const e = m.get(k) ?? { count: 0, share: 0, collected: 0, oldest: "" };
@@ -113,10 +117,13 @@ function InsurancePage() {
       else if (!e.oldest || r.inv.date < e.oldest) e.oldest = r.inv.date;
       m.set(k, e);
     }
-    return [...m.entries()].sort((a, b) => b[1].share - b[1].collected - (a[1].share - a[1].collected));
+    return [...m.entries()].sort(
+      (a, b) => b[1].share - b[1].collected - (a[1].share - a[1].collected),
+    );
   }, [inPeriod]);
   const payerName = (id: string) => listLabel(db.lists.payers, id);
-  const ageDays = (d: string) => Math.floor((Date.now() - Date.parse(`${d}T00:00:00`)) / 86_400_000);
+  const ageDays = (d: string) =>
+    Math.floor((Date.now() - Date.parse(`${d}T00:00:00`)) / 86_400_000);
 
   return (
     <div className="mx-auto max-w-7xl">
@@ -128,7 +135,9 @@ function InsurancePage() {
           <Button
             variant="outline"
             disabled={pdf.busy}
-            onClick={() => pdf.run(`مستحقات-التأمين-${period}.pdf`, "تم تصدير كشف مستحقات التأمين.")}
+            onClick={() =>
+              pdf.run(`مستحقات-التأمين-${period}.pdf`, "تم تصدير كشف مستحقات التأمين.")
+            }
           >
             <FileDown /> تصدير PDF
           </Button>
@@ -136,9 +145,27 @@ function InsurancePage() {
       />
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="نصيب الجهات" value={money(share)} icon={BadgePercent} tone="primary" hint="ج.م" />
-        <StatCard label="تم تحصيله" value={money(collected)} icon={CheckCircle2} tone="income" hint="ج.م" />
-        <StatCard label="مستحق لم يُحصّل" value={money(share - collected)} icon={Clock} tone="expense" hint="ج.م" />
+        <StatCard
+          label="نصيب الجهات"
+          value={money(share)}
+          icon={BadgePercent}
+          tone="primary"
+          hint="ج.م"
+        />
+        <StatCard
+          label="تم تحصيله"
+          value={money(collected)}
+          icon={CheckCircle2}
+          tone="income"
+          hint="ج.م"
+        />
+        <StatCard
+          label="مستحق لم يُحصّل"
+          value={money(share - collected)}
+          icon={Clock}
+          tone="expense"
+          hint="ج.م"
+        />
         <StatCard label="فواتير على جهات" value={int(inPeriod.length)} icon={BadgePercent} />
       </div>
 
@@ -151,10 +178,15 @@ function InsurancePage() {
                 key={id}
                 type="button"
                 onClick={() => setPayer(payer === id ? "all" : id)}
-                className={cn("bg-card p-4 text-right hover:bg-muted/50", payer === id && "bg-secondary")}
+                className={cn(
+                  "bg-card p-4 text-right hover:bg-muted/50",
+                  payer === id && "bg-secondary",
+                )}
               >
                 <p className="font-semibold">{payerName(id)}</p>
-                <p className="num mt-1 text-lg font-bold text-expense">{egp(e.share - e.collected)}</p>
+                <p className="num mt-1 text-lg font-bold text-expense">
+                  {egp(e.share - e.collected)}
+                </p>
                 <p className="text-[11px] text-muted-foreground">
                   {int(e.count)} فاتورة • محصّل {money(e.collected)} من {money(e.share)}
                   {e.oldest ? ` • أقدم مستحق من ${int(ageDays(e.oldest))} يوم` : ""}
@@ -174,7 +206,9 @@ function InsurancePage() {
           <SelectContent dir="rtl">
             <SelectItem value="all">كل الجهات</SelectItem>
             {db.lists.payers.map((p) => (
-              <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+              <SelectItem key={p.id} value={p.id}>
+                {p.name}
+              </SelectItem>
             ))}
           </SelectContent>
         </Select>
@@ -188,7 +222,12 @@ function InsurancePage() {
             <SelectItem value="all">الكل</SelectItem>
           </SelectContent>
         </Select>
-        <SearchBox value={query} onChange={setQuery} placeholder="اسم المريض أو رقم الإيصال" className="md:flex-1" />
+        <SearchBox
+          value={query}
+          onChange={setQuery}
+          placeholder="اسم المريض أو رقم الإيصال"
+          className="md:flex-1"
+        />
       </FilterBar>
 
       <TableCard minWidth={960}>
@@ -207,8 +246,12 @@ function InsurancePage() {
         <tbody>
           {paged.rows.map(({ inv, a }) => (
             <tr key={inv.id} className="border-b last:border-0 hover:bg-muted/50">
-              <Td num className="text-right">{dateLabel(inv.date)}</Td>
-              <Td className="font-mono text-xs"><span dir="ltr">{inv.number}</span></Td>
+              <Td num className="text-right">
+                {dateLabel(inv.date)}
+              </Td>
+              <Td className="font-mono text-xs">
+                <span dir="ltr">{inv.number}</span>
+              </Td>
               <Td>
                 <p className="mb-1">{inv.patientName}</p>
                 <DeptBadge id={inv.department} />
@@ -218,17 +261,23 @@ function InsurancePage() {
                 <p className="text-[11px] text-muted-foreground">تغطية {a.coverage}%</p>
               </Td>
               <Td num>{money(a.total)}</Td>
-              <Td num className="font-bold">{money(a.insurerShare)}</Td>
+              <Td num className="font-bold">
+                {money(a.insurerShare)}
+              </Td>
               <Td className="text-xs">
                 {inv.insurerPaid ? (
-                  <span className="font-semibold text-income">حُصّل {dateLabel(inv.insurerPaid.date)}</span>
+                  <span className="font-semibold text-income">
+                    حُصّل {dateLabel(inv.insurerPaid.date)}
+                  </span>
                 ) : (
                   <span className="text-copper">مستحق منذ {int(ageDays(inv.date))} يوم</span>
                 )}
               </Td>
               <Td>
                 {!inv.insurerPaid && canAdd && (
-                  <Button size="sm" onClick={() => setCollecting(inv)}>تحصيل</Button>
+                  <Button size="sm" onClick={() => setCollecting(inv)}>
+                    تحصيل
+                  </Button>
                 )}
                 {inv.insurerPaid && canEdit && (
                   <Button
@@ -284,7 +333,9 @@ function InsurancePage() {
               </tr>
             ))}
             <tr className="doc-total" data-pdf-break>
-              <td colSpan={4} className="text-start">الإجمالي</td>
+              <td colSpan={4} className="text-start">
+                الإجمالي
+              </td>
               <td>{money(rows.reduce((s, r) => s + r.a.insurerShare, 0))}</td>
               <td />
             </tr>
@@ -305,7 +356,11 @@ function CollectDialog({ inv, onClose }: { inv: PatientInvoice | null; onClose: 
     if (inv) {
       setDate(isoDate(new Date()));
       setBoxId(MAIN_BOX_ID);
-      setMethod(db.lists.paymentMethods.find((m) => m.id !== "cash")?.id ?? db.lists.paymentMethods[0]?.id ?? "cash");
+      setMethod(
+        db.lists.paymentMethods.find((m) => m.id !== "cash")?.id ??
+          db.lists.paymentMethods[0]?.id ??
+          "cash",
+      );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inv]);
@@ -329,7 +384,13 @@ function CollectDialog({ inv, onClose }: { inv: PatientInvoice | null; onClose: 
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-4">
           <FieldRow label="تاريخ التحصيل" htmlFor="ins-date">
-            <Input id="ins-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+            <Input
+              id="ins-date"
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              required
+            />
           </FieldRow>
           <div className="grid gap-4 sm:grid-cols-2">
             <FieldRow label="إلى خزينة">
@@ -341,7 +402,9 @@ function CollectDialog({ inv, onClose }: { inv: PatientInvoice | null; onClose: 
           </div>
           <DialogFooter className="gap-2 sm:justify-start">
             <Button type="submit">تسجيل التحصيل</Button>
-            <Button type="button" variant="ghost" onClick={onClose}>إلغاء</Button>
+            <Button type="button" variant="ghost" onClick={onClose}>
+              إلغاء
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

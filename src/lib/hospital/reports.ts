@@ -19,7 +19,8 @@ import {
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const ALL = "all";
-const pass = (filter: string | undefined, value: string | undefined) => !filter || filter === ALL || filter === value;
+const pass = (filter: string | undefined, value: string | undefined) =>
+  !filter || filter === ALL || filter === value;
 
 export interface ReportFilters {
   from: string;
@@ -61,7 +62,9 @@ export function groupRows<T>(
   }
   const total = [...map.values()].reduce((s, g) => s + g.total, 0);
   const list = [...map.values()].map((g) => ({ ...g, share: total ? g.total / total : 0 }));
-  return sortByKey ? list.sort((a, b) => a.key.localeCompare(b.key)) : list.sort((a, b) => b.total - a.total);
+  return sortByKey
+    ? list.sort((a, b) => a.key.localeCompare(b.key))
+    : list.sort((a, b) => b.total - a.total);
 }
 
 const dayKey = (date: string) => ({ key: date, label: date });
@@ -100,7 +103,11 @@ export interface ServiceRow {
 export function revenueReport(db: HospitalDB, f: ReportFilters) {
   const dept = (id: string) => findDepartment(db.departments, id).name;
   const invoices = db.patientInvoices.filter(
-    (i) => i.date >= f.from && i.date <= f.to && pass(f.department, i.department) && pass(f.method, i.paymentMethod),
+    (i) =>
+      i.date >= f.from &&
+      i.date <= f.to &&
+      pass(f.department, i.department) &&
+      pass(f.method, i.paymentMethod),
   );
   const lines: RevenueLine[] = invoices
     .map((inv) => {
@@ -143,13 +150,29 @@ export function revenueReport(db: HospitalDB, f: ReportFilters) {
       qty: it.qty,
       total: r2(it.qty * it.unitPrice),
     }));
-    if (a.room > 0) rows.push({ description: "إقامة (يوم)", department: inv.department, qty: a.days, total: a.room });
-    if (a.supervision > 0) rows.push({ description: "إشراف طبي (يوم)", department: inv.department, qty: a.days, total: a.supervision });
+    if (a.room > 0)
+      rows.push({
+        description: "إقامة (يوم)",
+        department: inv.department,
+        qty: a.days,
+        total: a.room,
+      });
+    if (a.supervision > 0)
+      rows.push({
+        description: "إشراف طبي (يوم)",
+        department: inv.department,
+        qty: a.days,
+        total: a.supervision,
+      });
     return rows;
   });
 
   const refunds = db.refunds.filter(
-    (r) => r.status === "paid" && (r.paidOn ?? r.date) >= f.from && (r.paidOn ?? r.date) <= f.to && pass(f.department, r.department),
+    (r) =>
+      r.status === "paid" &&
+      (r.paidOn ?? r.date) >= f.from &&
+      (r.paidOn ?? r.date) <= f.to &&
+      pass(f.department, r.department),
   );
   const collections = db.transactions.filter(
     (t) =>
@@ -180,17 +203,42 @@ export function revenueReport(db: HospitalDB, f: ReportFilters) {
       netAfterRefunds: r2(net - refundTotal),
       collections: r2(collections.reduce((s, t) => s + t.amount, 0)),
     },
-    byDepartment: groupRows(lines, (l) => ({ key: l.department, label: l.departmentName }), (l) => l.total),
+    byDepartment: groupRows(
+      lines,
+      (l) => ({ key: l.department, label: l.departmentName }),
+      (l) => l.total,
+    ),
     byService: groupRows(
       serviceRows,
-      (s) => ({ key: `${s.department}|${s.description}`, label: `${s.description} — ${dept(s.department)}` }),
+      (s) => ({
+        key: `${s.department}|${s.description}`,
+        label: `${s.description} — ${dept(s.department)}`,
+      }),
       (s) => s.total,
       (s) => s.qty,
     ),
-    byDoctor: groupRows(lines, (l) => ({ key: l.doctor || "-", label: l.doctor ? `د. ${l.doctor}` : "بدون طبيب" }), (l) => l.total),
-    byMethod: groupRows(lines, (l) => ({ key: l.method, label: l.method }), (l) => l.paid),
-    byCashier: groupRows(lines, (l) => ({ key: l.cashier, label: l.cashier }), (l) => l.paid),
-    byDay: groupRows(lines, (l) => dayKey(l.date), (l) => l.total, () => 1, true),
+    byDoctor: groupRows(
+      lines,
+      (l) => ({ key: l.doctor || "-", label: l.doctor ? `د. ${l.doctor}` : "بدون طبيب" }),
+      (l) => l.total,
+    ),
+    byMethod: groupRows(
+      lines,
+      (l) => ({ key: l.method, label: l.method }),
+      (l) => l.paid,
+    ),
+    byCashier: groupRows(
+      lines,
+      (l) => ({ key: l.cashier, label: l.cashier }),
+      (l) => l.paid,
+    ),
+    byDay: groupRows(
+      lines,
+      (l) => dayKey(l.date),
+      (l) => l.total,
+      () => 1,
+      true,
+    ),
   };
 }
 
@@ -217,9 +265,15 @@ export interface PaymentLine {
   amount: number;
 }
 
-export function categoryLabel(db: Pick<HospitalDB, "lists">, t: Pick<Transaction, "source" | "category">) {
+export function categoryLabel(
+  db: Pick<HospitalDB, "lists">,
+  t: Pick<Transaction, "source" | "category">,
+) {
   if (!t.category) return "بدون تصنيف";
-  return listLabel(t.source === "petty" ? db.lists.pettyCategories : db.lists.expenseCategories, t.category);
+  return listLabel(
+    t.source === "petty" ? db.lists.pettyCategories : db.lists.expenseCategories,
+    t.category,
+  );
 }
 
 function paymentLine(db: HospitalDB, t: Transaction): PaymentLine {
@@ -260,7 +314,11 @@ export function paymentsReport(db: HospitalDB, f: ReportFilters) {
     .sort((a, b) => b.date.localeCompare(a.date) || b.number.localeCompare(a.number));
   const total = r2(lines.reduce((s, l) => s + l.amount, 0));
   const days = new Set(lines.map((l) => l.date)).size;
-  const byCategory = groupRows(lines, (l) => ({ key: `${l.source === "petty" ? "p" : "e"}:${l.category}`, label: l.categoryLabel }), (l) => l.amount);
+  const byCategory = groupRows(
+    lines,
+    (l) => ({ key: `${l.source === "petty" ? "p" : "e"}:${l.category}`, label: l.categoryLabel }),
+    (l) => l.amount,
+  );
   return {
     lines,
     totals: {
@@ -270,12 +328,34 @@ export function paymentsReport(db: HospitalDB, f: ReportFilters) {
       perDay: days ? r2(total / days) : 0,
       largest: byCategory[0]?.label ?? "—",
     },
-    bySource: groupRows(lines, (l) => ({ key: l.source, label: l.sourceLabel }), (l) => l.amount),
+    bySource: groupRows(
+      lines,
+      (l) => ({ key: l.source, label: l.sourceLabel }),
+      (l) => l.amount,
+    ),
     byCategory,
-    byDepartment: groupRows(lines, (l) => ({ key: l.department, label: l.departmentName }), (l) => l.amount),
-    byBox: groupRows(lines, (l) => ({ key: l.box, label: l.boxName }), (l) => l.amount),
-    byPaidTo: groupRows(lines, (l) => ({ key: l.paidTo, label: l.paidTo }), (l) => l.amount),
-    byDay: groupRows(lines, (l) => dayKey(l.date), (l) => l.amount, () => 1, true),
+    byDepartment: groupRows(
+      lines,
+      (l) => ({ key: l.department, label: l.departmentName }),
+      (l) => l.amount,
+    ),
+    byBox: groupRows(
+      lines,
+      (l) => ({ key: l.box, label: l.boxName }),
+      (l) => l.amount,
+    ),
+    byPaidTo: groupRows(
+      lines,
+      (l) => ({ key: l.paidTo, label: l.paidTo }),
+      (l) => l.amount,
+    ),
+    byDay: groupRows(
+      lines,
+      (l) => dayKey(l.date),
+      (l) => l.amount,
+      () => 1,
+      true,
+    ),
   };
 }
 
@@ -301,7 +381,11 @@ export function pettyReport(db: HospitalDB, f: ReportFilters) {
     )
     .map((t) => {
       const req = t.ref ? requestOf.get(t.ref) : undefined;
-      return { ...paymentLine(db, t), requestedBy: req?.requestedBy ?? t.by ?? "صرف مباشر", requestNumber: req?.number ?? "" };
+      return {
+        ...paymentLine(db, t),
+        requestedBy: req?.requestedBy ?? t.by ?? "صرف مباشر",
+        requestNumber: req?.number ?? "",
+      };
     })
     .sort((a, b) => b.date.localeCompare(a.date) || b.number.localeCompare(a.number));
   const requests: PettyRequest[] = db.pettyRequests
@@ -317,7 +401,12 @@ export function pettyReport(db: HospitalDB, f: ReportFilters) {
   const total = r2(lines.reduce((s, l) => s + l.amount, 0));
   const byStatus = (Object.keys(ORDER_STATUS_LABELS) as OrderStatus[]).map((s) => {
     const list = requests.filter((r) => r.status === s);
-    return { status: s, label: ORDER_STATUS_LABELS[s], count: list.length, amount: r2(list.reduce((x, r) => x + r.amount, 0)) };
+    return {
+      status: s,
+      label: ORDER_STATUS_LABELS[s],
+      count: list.length,
+      amount: r2(list.reduce((x, r) => x + r.amount, 0)),
+    };
   });
   return {
     lines,
@@ -331,11 +420,39 @@ export function pettyReport(db: HospitalDB, f: ReportFilters) {
       approved: byStatus.find((s) => s.status === "approved")!,
       rejected: byStatus.find((s) => s.status === "rejected")!,
     },
-    byCategory: groupRows(lines, (l) => ({ key: l.category, label: l.categoryLabel }), (l) => l.amount),
-    byDepartment: groupRows(lines, (l) => ({ key: l.department, label: l.departmentName }), (l) => l.amount),
-    byRequester: groupRows(lines, (l) => ({ key: l.requestedBy, label: l.requestedBy }), (l) => l.amount),
-    byBox: groupRows(lines, (l) => ({ key: l.box, label: l.boxName }), (l) => l.amount),
-    byMonth: groupRows(lines, (l) => monthKey(l.date), (l) => l.amount, () => 1, true),
-    byDay: groupRows(lines, (l) => dayKey(l.date), (l) => l.amount, () => 1, true),
+    byCategory: groupRows(
+      lines,
+      (l) => ({ key: l.category, label: l.categoryLabel }),
+      (l) => l.amount,
+    ),
+    byDepartment: groupRows(
+      lines,
+      (l) => ({ key: l.department, label: l.departmentName }),
+      (l) => l.amount,
+    ),
+    byRequester: groupRows(
+      lines,
+      (l) => ({ key: l.requestedBy, label: l.requestedBy }),
+      (l) => l.amount,
+    ),
+    byBox: groupRows(
+      lines,
+      (l) => ({ key: l.box, label: l.boxName }),
+      (l) => l.amount,
+    ),
+    byMonth: groupRows(
+      lines,
+      (l) => monthKey(l.date),
+      (l) => l.amount,
+      () => 1,
+      true,
+    ),
+    byDay: groupRows(
+      lines,
+      (l) => dayKey(l.date),
+      (l) => l.amount,
+      () => 1,
+      true,
+    ),
   };
 }

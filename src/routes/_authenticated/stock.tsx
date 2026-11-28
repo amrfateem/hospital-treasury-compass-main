@@ -1,5 +1,17 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Boxes, Building2, CalendarClock, ClipboardList, PackageCheck, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  Boxes,
+  Building2,
+  CalendarClock,
+  ClipboardList,
+  PackageCheck,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -22,8 +34,27 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DeptBadge, PageHeader, StatCard } from "@/components/hospital/ui";
-import { DeptSelect, EmptyRow, FieldRow, FilterBar, HeadRow, matches, MonthYearPicker, Pager, SearchBox, TableCard, Td, Th, usePaged } from "@/components/hospital/kit";
-import { DEPT_GROUPS, GENERAL_DEPT_ID, findDepartment, sortDepartments } from "@/lib/hospital/constants";
+import {
+  DeptSelect,
+  EmptyRow,
+  FieldRow,
+  FilterBar,
+  HeadRow,
+  matches,
+  MonthYearPicker,
+  Pager,
+  SearchBox,
+  TableCard,
+  Td,
+  Th,
+  usePaged,
+} from "@/components/hospital/kit";
+import {
+  DEPT_GROUPS,
+  GENERAL_DEPT_ID,
+  findDepartment,
+  sortDepartments,
+} from "@/lib/hospital/constants";
 import { stockStatus } from "@/lib/hospital/finance";
 import { dateLabel, int, isoDate, money, periodOf } from "@/lib/hospital/format";
 import { consumptionByDepartment } from "@/lib/hospital/store-report";
@@ -47,9 +78,16 @@ export const Route = createFileRoute("/_authenticated/stock")({
   head: () => ({
     meta: [
       { title: "المخزن العام — مستهلكات كل الأقسام | مستشفى الرحمة التخصصي" },
-      { name: "description", content: "كل أدوية ومستلزمات ومستهلكات أقسام المستشفى في مخزن واحد: أرصدة، صلاحيات، طلبات الأقسام واستهلاك كل قسم." },
+      {
+        name: "description",
+        content:
+          "كل أدوية ومستلزمات ومستهلكات أقسام المستشفى في مخزن واحد: أرصدة، صلاحيات، طلبات الأقسام واستهلاك كل قسم.",
+      },
       { property: "og:title", content: "المخزن العام | مستشفى الرحمة التخصصي" },
-      { property: "og:description", content: "مستهلكات كل الأقسام: أرصدة وصلاحيات واستهلاك وتنبيهات إعادة الطلب." },
+      {
+        property: "og:description",
+        content: "مستهلكات كل الأقسام: أرصدة وصلاحيات واستهلاك وتنبيهات إعادة الطلب.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -105,7 +143,10 @@ function StockPage() {
         .slice(0, 200),
     [db.stockMoves, history],
   );
-  const usage = useMemo(() => consumptionByDepartment(db.stockItems, db.stockMoves, period), [db.stockItems, db.stockMoves, period]);
+  const usage = useMemo(
+    () => consumptionByDepartment(db.stockItems, db.stockMoves, period),
+    [db.stockItems, db.stockMoves, period],
+  );
   const usageTotal = usage.reduce((s, d) => s + d.value, 0);
 
   /** Each department's own store: its items, value and alerts. */
@@ -151,11 +192,37 @@ function StockPage() {
         }
       />
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <StatCard label="عدد الأصناف" value={int(db.stockItems.length)} hint={`${int(deptsWithItems.length)} قسم`} icon={Boxes} />
-        <StatCard label="قيمة المخزون" value={money(all.reduce((s, x) => s + x.value, 0))} hint="ج.م بالتكلفة" icon={Boxes} tone="primary" />
-        <StatCard label="تحت حد الطلب" value={int(all.filter((x) => x.belowReorder).length)} icon={AlertTriangle} tone="copper" />
-        <StatCard label="منتهي أو قارب الانتهاء" value={int(all.filter((x) => x.expiredQty > 0 || x.nearExpiryQty > 0).length)} icon={CalendarClock} tone="expense" />
-        <StatCard label="طلبات معتمدة للتسليم" value={int(toDeliver.length)} icon={PackageCheck} tone={toDeliver.length ? "copper" : "default"} />
+        <StatCard
+          label="عدد الأصناف"
+          value={int(db.stockItems.length)}
+          hint={`${int(deptsWithItems.length)} قسم`}
+          icon={Boxes}
+        />
+        <StatCard
+          label="قيمة المخزون"
+          value={money(all.reduce((s, x) => s + x.value, 0))}
+          hint="ج.م بالتكلفة"
+          icon={Boxes}
+          tone="primary"
+        />
+        <StatCard
+          label="تحت حد الطلب"
+          value={int(all.filter((x) => x.belowReorder).length)}
+          icon={AlertTriangle}
+          tone="copper"
+        />
+        <StatCard
+          label="منتهي أو قارب الانتهاء"
+          value={int(all.filter((x) => x.expiredQty > 0 || x.nearExpiryQty > 0).length)}
+          icon={CalendarClock}
+          tone="expense"
+        />
+        <StatCard
+          label="طلبات معتمدة للتسليم"
+          value={int(toDeliver.length)}
+          icon={PackageCheck}
+          tone={toDeliver.length ? "copper" : "default"}
+        />
       </div>
 
       {toDeliver.length > 0 && (
@@ -168,17 +235,32 @@ function StockPage() {
           </div>
           <ul>
             {toDeliver.map((o) => (
-              <li key={o.id} className="flex flex-col gap-2 border-b px-4 py-3 last:border-0 md:flex-row md:items-center">
+              <li
+                key={o.id}
+                className="flex flex-col gap-2 border-b px-4 py-3 last:border-0 md:flex-row md:items-center"
+              >
                 <span className="font-mono text-xs" dir="ltr">
                   {o.number}
                 </span>
                 <DeptBadge id={o.department} />
                 <p className="min-w-0 flex-1 text-sm">
-                  {o.lines.map((l) => `${db.stockItems.find((i) => i.id === l.stockItemId)?.name ?? "صنف"} (${l.qty})`).join("، ")}
-                  <span className="block text-[11px] text-muted-foreground">المستلم {o.receiver} • اعتمده {o.decidedBy}</span>
+                  {o.lines
+                    .map(
+                      (l) =>
+                        `${db.stockItems.find((i) => i.id === l.stockItemId)?.name ?? "صنف"} (${l.qty})`,
+                    )
+                    .join("، ")}
+                  <span className="block text-[11px] text-muted-foreground">
+                    المستلم {o.receiver} • اعتمده {o.decidedBy}
+                  </span>
                 </p>
                 {canAdd && (
-                  <Button size="sm" onClick={() => deliverIssueOrder(o.id, today) && toast.success("تم التسليم وخصم الكميات.")}>
+                  <Button
+                    size="sm"
+                    onClick={() =>
+                      deliverIssueOrder(o.id, today) && toast.success("تم التسليم وخصم الكميات.")
+                    }
+                  >
                     <PackageCheck /> تسليم
                   </Button>
                 )}
@@ -206,7 +288,13 @@ function StockPage() {
 
         <TabsContent value="balances">
           <FilterBar>
-            <DeptSelect value={dept} onChange={setDept} allowAll className="md:w-60" label="القسم" />
+            <DeptSelect
+              value={dept}
+              onChange={setDept}
+              allowAll
+              className="md:w-60"
+              label="القسم"
+            />
             <Select value={cat} onValueChange={setCat}>
               <SelectTrigger className="bg-card md:w-60" aria-label="التصنيف">
                 <SelectValue />
@@ -220,16 +308,24 @@ function StockPage() {
                 ))}
               </SelectContent>
             </Select>
-            <SearchBox value={query} onChange={setQuery} placeholder="اسم الصنف" className="md:flex-1" />
+            <SearchBox
+              value={query}
+              onChange={setQuery}
+              placeholder="اسم الصنف"
+              className="md:flex-1"
+            />
             <label className="flex items-center gap-2 text-sm">
-              <Checkbox checked={inStockOnly} onCheckedChange={(c) => setInStockOnly(c === true)} /> المتوفر فقط
+              <Checkbox checked={inStockOnly} onCheckedChange={(c) => setInStockOnly(c === true)} />{" "}
+              المتوفر فقط
             </label>
             <label className="flex items-center gap-2 text-sm">
-              <Checkbox checked={alertsOnly} onCheckedChange={(c) => setAlertsOnly(c === true)} /> التنبيهات فقط
+              <Checkbox checked={alertsOnly} onCheckedChange={(c) => setAlertsOnly(c === true)} />{" "}
+              التنبيهات فقط
             </label>
           </FilterBar>
           <p className="mb-2 text-xs text-muted-foreground">
-            {int(items.length)} صنف{dept !== "all" ? ` في ${findDepartment(db.departments, dept).name}` : ""}
+            {int(items.length)} صنف
+            {dept !== "all" ? ` في ${findDepartment(db.departments, dept).name}` : ""}
           </p>
           <TableCard minWidth={1000}>
             <thead>
@@ -245,43 +341,87 @@ function StockPage() {
             </thead>
             <tbody>
               {pagedItems.rows.map(({ item, st }) => (
-                <tr key={item.id} className={cn("border-b last:border-0 hover:bg-muted/50", !item.active && "opacity-60")}>
+                <tr
+                  key={item.id}
+                  className={cn(
+                    "border-b last:border-0 hover:bg-muted/50",
+                    !item.active && "opacity-60",
+                  )}
+                >
                   <Td>
                     <p className="font-medium">{item.name}</p>
-                    <p className="text-[11px] text-muted-foreground">{item.unit}{!item.active ? " • موقوف" : ""}</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      {item.unit}
+                      {!item.active ? " • موقوف" : ""}
+                    </p>
                   </Td>
                   <Td className="text-xs">
                     <p className="mb-1">{listLabel(db.lists.stockCategories, item.category)}</p>
                     <DeptBadge id={item.department} />
                   </Td>
-                  <Td num className={cn("font-bold", st.balance <= 0 ? "text-muted-foreground" : st.belowReorder && "text-copper")}>
+                  <Td
+                    num
+                    className={cn(
+                      "font-bold",
+                      st.balance <= 0 ? "text-muted-foreground" : st.belowReorder && "text-copper",
+                    )}
+                  >
                     {st.balance}
                   </Td>
                   <Td num>{item.reorderLevel}</Td>
                   <Td className="text-xs">
                     {st.nextExpiry ? dateLabel(st.nextExpiry) : "—"}
-                    {st.expiredQty > 0 && <p className="font-semibold text-destructive">منتهي: {st.expiredQty}</p>}
-                    {st.nearExpiryQty > 0 && <p className="text-copper">قارب الانتهاء: {st.nearExpiryQty}</p>}
+                    {st.expiredQty > 0 && (
+                      <p className="font-semibold text-destructive">منتهي: {st.expiredQty}</p>
+                    )}
+                    {st.nearExpiryQty > 0 && (
+                      <p className="text-copper">قارب الانتهاء: {st.nearExpiryQty}</p>
+                    )}
                   </Td>
                   <Td num>{money(st.value)}</Td>
                   <Td>
                     <div className="flex justify-end gap-1">
                       {canAdd && (
-                        <Button size="icon" variant="ghost" aria-label="إضافة رصيد" title="إضافة رصيد" onClick={() => setMoving({ item, type: "in" })}>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          aria-label="إضافة رصيد"
+                          title="إضافة رصيد"
+                          onClick={() => setMoving({ item, type: "in" })}
+                        >
                           <ArrowDownToLine />
                         </Button>
                       )}
                       {canIssueDirect && (
-                        <Button size="icon" variant="ghost" aria-label="إعدام / صرف مباشر" title="إعدام / صرف مباشر" onClick={() => setMoving({ item, type: "out" })}>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          aria-label="إعدام / صرف مباشر"
+                          title="إعدام / صرف مباشر"
+                          onClick={() => setMoving({ item, type: "out" })}
+                        >
                           <ArrowUpFromLine />
                         </Button>
                       )}
                       {canEdit && (
                         <>
-                          <Button size="icon" variant="ghost" aria-label="تعديل" onClick={() => setEditing(item)}>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            aria-label="تعديل"
+                            onClick={() => setEditing(item)}
+                          >
                             <Pencil />
                           </Button>
-                          <Button size="icon" variant="ghost" aria-label="حذف" className="text-muted-foreground hover:text-destructive" onClick={() => window.confirm(`حذف ${item.name}؟`) && deleteStockItem(item.id)}>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            aria-label="حذف"
+                            className="text-muted-foreground hover:text-destructive"
+                            onClick={() =>
+                              window.confirm(`حذف ${item.name}؟`) && deleteStockItem(item.id)
+                            }
+                          >
                             <Trash2 />
                           </Button>
                         </>
@@ -293,7 +433,12 @@ function StockPage() {
               {!items.length && <EmptyRow cols={7} text="لا توجد أصناف بهذه الفلاتر." />}
             </tbody>
           </TableCard>
-          <Pager page={pagedItems.page} pages={pagedItems.pages} total={pagedItems.total} setPage={pagedItems.setPage} />
+          <Pager
+            page={pagedItems.page}
+            pages={pagedItems.pages}
+            total={pagedItems.total}
+            setPage={pagedItems.setPage}
+          />
         </TabsContent>
 
         <TabsContent value="depts">
@@ -309,17 +454,33 @@ function StockPage() {
                       const x = perDept.get(d.id)!;
                       const c = findDepartment(db.departments, d.id);
                       return (
-                        <button key={d.id} type="button" onClick={() => openDept(d.id)} className="ledger-card p-4 text-right transition-colors hover:border-primary/40 hover:bg-muted/40">
+                        <button
+                          key={d.id}
+                          type="button"
+                          onClick={() => openDept(d.id)}
+                          className="ledger-card p-4 text-right transition-colors hover:border-primary/40 hover:bg-muted/40"
+                        >
                           <p className="flex items-center gap-2 font-semibold">
                             <span className={cn("size-2.5 rounded-full", c.dot)} /> {d.name}
                           </p>
                           <p className="mt-2 text-xs text-muted-foreground">
-                            <span className="num font-semibold text-foreground">{int(x.count)}</span> صنف •{" "}
-                            <span className="num">{money(x.value)}</span> ج.م
+                            <span className="num font-semibold text-foreground">
+                              {int(x.count)}
+                            </span>{" "}
+                            صنف • <span className="num">{money(x.value)}</span> ج.م
                           </p>
                           <p className="mt-1 text-[11px]">
-                            {x.alerts > 0 ? <span className="text-copper">{int(x.alerts)} تنبيه</span> : <span className="text-income">بدون تنبيهات</span>}
-                            {x.empty > 0 && <span className="text-muted-foreground"> • {int(x.empty)} بدون رصيد</span>}
+                            {x.alerts > 0 ? (
+                              <span className="text-copper">{int(x.alerts)} تنبيه</span>
+                            ) : (
+                              <span className="text-income">بدون تنبيهات</span>
+                            )}
+                            {x.empty > 0 && (
+                              <span className="text-muted-foreground">
+                                {" "}
+                                • {int(x.empty)} بدون رصيد
+                              </span>
+                            )}
                           </p>
                         </button>
                       );
@@ -354,11 +515,19 @@ function StockPage() {
                       </span>
                     </li>
                   ))}
-                  {u.items.length > 8 && <li className="px-4 py-2 text-xs text-muted-foreground">و{int(u.items.length - 8)} صنف آخر</li>}
+                  {u.items.length > 8 && (
+                    <li className="px-4 py-2 text-xs text-muted-foreground">
+                      و{int(u.items.length - 8)} صنف آخر
+                    </li>
+                  )}
                 </ul>
               </section>
             ))}
-            {!usage.length && <p className="ledger-card p-10 text-center text-muted-foreground lg:col-span-2">لا يوجد صرف للأقسام في هذه الفترة.</p>}
+            {!usage.length && (
+              <p className="ledger-card p-10 text-center text-muted-foreground lg:col-span-2">
+                لا يوجد صرف للأقسام في هذه الفترة.
+              </p>
+            )}
           </div>
         </TabsContent>
 
@@ -400,7 +569,12 @@ function StockPage() {
                   </Td>
                   <Td>{db.stockItems.find((i) => i.id === m.itemId)?.name ?? "—"}</Td>
                   <Td>
-                    <span className={cn("rounded-md px-2 py-0.5 text-xs font-semibold", m.type === "in" ? "bg-income/10 text-income" : "bg-expense/10 text-expense")}>
+                    <span
+                      className={cn(
+                        "rounded-md px-2 py-0.5 text-xs font-semibold",
+                        m.type === "in" ? "bg-income/10 text-income" : "bg-expense/10 text-expense",
+                      )}
+                    >
                       {m.type === "in" ? "وارد" : "منصرف"}
                     </span>
                   </Td>
@@ -411,11 +585,21 @@ function StockPage() {
                   </Td>
                   <Td className="text-xs">
                     {m.note || m.supplierName || ""}
-                    {m.department && <p className="text-muted-foreground">{findDepartment(db.departments, m.department).name}</p>}
+                    {m.department && (
+                      <p className="text-muted-foreground">
+                        {findDepartment(db.departments, m.department).name}
+                      </p>
+                    )}
                   </Td>
                   <Td>
                     {canEdit && !m.id.startsWith("iss-") && !m.id.startsWith("grn-") && (
-                      <Button size="icon" variant="ghost" aria-label="حذف الحركة" className="text-muted-foreground hover:text-destructive" onClick={() => window.confirm("حذف الحركة؟") && deleteStockMove(m.id)}>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        aria-label="حذف الحركة"
+                        className="text-muted-foreground hover:text-destructive"
+                        onClick={() => window.confirm("حذف الحركة؟") && deleteStockMove(m.id)}
+                      >
                         <Trash2 />
                       </Button>
                     )}
@@ -428,46 +612,105 @@ function StockPage() {
         </TabsContent>
       </Tabs>
 
-      <ItemDialog open={editing !== null} item={editing === "new" ? null : editing} defaultDept={dept} onOpenChange={(o) => !o && setEditing(null)} />
+      <ItemDialog
+        open={editing !== null}
+        item={editing === "new" ? null : editing}
+        defaultDept={dept}
+        onOpenChange={(o) => !o && setEditing(null)}
+      />
       <MoveDialog move={moving} onClose={() => setMoving(null)} />
     </div>
   );
 }
 
-function ItemDialog({ open, item, defaultDept, onOpenChange }: { open: boolean; item: StockItem | null; defaultDept: string; onOpenChange: (o: boolean) => void }) {
+function ItemDialog({
+  open,
+  item,
+  defaultDept,
+  onOpenChange,
+}: {
+  open: boolean;
+  item: StockItem | null;
+  defaultDept: string;
+  onOpenChange: (o: boolean) => void;
+}) {
   const db = useHospitalDB();
-  const [f, setF] = useState<StockItem>({ id: "", name: "", unit: "", category: "", department: GENERAL_DEPT_ID, reorderLevel: 0, active: true });
+  const [f, setF] = useState<StockItem>({
+    id: "",
+    name: "",
+    unit: "",
+    category: "",
+    department: GENERAL_DEPT_ID,
+    reorderLevel: 0,
+    active: true,
+  });
   useEffect(() => {
     if (open)
-      setF(item ?? { id: newId(), name: "", unit: "علبة", category: db.lists.stockCategories[0]?.id ?? "", department: defaultDept !== "all" ? defaultDept : "pharmacy", reorderLevel: 10, active: true });
+      setF(
+        item ?? {
+          id: newId(),
+          name: "",
+          unit: "علبة",
+          category: db.lists.stockCategories[0]?.id ?? "",
+          department: defaultDept !== "all" ? defaultDept : "pharmacy",
+          reorderLevel: 10,
+          active: true,
+        },
+      );
   }, [open, item, db.lists.stockCategories, defaultDept]);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent dir="rtl" className="sm:max-w-lg">
         <DialogHeader className="text-right sm:text-right">
-          <DialogTitle className="font-display text-2xl">{item ? "تعديل صنف" : "صنف جديد"}</DialogTitle>
+          <DialogTitle className="font-display text-2xl">
+            {item ? "تعديل صنف" : "صنف جديد"}
+          </DialogTitle>
           <DialogDescription>بيانات الصنف وحد إعادة الطلب.</DialogDescription>
         </DialogHeader>
         <form
           className="grid gap-4"
           onSubmit={(e) => {
             e.preventDefault();
-            const department = db.departments.some((d) => d.id === f.department) ? f.department : GENERAL_DEPT_ID;
-            if (saveStockItem({ ...f, department, name: f.name.trim(), reorderLevel: Number(f.reorderLevel) || 0 })) {
+            const department = db.departments.some((d) => d.id === f.department)
+              ? f.department
+              : GENERAL_DEPT_ID;
+            if (
+              saveStockItem({
+                ...f,
+                department,
+                name: f.name.trim(),
+                reorderLevel: Number(f.reorderLevel) || 0,
+              })
+            ) {
               toast.success("تم حفظ الصنف.");
               onOpenChange(false);
             }
           }}
         >
           <FieldRow label="اسم الصنف" htmlFor="si-name">
-            <Input id="si-name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+            <Input
+              id="si-name"
+              value={f.name}
+              onChange={(e) => setF({ ...f, name: e.target.value })}
+            />
           </FieldRow>
           <div className="grid gap-4 sm:grid-cols-2">
             <FieldRow label="الوحدة" htmlFor="si-unit">
-              <Input id="si-unit" value={f.unit} onChange={(e) => setF({ ...f, unit: e.target.value })} placeholder="علبة، أمبول، قطعة" />
+              <Input
+                id="si-unit"
+                value={f.unit}
+                onChange={(e) => setF({ ...f, unit: e.target.value })}
+                placeholder="علبة، أمبول، قطعة"
+              />
             </FieldRow>
             <FieldRow label="حد إعادة الطلب" htmlFor="si-re">
-              <Input id="si-re" type="number" min="0" value={f.reorderLevel} onChange={(e) => setF({ ...f, reorderLevel: Number(e.target.value) })} />
+              <Input
+                id="si-re"
+                type="number"
+                min="0"
+                value={f.reorderLevel}
+                onChange={(e) => setF({ ...f, reorderLevel: Number(e.target.value) })}
+              />
             </FieldRow>
             <FieldRow label="التصنيف">
               <Select value={f.category} onValueChange={(v) => setF({ ...f, category: v })}>
@@ -488,7 +731,11 @@ function ItemDialog({ open, item, defaultDept, onOpenChange }: { open: boolean; 
             </FieldRow>
           </div>
           <label className="flex items-center gap-2 text-sm">
-            <Checkbox checked={f.active} onCheckedChange={(c) => setF({ ...f, active: c === true })} /> صنف نشط
+            <Checkbox
+              checked={f.active}
+              onCheckedChange={(c) => setF({ ...f, active: c === true })}
+            />{" "}
+            صنف نشط
           </label>
           <DialogFooter className="gap-2 sm:justify-start">
             <Button type="submit">حفظ</Button>
@@ -502,10 +749,35 @@ function ItemDialog({ open, item, defaultDept, onOpenChange }: { open: boolean; 
   );
 }
 
-function MoveDialog({ move, onClose }: { move: { item: StockItem; type: "in" | "out" } | null; onClose: () => void }) {
-  const [f, setF] = useState({ date: "", qty: "", batchNo: "", expiry: "", unitCost: "", supplierName: "", department: "", note: "" });
+function MoveDialog({
+  move,
+  onClose,
+}: {
+  move: { item: StockItem; type: "in" | "out" } | null;
+  onClose: () => void;
+}) {
+  const [f, setF] = useState({
+    date: "",
+    qty: "",
+    batchNo: "",
+    expiry: "",
+    unitCost: "",
+    supplierName: "",
+    department: "",
+    note: "",
+  });
   useEffect(() => {
-    if (move) setF({ date: isoDate(new Date()), qty: "", batchNo: "", expiry: "", unitCost: "", supplierName: "", department: move.item.department, note: "" });
+    if (move)
+      setF({
+        date: isoDate(new Date()),
+        qty: "",
+        batchNo: "",
+        expiry: "",
+        unitCost: "",
+        supplierName: "",
+        department: move.item.department,
+        note: "",
+      });
   }, [move]);
   if (!move) return null;
   const isIn = move.type === "in";
@@ -516,7 +788,11 @@ function MoveDialog({ move, onClose }: { move: { item: StockItem; type: "in" | "
           <DialogTitle className="font-display text-2xl">
             {isIn ? "إضافة رصيد" : "إعدام / صرف مباشر"} — {move.item.name}
           </DialogTitle>
-          <DialogDescription>{isIn ? "رصيد افتتاحي أو إضافة مباشرة. استلام الموردين من صفحة الطلبيات." : "صرف الأقسام يتم بطلب يعتمده المدير المالي؛ هذا للإعدام والتسويات فقط."}</DialogDescription>
+          <DialogDescription>
+            {isIn
+              ? "رصيد افتتاحي أو إضافة مباشرة. استلام الموردين من صفحة الطلبيات."
+              : "صرف الأقسام يتم بطلب يعتمده المدير المالي؛ هذا للإعدام والتسويات فقط."}
+          </DialogDescription>
         </DialogHeader>
         <form
           className="grid gap-4"
@@ -542,24 +818,56 @@ function MoveDialog({ move, onClose }: { move: { item: StockItem; type: "in" | "
         >
           <div className="grid gap-4 sm:grid-cols-2">
             <FieldRow label="التاريخ" htmlFor="mv-date">
-              <Input id="mv-date" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} />
+              <Input
+                id="mv-date"
+                type="date"
+                value={f.date}
+                onChange={(e) => setF({ ...f, date: e.target.value })}
+              />
             </FieldRow>
             <FieldRow label={`الكمية (${move.item.unit})`} htmlFor="mv-qty">
-              <Input id="mv-qty" type="number" min="0" step="any" value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} />
+              <Input
+                id="mv-qty"
+                type="number"
+                min="0"
+                step="any"
+                value={f.qty}
+                onChange={(e) => setF({ ...f, qty: e.target.value })}
+              />
             </FieldRow>
             {isIn ? (
               <>
                 <FieldRow label="رقم التشغيلة" htmlFor="mv-batch">
-                  <Input id="mv-batch" value={f.batchNo} onChange={(e) => setF({ ...f, batchNo: e.target.value })} />
+                  <Input
+                    id="mv-batch"
+                    value={f.batchNo}
+                    onChange={(e) => setF({ ...f, batchNo: e.target.value })}
+                  />
                 </FieldRow>
                 <FieldRow label="تاريخ الصلاحية" htmlFor="mv-exp">
-                  <Input id="mv-exp" type="date" value={f.expiry} onChange={(e) => setF({ ...f, expiry: e.target.value })} />
+                  <Input
+                    id="mv-exp"
+                    type="date"
+                    value={f.expiry}
+                    onChange={(e) => setF({ ...f, expiry: e.target.value })}
+                  />
                 </FieldRow>
                 <FieldRow label="تكلفة الوحدة" htmlFor="mv-cost">
-                  <Input id="mv-cost" type="number" min="0" step="0.01" value={f.unitCost} onChange={(e) => setF({ ...f, unitCost: e.target.value })} />
+                  <Input
+                    id="mv-cost"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={f.unitCost}
+                    onChange={(e) => setF({ ...f, unitCost: e.target.value })}
+                  />
                 </FieldRow>
                 <FieldRow label="المورد (اختياري)" htmlFor="mv-sup">
-                  <Input id="mv-sup" value={f.supplierName} onChange={(e) => setF({ ...f, supplierName: e.target.value })} />
+                  <Input
+                    id="mv-sup"
+                    value={f.supplierName}
+                    onChange={(e) => setF({ ...f, supplierName: e.target.value })}
+                  />
                 </FieldRow>
               </>
             ) : (
@@ -569,7 +877,12 @@ function MoveDialog({ move, onClose }: { move: { item: StockItem; type: "in" | "
             )}
           </div>
           <FieldRow label="البيان" htmlFor="mv-note">
-            <Input id="mv-note" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder={isIn ? "رصيد افتتاحي" : "إعدام منتهي الصلاحية"} />
+            <Input
+              id="mv-note"
+              value={f.note}
+              onChange={(e) => setF({ ...f, note: e.target.value })}
+              placeholder={isIn ? "رصيد افتتاحي" : "إعدام منتهي الصلاحية"}
+            />
           </FieldRow>
           <DialogFooter className="gap-2 sm:justify-start">
             <Button type="submit">حفظ</Button>

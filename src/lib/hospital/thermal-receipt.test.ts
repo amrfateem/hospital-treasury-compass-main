@@ -33,8 +33,12 @@ describe("thermal receipt", () => {
   });
 
   it("lays the slip out at the printable width (72 mm on 80 mm rolls, 48 mm on 58 mm) and centres it", () => {
-    expect(thermalReceiptHtml(db(), inv, { width: 80, copies: 1 })).toContain(".slip { width: 72mm; margin: 0 0 0 4mm;");
-    expect(thermalReceiptHtml(db(), inv, { width: 58, copies: 1 })).toContain(".slip { width: 48mm; margin: 0 0 0 5mm;");
+    expect(thermalReceiptHtml(db(), inv, { width: 80, copies: 1 })).toContain(
+      ".slip { width: 72mm; margin: 0 0 0 4mm;",
+    );
+    expect(thermalReceiptHtml(db(), inv, { width: 58, copies: 1 })).toContain(
+      ".slip { width: 48mm; margin: 0 0 0 5mm;",
+    );
   });
 
   it("applies the device's own printable width and offset", () => {
@@ -42,7 +46,9 @@ describe("thermal receipt", () => {
     expect(printableWidth(80, 95)).toBe(80);
     expect(slipLeftMm(80, 72, 2)).toBe(6);
     expect(slipLeftMm(80, 72, -9)).toBe(0);
-    expect(thermalReceiptHtml(db(), inv, { width: 80, copies: 1, printableMm: 76, offsetMm: 1 })).toContain(".slip { width: 76mm; margin: 0 0 0 3mm;");
+    expect(
+      thermalReceiptHtml(db(), inv, { width: 80, copies: 1, printableMm: 76, offsetMm: 1 }),
+    ).toContain(".slip { width: 76mm; margin: 0 0 0 3mm;");
   });
 
   it("sends 576 dots for 72 mm and 384 dots for 48 mm to the printer head", () => {

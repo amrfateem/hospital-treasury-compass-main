@@ -52,7 +52,10 @@ export interface RevenueExpenseReport {
   months: { period: string; revenue: number; expenses: number; petty: number; net: number }[];
 }
 
-function group(lines: DetailLine[], key: (l: DetailLine) => { id: string; label: string }): Group[] {
+function group(
+  lines: DetailLine[],
+  key: (l: DetailLine) => { id: string; label: string },
+): Group[] {
   const map = new Map<string, Group>();
   for (const l of lines) {
     const k = key(l);
@@ -70,9 +73,14 @@ function group(lines: DetailLine[], key: (l: DetailLine) => { id: string; label:
 
 function block(lines: DetailLine[], centerName: (id: string) => string): Block {
   return {
-    lines: [...lines].sort((a, b) => b.date.localeCompare(a.date) || b.number.localeCompare(a.number)),
+    lines: [...lines].sort(
+      (a, b) => b.date.localeCompare(a.date) || b.number.localeCompare(a.number),
+    ),
     byAccount: group(lines, (l) => ({ id: l.account, label: l.accountLabel })),
-    byCenter: group(lines, (l) => ({ id: l.costCenter || "-", label: l.costCenter ? centerName(l.costCenter) : "بدون مركز تكلفة" })),
+    byCenter: group(lines, (l) => ({
+      id: l.costCenter || "-",
+      label: l.costCenter ? centerName(l.costCenter) : "بدون مركز تكلفة",
+    })),
     total: r2(lines.reduce((s, l) => s + l.amount, 0)),
   };
 }
@@ -147,19 +155,46 @@ const cell = (v: string | number) => {
 };
 
 /** Excel-ready CSV (UTF-8 BOM so Arabic opens correctly) of every line, grouped by section, with totals. */
-export function revenueExpenseCsv(report: RevenueExpenseReport, centerName: (id: string) => string = (id) => id) {
+export function revenueExpenseCsv(
+  report: RevenueExpenseReport,
+  centerName: (id: string) => string = (id) => id,
+) {
   const head = ["القسم", "التاريخ", "رقم المستند", "البيان", "الحساب", "مركز التكلفة", "المبلغ"];
   const out: (string | number)[][] = [head];
   const section = (title: string, b: Block) => {
     for (const l of [...b.lines].reverse())
-      out.push([title, l.date, l.number, l.description, l.accountLabel, l.costCenter ? centerName(l.costCenter) : "", l.amount.toFixed(2)]);
+      out.push([
+        title,
+        l.date,
+        l.number,
+        l.description,
+        l.accountLabel,
+        l.costCenter ? centerName(l.costCenter) : "",
+        l.amount.toFixed(2),
+      ]);
     out.push([`إجمالي ${title}`, "", "", "", "", "", b.total.toFixed(2)]);
   };
   section("الإيرادات", report.revenue);
   section("المصروفات", report.expenses);
   section("النثريات", report.petty);
-  out.push(["إجمالي المصروفات شاملة النثريات", "", "", "", "", "", report.totalExpenses.toFixed(2)]);
-  out.push([report.net >= 0 ? "صافي الربح" : "صافي الخسارة", "", "", "", "", "", report.net.toFixed(2)]);
+  out.push([
+    "إجمالي المصروفات شاملة النثريات",
+    "",
+    "",
+    "",
+    "",
+    "",
+    report.totalExpenses.toFixed(2),
+  ]);
+  out.push([
+    report.net >= 0 ? "صافي الربح" : "صافي الخسارة",
+    "",
+    "",
+    "",
+    "",
+    "",
+    report.net.toFixed(2),
+  ]);
   return "\uFEFF" + out.map((r) => r.map(cell).join(",")).join("\r\n");
 }
 
@@ -177,7 +212,10 @@ export interface PeriodTotals {
  * Today / this month / this year totals for the dashboard, from the same journal lines as
  * `revenueExpenseReport`, so each one equals the income statement for those dates.
  */
-export function dashboardTotals(entries: JournalEntry[], today: string): Record<"day" | "month" | "year", PeriodTotals> {
+export function dashboardTotals(
+  entries: JournalEntry[],
+  today: string,
+): Record<"day" | "month" | "year", PeriodTotals> {
   const month = today.slice(0, 7);
   const year = today.slice(0, 4);
   const acc = { day: [0, 0, 0], month: [0, 0, 0], year: [0, 0, 0] };

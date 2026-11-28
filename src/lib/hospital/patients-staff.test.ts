@@ -25,7 +25,12 @@ const receipt = (extra: Record<string, unknown> = {}) => ({
 });
 
 function withReceipt(remaining: number, db: HospitalDB = emptyDB()) {
-  return runOp(db, "savePatientInvoice", { id: "inv1", input: receipt({ remaining }) as never }, ctx(owner));
+  return runOp(
+    db,
+    "savePatientInvoice",
+    { id: "inv1", input: receipt({ remaining }) as never },
+    ctx(owner),
+  );
 }
 
 describe("remaining amount on a patient receipt", () => {
@@ -45,35 +50,65 @@ describe("remaining amount on a patient receipt", () => {
 
   it("collecting 200 later leaves 100 remaining", () => {
     let db = withReceipt(300);
-    db = runOp(db, "collectPatientRemaining", { id: "c1", patientId: PID, date: "2026-11-15", amount: 200, method: "cash" }, ctx(owner, 2_000));
+    db = runOp(
+      db,
+      "collectPatientRemaining",
+      { id: "c1", patientId: PID, date: "2026-11-15", amount: 200, method: "cash" },
+      ctx(owner, 2_000),
+    );
     expect(patientMoney(db, [PID])[PID]!.remaining).toBe(100);
     expect(() =>
-      runOp(db, "collectPatientRemaining", { id: "c2", patientId: PID, date: "2026-11-15", amount: 150, method: "cash" }, ctx(owner, 3_000)),
+      runOp(
+        db,
+        "collectPatientRemaining",
+        { id: "c2", patientId: PID, date: "2026-11-15", amount: 150, method: "cash" },
+        ctx(owner, 3_000),
+      ),
     ).toThrow(OpError);
   });
 
   it("editing the receipt to remaining 0 clears what the patient owes", () => {
     let db = withReceipt(300);
-    db = runOp(db, "savePatientInvoice", { id: "inv1", input: receipt({ remaining: 0 }) as never }, ctx(owner, 2_000));
+    db = runOp(
+      db,
+      "savePatientInvoice",
+      { id: "inv1", input: receipt({ remaining: 0 }) as never },
+      ctx(owner, 2_000),
+    );
     expect(patientMoney(db, [PID])[PID]!.remaining).toBe(0);
   });
 });
 
 describe("deleting a patient file needs the finance manager", () => {
   const request = (db: HospitalDB, actor: Actor) =>
-    runOp(db, "requestPatientDelete", { id: "r1", patientId: PID, patientName: "محمد علي", patientMrn: "MRN-000001", reason: "ملف مكرر" }, ctx(actor));
+    runOp(
+      db,
+      "requestPatientDelete",
+      {
+        id: "r1",
+        patientId: PID,
+        patientName: "محمد علي",
+        patientMrn: "MRN-000001",
+        reason: "ملف مكرر",
+      },
+      ctx(actor),
+    );
 
   it("reception can only request; the finance manager approves", () => {
     let db = request(emptyDB(), desk);
     expect(db.patientDeleteRequests[0]!.status).toBe("pending");
-    expect(() => runOp(db, "decidePatientDelete", { id: "r1", approve: true }, ctx(desk))).toThrow(OpError);
+    expect(() => runOp(db, "decidePatientDelete", { id: "r1", approve: true }, ctx(desk))).toThrow(
+      OpError,
+    );
     db = runOp(db, "decidePatientDelete", { id: "r1", approve: true }, ctx(financeMgr, 2_000));
     expect(db.patientDeleteRequests[0]!.status).toBe("approved");
   });
 
   it("the director cannot approve a desk employee's request (finance manager only)", () => {
     const db = request(emptyDB(), desk);
-    expect(() => runOp(db, "decidePatientDelete", { id: "r1", approve: true }, ctx(owner, 2_000))).toThrow(OpError);
+    expect(() =>
+      runOp(db, "decidePatientDelete", { id: "r1", approve: true }, ctx(owner, 2_000)),
+    ).toThrow(OpError);
   });
 
   it("a patient who still owes money cannot be deleted", () => {
@@ -86,7 +121,17 @@ describe("signing a contract updates the employee for payroll", () => {
     let db = runOp(
       emptyDB(),
       "saveEmployeeFile",
-      { id: "e1", base: { name: "سارة أحمد", jobTitle: "ممرضة", department: "icu", hireDate: "2026-01-01", nationalId: "29001010100015" }, personal: {} },
+      {
+        id: "e1",
+        base: {
+          name: "سارة أحمد",
+          jobTitle: "ممرضة",
+          department: "icu",
+          hireDate: "2026-01-01",
+          nationalId: "29001010100015",
+        },
+        personal: {},
+      },
       ctx(owner),
     );
     db = runOp(
@@ -95,15 +140,31 @@ describe("signing a contract updates the employee for payroll", () => {
       {
         id: "c1",
         input: {
-          employeeId: "e1", type: "fixed", date: "2026-11-14", startDate: "2026-11-15", endDate: "2027-11-14",
-          probationMonths: 3, jobTitle: "رئيسة تمريض", department: "icu", basicSalary: 9000, allowances: 1500,
-          dailyHours: 8, weeklyDays: 6, annualLeaveDays: 21, noticeDays: 60,
+          employeeId: "e1",
+          type: "fixed",
+          date: "2026-11-14",
+          startDate: "2026-11-15",
+          endDate: "2027-11-14",
+          probationMonths: 3,
+          jobTitle: "رئيسة تمريض",
+          department: "icu",
+          basicSalary: 9000,
+          allowances: 1500,
+          dailyHours: 8,
+          weeklyDays: 6,
+          annualLeaveDays: 21,
+          noticeDays: 60,
         },
       },
       ctx(owner, 2_000),
     );
     expect(db.contracts[0]!.status).toBe("draft");
-    db = runOp(db, "signContract", { id: "c1", via: "paper", signedAt: "2026-11-15" }, ctx(owner, 3_000));
+    db = runOp(
+      db,
+      "signContract",
+      { id: "c1", via: "paper", signedAt: "2026-11-15" },
+      ctx(owner, 3_000),
+    );
     const e = db.employees[0]!;
     expect(db.contracts[0]!.status).toBe("signed");
     expect(e.jobTitle).toBe("رئيسة تمريض");
@@ -123,8 +184,18 @@ describe("piece-by-piece storage", () => {
   });
 
   it("a new receipt rewrites only this month's pieces, not older months or settings", () => {
-    const old = runOp(emptyDB(), "savePatientInvoice", { id: "old", input: receipt({ date: "2020-03-02" }) as never }, ctx(owner));
-    const next = runOp(old, "savePatientInvoice", { id: "new", input: receipt() as never }, ctx(owner, 5_000));
+    const old = runOp(
+      emptyDB(),
+      "savePatientInvoice",
+      { id: "old", input: receipt({ date: "2020-03-02" }) as never },
+      ctx(owner),
+    );
+    const next = runOp(
+      old,
+      "savePatientInvoice",
+      { id: "new", input: receipt() as never },
+      ctx(owner, 5_000),
+    );
     const changed = Object.keys(diffChunks(old, next));
     expect(changed).toContain("patientInvoices@2026-11");
     expect(changed).not.toContain("patientInvoices@2020-03");
@@ -133,8 +204,18 @@ describe("piece-by-piece storage", () => {
   });
 
   it("a device that applies the changed pieces ends with the same data", () => {
-    const before = runOp(emptyDB(), "savePatientInvoice", { id: "a", input: receipt({ date: "2026-10-01" }) as never }, ctx(owner));
-    const after = runOp(before, "savePatientInvoice", { id: "b", input: receipt({ remaining: 100 }) as never }, ctx(owner, 9_000));
+    const before = runOp(
+      emptyDB(),
+      "savePatientInvoice",
+      { id: "a", input: receipt({ date: "2026-10-01" }) as never },
+      ctx(owner),
+    );
+    const after = runOp(
+      before,
+      "savePatientInvoice",
+      { id: "b", input: receipt({ remaining: 100 }) as never },
+      ctx(owner, 9_000),
+    );
     const keys = Object.keys(diffChunks(before, after));
     const device = normalizeDB(applyChunks(before, pickChunks(after, keys)) as Partial<HospitalDB>);
     expect(device.patientInvoices.map((i) => i.id).sort()).toEqual(["a", "b"]);

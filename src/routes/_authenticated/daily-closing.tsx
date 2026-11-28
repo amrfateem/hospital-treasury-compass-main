@@ -14,11 +14,29 @@ import {
 import { useMemo, useState, type RefObject } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { PageHeader, StatCard } from "@/components/hospital/ui";
-import { BoxSelect, EmptyRow, FieldRow, HeadRow, Pager, TableCard, Td, Th, usePaged, usePdfExport } from "@/components/hospital/kit";
+import {
+  BoxSelect,
+  EmptyRow,
+  FieldRow,
+  HeadRow,
+  Pager,
+  TableCard,
+  Td,
+  Th,
+  usePaged,
+  usePdfExport,
+} from "@/components/hospital/kit";
 import { OfficialDocument, SignatureBlock } from "@/components/hospital/OfficialDocument";
 import {
   closeDayBlocker,
@@ -29,7 +47,13 @@ import {
   type DayReport,
 } from "@/lib/hospital/daily-closing";
 import { dateLabel, int, isoDate, money } from "@/lib/hospital/format";
-import { findBox, listLabel, MAIN_BOX_ID, type DailyClosing, type DayClosingLine } from "@/lib/hospital/model";
+import {
+  findBox,
+  listLabel,
+  MAIN_BOX_ID,
+  type DailyClosing,
+  type DayClosingLine,
+} from "@/lib/hospital/model";
 import { canApprove } from "@/lib/hospital/permissions";
 import {
   closeCashDay,
@@ -54,7 +78,8 @@ export const Route = createFileRoute("/_authenticated/daily-closing")({
       { property: "og:title", content: "الإقفال اليومي للخزينة | مستشفى الرحمة التخصصي" },
       {
         property: "og:description",
-        content: "إقفال يومي للخزينة الرئيسية — اليوم المقفول لا يُعدَّل إلا بموافقة المدير المالي.",
+        content:
+          "إقفال يومي للخزينة الرئيسية — اليوم المقفول لا يُعدَّل إلا بموافقة المدير المالي.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -96,7 +121,11 @@ function DailyClosingPage() {
     if (!pending) return;
     if (decideDayReopen(pending.id, approve)) {
       await flushPending();
-      toast.success(approve ? `تمت إعادة فتح يوم ${dateLabel(pending.date)}.` : "تم رفض طلب إعادة الفتح، واليوم ما زال مقفولًا.");
+      toast.success(
+        approve
+          ? `تمت إعادة فتح يوم ${dateLabel(pending.date)}.`
+          : "تم رفض طلب إعادة الفتح، واليوم ما زال مقفولًا.",
+      );
     }
   }
 
@@ -121,7 +150,14 @@ function DailyClosingPage() {
               />
             </FieldRow>
             <FieldRow label="اليوم" htmlFor="dc-date">
-              <Input id="dc-date" type="date" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} className="w-44" />
+              <Input
+                id="dc-date"
+                type="date"
+                value={date}
+                max={today}
+                onChange={(e) => e.target.value && setDate(e.target.value)}
+                className="w-44"
+              />
             </FieldRow>
             <Button
               variant="outline"
@@ -141,7 +177,12 @@ function DailyClosingPage() {
             ? `يوم ${dateLabel(waiting[0]!)} فيه حركات ولم يُقفل بعد.`
             : `${int(waiting.length)} أيام فيها حركات ولم تُقفل بعد — أقدمها ${dateLabel(waiting[0]!)}.`}
           {date !== waiting[0] && (
-            <Button size="sm" variant="link" className="h-auto p-0" onClick={() => setDate(waiting[0]!)}>
+            <Button
+              size="sm"
+              variant="link"
+              className="h-auto p-0"
+              onClick={() => setDate(waiting[0]!)}
+            >
               اعرض {dateLabel(waiting[0]!)}
             </Button>
           )}
@@ -157,24 +198,36 @@ function DailyClosingPage() {
             {record ? (
               <p className="text-sm text-muted-foreground">
                 <Lock className="me-1 inline size-3.5" />
-                مقفول — أقفله {record.closedBy} في {new Date(record.closedAt).toLocaleString("ar-EG")}
+                مقفول — أقفله {record.closedBy} في{" "}
+                {new Date(record.closedAt).toLocaleString("ar-EG")}
               </p>
             ) : locked ? (
               <p className="text-sm text-muted-foreground">
-                <Lock className="me-1 inline size-3.5" /> لا توجد حركات في هذا اليوم، وهو داخل الفترة المقفولة حتى {dateLabel(through!)}.
+                <Lock className="me-1 inline size-3.5" /> لا توجد حركات في هذا اليوم، وهو داخل
+                الفترة المقفولة حتى {dateLabel(through!)}.
               </p>
             ) : (
-              <p className="text-sm text-muted-foreground">مفتوح — الأرقام تتغير مع كل حركة جديدة حتى يُقفل.</p>
+              <p className="text-sm text-muted-foreground">
+                مفتوح — الأرقام تتغير مع كل حركة جديدة حتى يُقفل.
+              </p>
             )}
           </div>
           <div className="flex flex-wrap gap-2">
             {!record && !locked && canClose && (
-              <Button onClick={() => setClosingOpen(true)} disabled={!!blocker} title={blocker ?? undefined}>
+              <Button
+                onClick={() => setClosingOpen(true)}
+                disabled={!!blocker}
+                title={blocker ?? undefined}
+              >
                 <Lock /> إقفال اليوم
               </Button>
             )}
             {record && isLatest && canClose && !pending && (
-              <Button variant="ghost" className="text-destructive" onClick={() => setReopenOpen(true)}>
+              <Button
+                variant="ghost"
+                className="text-destructive"
+                onClick={() => setReopenOpen(true)}
+              >
                 <LockOpen /> {me?.role === "admin" ? "إعادة فتح اليوم" : "طلب إعادة فتح"}
               </Button>
             )}
@@ -186,7 +239,8 @@ function DailyClosingPage() {
         {pending && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md bg-copper/10 px-3 py-2 text-sm">
             <span>
-              طلب إعادة فتح من {pending.reopen!.requestedBy} — السبب: {pending.reopen!.reason}. بانتظار اعتماد المدير المالي.
+              طلب إعادة فتح من {pending.reopen!.requestedBy} — السبب: {pending.reopen!.reason}.
+              بانتظار اعتماد المدير المالي.
             </span>
             {mayDecide && (
               <span className="flex gap-2">
@@ -209,9 +263,23 @@ function DailyClosingPage() {
       </section>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="رصيد أول اليوم" value={money(record?.opening ?? report.opening)} icon={Wallet} />
-        <StatCard label="الوارد (+)" value={money(record?.totalIn ?? report.totalIn)} icon={ArrowDownLeft} tone="income" />
-        <StatCard label="المنصرف (−)" value={money(record?.totalOut ?? report.totalOut)} icon={ArrowUpRight} tone="expense" />
+        <StatCard
+          label="رصيد أول اليوم"
+          value={money(record?.opening ?? report.opening)}
+          icon={Wallet}
+        />
+        <StatCard
+          label="الوارد (+)"
+          value={money(record?.totalIn ?? report.totalIn)}
+          icon={ArrowDownLeft}
+          tone="income"
+        />
+        <StatCard
+          label="المنصرف (−)"
+          value={money(record?.totalOut ?? report.totalOut)}
+          icon={ArrowUpRight}
+          tone="expense"
+        />
         <StatCard
           label="رصيد آخر اليوم (=)"
           value={money(record?.closing ?? report.closing)}
@@ -222,7 +290,10 @@ function DailyClosingPage() {
       </div>
 
       {record && (
-        <section className="ledger-card mb-6 grid gap-3 p-4 sm:grid-cols-3" aria-label="النقدية المعدودة">
+        <section
+          className="ledger-card mb-6 grid gap-3 p-4 sm:grid-cols-3"
+          aria-label="النقدية المعدودة"
+        >
           <div>
             <p className="text-xs text-muted-foreground">النقدية المتوقعة في الخزينة</p>
             <p className="num text-lg font-bold">{money(record.expectedCash)}</p>
@@ -232,8 +303,16 @@ function DailyClosingPage() {
             <p className="num text-lg font-bold">{money(record.counted)}</p>
           </div>
           <div>
-            <p className="text-xs text-muted-foreground">{record.difference < 0 ? "عجز" : record.difference > 0 ? "زيادة" : "الفرق"}</p>
-            <p className={cn("num text-lg font-bold", record.difference < 0 && "text-expense", record.difference > 0 && "text-income")}>
+            <p className="text-xs text-muted-foreground">
+              {record.difference < 0 ? "عجز" : record.difference > 0 ? "زيادة" : "الفرق"}
+            </p>
+            <p
+              className={cn(
+                "num text-lg font-bold",
+                record.difference < 0 && "text-expense",
+                record.difference > 0 && "text-income",
+              )}
+            >
               {money(Math.abs(record.difference))}
             </p>
             {record.note && <p className="text-xs text-muted-foreground">السبب: {record.note}</p>}
@@ -242,8 +321,18 @@ function DailyClosingPage() {
       )}
 
       <div className="mb-6 grid gap-4 lg:grid-cols-2">
-        <LinesCard title="الوارد للخزينة" lines={record?.inLines ?? report.inLines} total={record?.totalIn ?? report.totalIn} tone="income" />
-        <LinesCard title="المنصرف من الخزينة" lines={record?.outLines ?? report.outLines} total={record?.totalOut ?? report.totalOut} tone="expense" />
+        <LinesCard
+          title="الوارد للخزينة"
+          lines={record?.inLines ?? report.inLines}
+          total={record?.totalIn ?? report.totalIn}
+          tone="income"
+        />
+        <LinesCard
+          title="المنصرف من الخزينة"
+          lines={record?.outLines ?? report.outLines}
+          total={record?.totalOut ?? report.totalOut}
+          tone="expense"
+        />
       </div>
 
       <h2 className="mb-2 font-bold">رصيد آخر اليوم حسب طريقة الدفع</h2>
@@ -253,7 +342,9 @@ function DailyClosingPage() {
             {methodName(m)}: <span className="num font-semibold">{money(v)}</span>
           </span>
         ))}
-        {!Object.keys(record?.byMethod ?? report.byMethod).length && <span className="text-sm text-muted-foreground">لا يوجد رصيد.</span>}
+        {!Object.keys(record?.byMethod ?? report.byMethod).length && (
+          <span className="text-sm text-muted-foreground">لا يوجد رصيد.</span>
+        )}
       </div>
 
       <h2 className="mb-2 font-bold">مين حصّل كام في اليوم ده</h2>
@@ -275,14 +366,24 @@ function DailyClosingPage() {
               <tr key={c.name} className="border-b last:border-0">
                 <Td className="font-medium">{c.name}</Td>
                 <Td num>{int(c.count)}</Td>
-                <Td num className="text-income">{money(c.collected)}</Td>
-                <Td num className="text-expense">{money(c.paidOut)}</Td>
-                <Td num className={cn(c.shortage > 0 && "text-expense")}>{money(c.shortage)}</Td>
+                <Td num className="text-income">
+                  {money(c.collected)}
+                </Td>
+                <Td num className="text-expense">
+                  {money(c.paidOut)}
+                </Td>
+                <Td num className={cn(c.shortage > 0 && "text-expense")}>
+                  {money(c.shortage)}
+                </Td>
                 <Td num>{money(c.surplus)}</Td>
-                <Td num className="font-semibold">{money(c.net)}</Td>
+                <Td num className="font-semibold">
+                  {money(c.net)}
+                </Td>
               </tr>
             ))}
-            {!(record?.collectors ?? report.collectors).length && <EmptyRow cols={7} text="لا توجد تحصيلات في هذا اليوم." />}
+            {!(record?.collectors ?? report.collectors).length && (
+              <EmptyRow cols={7} text="لا توجد تحصيلات في هذا اليوم." />
+            )}
           </tbody>
         </TableCard>
       </div>
@@ -311,16 +412,33 @@ function DailyClosingPage() {
           {pagedHistory.rows.map((c) => (
             <tr
               key={c.id}
-              className={cn("cursor-pointer border-b last:border-0 hover:bg-muted/40", c.date === date && c.status === "closed" && "bg-primary/5")}
+              className={cn(
+                "cursor-pointer border-b last:border-0 hover:bg-muted/40",
+                c.date === date && c.status === "closed" && "bg-primary/5",
+              )}
               onClick={() => setDate(c.date)}
             >
               <Td className="num">{dateLabel(c.date)}</Td>
               <Td num>{money(c.opening)}</Td>
-              <Td num className="text-income">{money(c.totalIn)}</Td>
-              <Td num className="text-expense">{money(c.totalOut)}</Td>
-              <Td num className="font-semibold">{money(c.closing)}</Td>
+              <Td num className="text-income">
+                {money(c.totalIn)}
+              </Td>
+              <Td num className="text-expense">
+                {money(c.totalOut)}
+              </Td>
+              <Td num className="font-semibold">
+                {money(c.closing)}
+              </Td>
               <Td num>{money(c.counted)}</Td>
-              <Td num className={cn(c.difference < 0 && "text-expense", c.difference > 0 && "text-income")}>{money(c.difference)}</Td>
+              <Td
+                num
+                className={cn(
+                  c.difference < 0 && "text-expense",
+                  c.difference > 0 && "text-income",
+                )}
+              >
+                {money(c.difference)}
+              </Td>
               <Td>{c.closedBy}</Td>
               <Td>
                 <StatusLabel c={c} />
@@ -330,11 +448,35 @@ function DailyClosingPage() {
           {!history.length && <EmptyRow cols={9} text="لم يُقفل أي يوم بعد." />}
         </tbody>
       </TableCard>
-      <Pager page={pagedHistory.page} pages={pagedHistory.pages} total={pagedHistory.total} setPage={pagedHistory.setPage} />
+      <Pager
+        page={pagedHistory.page}
+        pages={pagedHistory.pages}
+        total={pagedHistory.total}
+        setPage={pagedHistory.setPage}
+      />
 
-      <CloseDialog open={closingOpen} date={date} boxId={boxId} report={report} onClose={() => setClosingOpen(false)} />
-      <ReopenDialog open={reopenOpen} date={date} boxId={boxId} direct={me?.role === "admin"} onClose={() => setReopenOpen(false)} />
-      <DayDocument pdfRef={pdf.ref} date={date} boxId={boxId} report={report} record={record} methodName={methodName} />
+      <CloseDialog
+        open={closingOpen}
+        date={date}
+        boxId={boxId}
+        report={report}
+        onClose={() => setClosingOpen(false)}
+      />
+      <ReopenDialog
+        open={reopenOpen}
+        date={date}
+        boxId={boxId}
+        direct={me?.role === "admin"}
+        onClose={() => setReopenOpen(false)}
+      />
+      <DayDocument
+        pdfRef={pdf.ref}
+        date={date}
+        boxId={boxId}
+        report={report}
+        record={record}
+        methodName={methodName}
+      />
     </div>
   );
 }
@@ -346,7 +488,8 @@ function StatusLabel({ c }: { c: DailyClosing }) {
         أُعيد فتحه ({c.reopen?.decidedBy}) — {c.reopen?.reason}
       </span>
     );
-  if (c.reopen?.status === "pending") return <span className="text-xs text-copper">مقفول — طلب إعادة فتح بالانتظار</span>;
+  if (c.reopen?.status === "pending")
+    return <span className="text-xs text-copper">مقفول — طلب إعادة فتح بالانتظار</span>;
   return (
     <span className="inline-flex items-center gap-1 text-xs">
       <Lock className="size-3" /> مقفول
@@ -354,7 +497,17 @@ function StatusLabel({ c }: { c: DailyClosing }) {
   );
 }
 
-function LinesCard({ title, lines, total, tone }: { title: string; lines: DayClosingLine[]; total: number; tone: "income" | "expense" }) {
+function LinesCard({
+  title,
+  lines,
+  total,
+  tone,
+}: {
+  title: string;
+  lines: DayClosingLine[];
+  total: number;
+  tone: "income" | "expense";
+}) {
   return (
     <section className="ledger-card p-4" aria-label={title}>
       <h2 className="mb-2 font-bold">{title}</h2>
@@ -368,7 +521,12 @@ function LinesCard({ title, lines, total, tone }: { title: string; lines: DayClo
           </li>
         ))}
         {!lines.length && <li className="py-3 text-center text-muted-foreground">لا يوجد.</li>}
-        <li className={cn("flex justify-between pt-2 font-bold", tone === "income" ? "text-income" : "text-expense")}>
+        <li
+          className={cn(
+            "flex justify-between pt-2 font-bold",
+            tone === "income" ? "text-income" : "text-expense",
+          )}
+        >
           <span>الإجمالي</span>
           <span className="num">{money(total)}</span>
         </li>
@@ -395,28 +553,52 @@ function EntriesTable({ report }: { report: DayReport }) {
       <tbody>
         {report.entries.map((e) => (
           <tr key={e.id} className="border-b last:border-0">
-            <Td className="num whitespace-nowrap">{new Date(e.createdAt).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" })}</Td>
+            <Td className="num whitespace-nowrap">
+              {new Date(e.createdAt).toLocaleTimeString("ar-EG", {
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+            </Td>
             <Td className="num">{e.ref}</Td>
             <Td>{e.description}</Td>
             <Td>{e.type}</Td>
             <Td>{e.method}</Td>
             <Td>{e.by}</Td>
-            <Td num className="text-income">{e.in ? money(e.in) : ""}</Td>
-            <Td num className="text-expense">{e.out ? money(e.out) : ""}</Td>
+            <Td num className="text-income">
+              {e.in ? money(e.in) : ""}
+            </Td>
+            <Td num className="text-expense">
+              {e.out ? money(e.out) : ""}
+            </Td>
           </tr>
         ))}
-        {!report.entries.length && <EmptyRow cols={8} text="لا توجد حركات على الخزينة الرئيسية في هذا اليوم." />}
+        {!report.entries.length && (
+          <EmptyRow cols={8} text="لا توجد حركات على الخزينة الرئيسية في هذا اليوم." />
+        )}
       </tbody>
     </TableCard>
   );
 }
 
-function CloseDialog({ open, date, boxId, report, onClose }: { open: boolean; date: string; boxId: string; report: DayReport; onClose: () => void }) {
+function CloseDialog({
+  open,
+  date,
+  boxId,
+  report,
+  onClose,
+}: {
+  open: boolean;
+  date: string;
+  boxId: string;
+  report: DayReport;
+  onClose: () => void;
+}) {
   const [counted, setCounted] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const n = counted.trim() === "" ? null : Number(counted);
-  const diff = n === null || !Number.isFinite(n) ? null : Math.round((n - report.expectedCash) * 100) / 100;
+  const diff =
+    n === null || !Number.isFinite(n) ? null : Math.round((n - report.expectedCash) * 100) / 100;
   const needsNote = diff !== null && Math.abs(diff) > 0.001;
 
   async function confirm() {
@@ -441,7 +623,8 @@ function CloseDialog({ open, date, boxId, report, onClose }: { open: boolean; da
         <DialogHeader className="text-right sm:text-right">
           <DialogTitle>إقفال يوم {dateLabel(date)}</DialogTitle>
           <DialogDescription>
-            عدّ النقدية اللي في هذه الخزينة واكتبها. بعد الإقفال لا يمكن إضافة أو تعديل أو حذف أي حركة على نفس الخزينة بتاريخ اليوم ده أو قبله إلا بموافقة المدير المالي.
+            عدّ النقدية اللي في هذه الخزينة واكتبها. بعد الإقفال لا يمكن إضافة أو تعديل أو حذف أي
+            حركة على نفس الخزينة بتاريخ اليوم ده أو قبله إلا بموافقة المدير المالي.
           </DialogDescription>
         </DialogHeader>
         <dl className="grid grid-cols-2 gap-2 rounded-md bg-muted/50 p-3 text-sm">
@@ -459,11 +642,26 @@ function CloseDialog({ open, date, boxId, report, onClose }: { open: boolean; da
           <dd className="num text-left font-bold">{money(report.expectedCash)}</dd>
         </dl>
         <FieldRow label="النقدية المعدودة فعليًا (ج.م)" htmlFor="dc-counted">
-          <Input id="dc-counted" type="number" inputMode="decimal" min={0} step="0.01" value={counted} onChange={(e) => setCounted(e.target.value)} />
+          <Input
+            id="dc-counted"
+            type="number"
+            inputMode="decimal"
+            min={0}
+            step="0.01"
+            value={counted}
+            onChange={(e) => setCounted(e.target.value)}
+          />
         </FieldRow>
         {diff !== null && (
-          <p className={cn("text-sm font-semibold", diff < 0 ? "text-expense" : diff > 0 ? "text-income" : "text-muted-foreground")}>
-            {diff === 0 ? "مطابق — لا يوجد فرق." : `${diff < 0 ? "عجز" : "زيادة"} ${money(Math.abs(diff))} ج.م`}
+          <p
+            className={cn(
+              "text-sm font-semibold",
+              diff < 0 ? "text-expense" : diff > 0 ? "text-income" : "text-muted-foreground",
+            )}
+          >
+            {diff === 0
+              ? "مطابق — لا يوجد فرق."
+              : `${diff < 0 ? "عجز" : "زيادة"} ${money(Math.abs(diff))} ج.م`}
           </p>
         )}
         <FieldRow label={needsNote ? "سبب الفرق (مطلوب)" : "ملاحظات (اختياري)"} htmlFor="dc-note">
@@ -482,14 +680,28 @@ function CloseDialog({ open, date, boxId, report, onClose }: { open: boolean; da
   );
 }
 
-function ReopenDialog({ open, date, boxId, direct, onClose }: { open: boolean; date: string; boxId: string; direct: boolean; onClose: () => void }) {
+function ReopenDialog({
+  open,
+  date,
+  boxId,
+  direct,
+  onClose,
+}: {
+  open: boolean;
+  date: string;
+  boxId: string;
+  direct: boolean;
+  onClose: () => void;
+}) {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   async function confirm() {
     setBusy(true);
     if (requestDayReopen(date, reason, boxId)) {
       await flushPending();
-      toast.success(direct ? `تمت إعادة فتح يوم ${dateLabel(date)}.` : "تم إرسال الطلب للمدير المالي.");
+      toast.success(
+        direct ? `تمت إعادة فتح يوم ${dateLabel(date)}.` : "تم إرسال الطلب للمدير المالي.",
+      );
       setReason("");
       onClose();
     }
@@ -499,7 +711,9 @@ function ReopenDialog({ open, date, boxId, direct, onClose }: { open: boolean; d
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent dir="rtl" className="sm:max-w-md">
         <DialogHeader className="text-right sm:text-right">
-          <DialogTitle>{direct ? "إعادة فتح" : "طلب إعادة فتح"} يوم {dateLabel(date)}</DialogTitle>
+          <DialogTitle>
+            {direct ? "إعادة فتح" : "طلب إعادة فتح"} يوم {dateLabel(date)}
+          </DialogTitle>
           <DialogDescription>
             {direct
               ? "بعد إعادة الفتح يمكن تصحيح حركات اليوم، ثم يجب إقفاله وطباعة تقريره من جديد. الإقفال القديم يفضل في السجل."
@@ -507,7 +721,12 @@ function ReopenDialog({ open, date, boxId, direct, onClose }: { open: boolean; d
           </DialogDescription>
         </DialogHeader>
         <FieldRow label="السبب" htmlFor="dc-reason">
-          <Textarea id="dc-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} />
+          <Textarea
+            id="dc-reason"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            rows={3}
+          />
         </FieldRow>
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={onClose}>
@@ -580,7 +799,9 @@ function DayDocument({
             <td>{record ? money(record.counted) : "................"}</td>
           </tr>
           <tr className="doc-subtotal" data-pdf-break>
-            <td className="text-start">الفرق (عجز − / زيادة +){record?.note ? ` — ${record.note}` : ""}</td>
+            <td className="text-start">
+              الفرق (عجز − / زيادة +){record?.note ? ` — ${record.note}` : ""}
+            </td>
             <td>{record ? money(record.difference) : "................"}</td>
           </tr>
         </tbody>
@@ -658,7 +879,15 @@ function DayDocument({
   );
 }
 
-function DocLines({ title, lines, total }: { title: string; lines: DayClosingLine[]; total: number }) {
+function DocLines({
+  title,
+  lines,
+  total,
+}: {
+  title: string;
+  lines: DayClosingLine[];
+  total: number;
+}) {
   return (
     <table className="doc-table" style={{ marginTop: 14 }}>
       <thead>

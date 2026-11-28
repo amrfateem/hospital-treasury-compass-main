@@ -22,11 +22,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { EmptyRow, FieldRow, HeadRow, TableCard, Td, Th } from "@/components/hospital/kit";
-import {
-  ROLE_LABELS,
-  useHospitalSession,
-  type Role,
-} from "@/lib/hospital/store";
+import { ROLE_LABELS, useHospitalSession, type Role } from "@/lib/hospital/store";
 import {
   createStaff,
   deleteStaff,
@@ -51,7 +47,8 @@ import { cn } from "@/lib/utils";
 
 const ROLE_HINTS: Record<Role, string> = {
   admin: "كل شيء، بما فيه المستخدمين والصلاحيات والاستعادة والتصفير.",
-  finance: "كل الشاشات المالية والتقارير، ويوافق على طلبات الموظفين (إلغاء إيصالات، أوامر صرف، نثريات...). طلباته هو يوافق عليها مدير المستشفى.",
+  finance:
+    "كل الشاشات المالية والتقارير، ويوافق على طلبات الموظفين (إلغاء إيصالات، أوامر صرف، نثريات...). طلباته هو يوافق عليها مدير المستشفى.",
   accountant:
     "يشوف الخزينة الرئيسية كلها: يعمل الإيصالات ويحصّل ويقفّل الورديات ويجهّز أوامر الصرف — بس مايصرفش ولا يلغي إيصال إلا بموافقة المدير المالي.",
   lab_manager: "إيصالات ونتائج المعمل في ورديته على الخزينة الرئيسية، وطلبات القسم.",
@@ -59,8 +56,7 @@ const ROLE_HINTS: Record<Role, string> = {
   radiologist: "إيصالات الأشعة في ورديته على الخزينة الرئيسية، وطلبات القسم.",
   reception:
     "فواتير المرضى والتحصيل في ورديته على الخزينة الرئيسية. لا يعدّل أو يحذف إيصالًا بعد طباعته إلا بموافقة المدير.",
-  auditor:
-    "يطّلع على كل الشاشات بدون تعديل، ويراجع الحركات المالية ويسجل ملاحظاته وسجل العمليات.",
+  auditor: "يطّلع على كل الشاشات بدون تعديل، ويراجع الحركات المالية ويسجل ملاحظاته وسجل العمليات.",
 };
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : "حدث خطأ، حاول مرة أخرى.");
 
@@ -116,8 +112,8 @@ export function UsersManager() {
         <div>
           <h2 className="text-xl font-bold">المستخدمين والصلاحيات</h2>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            كل موظف يدخل باسم مستخدم وكلمة مرور. الفلوس كلها في خزينة رئيسية واحدة: كل موظف بيحصّل في
-            ورديته هو، وكل جنيه بيتسجل باسمه. صلاحيات كل حساب بتتحدد وانت بتعمله.
+            كل موظف يدخل باسم مستخدم وكلمة مرور. الفلوس كلها في خزينة رئيسية واحدة: كل موظف بيحصّل
+            في ورديته هو، وكل جنيه بيتسجل باسمه. صلاحيات كل حساب بتتحدد وانت بتعمله.
           </p>
         </div>
         <Button onClick={() => setEditing("new")}>
@@ -156,7 +152,9 @@ export function UsersManager() {
               </Td>
               <Td className="text-xs">{u.role ? ROLE_LABELS[u.role] : "بدون دور"}</Td>
               <Td className="text-xs">
-                {u.controls?.maxDiscountPct != null ? `أقصى خصم ${u.controls.maxDiscountPct}٪` : "—"}
+                {u.controls?.maxDiscountPct != null
+                  ? `أقصى خصم ${u.controls.maxDiscountPct}٪`
+                  : "—"}
               </Td>
               <Td>
                 <span
@@ -170,7 +168,12 @@ export function UsersManager() {
               </Td>
               <Td>
                 <div className="flex justify-end gap-1">
-                  <Button variant="ghost" size="icon" aria-label="تعديل" onClick={() => setEditing(u)}>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="تعديل"
+                    onClick={() => setEditing(u)}
+                  >
                     <Pencil />
                   </Button>
                   <Button
@@ -213,7 +216,9 @@ export function UsersManager() {
         onClose={() => setEditing(null)}
         onSave={async (v) => {
           try {
-            const controls = { maxDiscountPct: v.maxDiscount.trim() === "" ? null : Number(v.maxDiscount) };
+            const controls = {
+              maxDiscountPct: v.maxDiscount.trim() === "" ? null : Number(v.maxDiscount),
+            };
             const permissions = changedPerms(v.role, v.perms);
             if (v.id) {
               await update({
@@ -277,7 +282,8 @@ const levelsFor = (role: Role, custom?: Permissions | null) =>
 /** Only what differs from the role's defaults is saved (null = role defaults). */
 function changedPerms(role: Role, levels: Record<GrantableSection, PermLevel>): Permissions | null {
   const out: Permissions = {};
-  for (const sec of SECTIONS) if (levels[sec.key] !== ROLE_DEFAULTS[role][sec.key]) out[sec.key] = levels[sec.key];
+  for (const sec of SECTIONS)
+    if (levels[sec.key] !== ROLE_DEFAULTS[role][sec.key]) out[sec.key] = levels[sec.key];
   return Object.keys(out).length ? out : null;
 }
 
@@ -290,10 +296,16 @@ function safeguards(role: Role): string[] {
       : "إلغاء أي إيصال أو تعديله بعد الطباعة ← بموافقة المدير المالي.",
   ];
   if (!canSpendDirectly({ role }))
-    out.push("أي فلوس طالعة (إذن صرف، مصروف، نثرية، مرتجع لمريض، سلفة) ← طلب ومايتصرفش إلا بعد موافقة المدير المالي.");
+    out.push(
+      "أي فلوس طالعة (إذن صرف، مصروف، نثرية، مرتجع لمريض، سلفة) ← طلب ومايتصرفش إلا بعد موافقة المدير المالي.",
+    );
   else out.push("يوافق على طلبات الموظفين — بس عمره ما يوافق على طلب قدّمه بنفسه.");
-  if (isDeskRole(role)) out.push("بيحصّل في ورديته هو بس على الخزينة الرئيسية، ويشوف حركات ورديته بس، والعجز في التقفيل بيتسجل باسمه.");
-  if (role === "accountant") out.push("بيشوف حركة الخزينة الرئيسية كلها، وكل حركة بيعملها بتتسجل باسمه.");
+  if (isDeskRole(role))
+    out.push(
+      "بيحصّل في ورديته هو بس على الخزينة الرئيسية، ويشوف حركات ورديته بس، والعجز في التقفيل بيتسجل باسمه.",
+    );
+  if (role === "accountant")
+    out.push("بيشوف حركة الخزينة الرئيسية كلها، وكل حركة بيعملها بتتسجل باسمه.");
   out.push("كل عملية بيعملها بتظهر في صفحة الرقابة وسجل العمليات.");
   return out;
 }
@@ -347,7 +359,8 @@ function StaffDialog({
             role: value.role ?? "reception",
             active: value.active,
             perms: levelsFor(value.role ?? "reception", value.permissions),
-            maxDiscount: value.controls?.maxDiscountPct != null ? String(value.controls.maxDiscountPct) : "",
+            maxDiscount:
+              value.controls?.maxDiscountPct != null ? String(value.controls.maxDiscountPct) : "",
           },
     );
   }, [value]);
@@ -375,7 +388,9 @@ function StaffDialog({
             {isNew ? "مستخدم جديد" : "تعديل مستخدم"}
           </DialogTitle>
           <DialogDescription>
-            {isNew ? "أعطِ الموظف اسم المستخدم وكلمة المرور ليدخل بهما." : `اسم المستخدم: ${d.username}`}
+            {isNew
+              ? "أعطِ الموظف اسم المستخدم وكلمة المرور ليدخل بهما."
+              : `اسم المستخدم: ${d.username}`}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-4">
@@ -464,13 +479,20 @@ function StaffDialog({
                   <div className="grid max-h-72 gap-1.5 overflow-y-auto border-t p-3">
                     {SECTIONS.map((sec) => {
                       const locked = sec.key === "approvals" && d.role !== "finance";
-                      const levels: PermLevel[] = locked ? ["none", "view"] : ["none", "view", "add", "edit"];
+                      const levels: PermLevel[] = locked
+                        ? ["none", "view"]
+                        : ["none", "view", "add", "edit"];
                       return (
-                        <div key={sec.key} className="flex items-center justify-between gap-2 text-xs">
+                        <div
+                          key={sec.key}
+                          className="flex items-center justify-between gap-2 text-xs"
+                        >
                           <span>{sec.label}</span>
                           <Select
                             value={levels.includes(d.perms[sec.key]) ? d.perms[sec.key] : "view"}
-                            onValueChange={(v) => setD({ ...d, perms: { ...d.perms, [sec.key]: v as PermLevel } })}
+                            onValueChange={(v) =>
+                              setD({ ...d, perms: { ...d.perms, [sec.key]: v as PermLevel } })
+                            }
                           >
                             <SelectTrigger className="h-8 w-32 text-xs" aria-label={sec.label}>
                               <SelectValue />

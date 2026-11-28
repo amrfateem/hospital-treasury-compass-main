@@ -6,7 +6,11 @@ import { eInvoiceTotals, etaDocument, netFromGross, validateEInvoice, type EInvo
 import { autoMatch, parseStatementCsv, reconciliation, type BankStatement } from "./bank";
 import { allocateSharedCosts } from "./finance";
 
-const admin: OpCtx = { now: 1_000, today: "2026-11-15", actor: { id: "u1", name: "المدير", role: "admin" } };
+const admin: OpCtx = {
+  now: 1_000,
+  today: "2026-11-15",
+  actor: { id: "u1", name: "المدير", role: "admin" },
+};
 
 function invoice(over: Partial<PatientInvoice> = {}): PatientInvoice {
   return {
@@ -47,7 +51,17 @@ function sample(): HospitalDB {
   db = withPatientInvoice(db, invoice({ payer: { payerId: "ins", percent: 40 } }));
   db = withSupplierInvoice(db, supplier());
   db.assets = [
-    { id: "a1", name: "جهاز", department: "lab", category: "ac1", purchaseDate: "2026-09-10", unitCost: 12000, quantity: 1, usefulLifeYears: 1, condition: "good" },
+    {
+      id: "a1",
+      name: "جهاز",
+      department: "lab",
+      category: "ac1",
+      purchaseDate: "2026-09-10",
+      unitCost: 12000,
+      quantity: 1,
+      usefulLifeYears: 1,
+      condition: "good",
+    },
   ];
   return db;
 }
@@ -101,12 +115,30 @@ describe("e-invoicing", () => {
     refIds: [],
     department: "lab",
     receiver: { type: "B", id: "123456789", name: "شركة تأمين" },
-    lines: [{ id: "l1", description: "خدمات طبية", itemCode: "EG-1-1", qty: 1, unitPrice: 1000, discount: 0, taxType: "exempt" }],
+    lines: [
+      {
+        id: "l1",
+        description: "خدمات طبية",
+        itemCode: "EG-1-1",
+        qty: 1,
+        unitPrice: 1000,
+        discount: 0,
+        taxType: "exempt",
+      },
+    ],
     whtType: "services",
     status: "draft",
     createdAt: 1,
   };
-  const eta = { activityCode: "8610", branchId: "0", governate: "الدقهلية", regionCity: "المنصورة", street: "ش", buildingNumber: "1", defaultItemCode: "" };
+  const eta = {
+    activityCode: "8610",
+    branchId: "0",
+    governate: "الدقهلية",
+    regionCity: "المنصورة",
+    street: "ش",
+    buildingNumber: "1",
+    defaultItemCode: "",
+  };
 
   it("medical services are exempt; 3% withholding on a 1000 company invoice", () => {
     const t = eInvoiceTotals(base);
@@ -117,7 +149,10 @@ describe("e-invoicing", () => {
 
   it("a taxable 1140 receipt line splits into 1000 net + 140 VAT", () => {
     const unit = netFromGross(1140, "vat14");
-    const t = eInvoiceTotals({ lines: [{ ...base.lines[0]!, unitPrice: unit, taxType: "vat14" }], whtType: "none" });
+    const t = eInvoiceTotals({
+      lines: [{ ...base.lines[0]!, unitPrice: unit, taxType: "vat14" }],
+      whtType: "none",
+    });
     expect(t.net).toBe(1000);
     expect(t.vat).toBe(140);
   });
@@ -134,7 +169,11 @@ describe("e-invoicing", () => {
   });
 
   it("validation asks for a 9-digit tax number for companies", () => {
-    const issues = validateEInvoice({ ...base, receiver: { ...base.receiver, id: "12" } }, { taxId: "111222333", name: "x" }, eta);
+    const issues = validateEInvoice(
+      { ...base, receiver: { ...base.receiver, id: "12" } },
+      { taxId: "111222333", name: "x" },
+      eta,
+    );
     expect(issues.some((i) => i.includes("٩ أرقام"))).toBe(true);
     expect(validateEInvoice(base, { taxId: "111222333", name: "x" }, eta)).toEqual([]);
   });
@@ -150,7 +189,8 @@ describe("e-invoicing", () => {
 
 describe("bank reconciliation", () => {
   it("reads Arabic CSV statements with debit / credit columns", () => {
-    const csv = "التاريخ,البيان,المرجع,مدين,دائن,الرصيد\n05/11/2026,إيداع نقدي,TRF-1,,5000,15000\n06/11/2026,عمولة بنكية,,25,,14975";
+    const csv =
+      "التاريخ,البيان,المرجع,مدين,دائن,الرصيد\n05/11/2026,إيداع نقدي,TRF-1,,5000,15000\n06/11/2026,عمولة بنكية,,25,,14975";
     const r = parseStatementCsv(csv);
     expect(r.lines).toHaveLength(2);
     expect(r.lines[0]).toMatchObject({ date: "2026-11-05", amount: 5000, reference: "TRF-1" });
@@ -163,8 +203,22 @@ describe("bank reconciliation", () => {
       { id: "b2", date: "2026-11-20", description: "x", amount: -300 },
     ];
     const book = [
-      { id: "t1", kind: "tx" as const, date: "2026-11-03", amount: 5000, description: "", reference: "R1" },
-      { id: "t2", kind: "tx" as const, date: "2026-11-10", amount: -300, description: "", reference: "R2" },
+      {
+        id: "t1",
+        kind: "tx" as const,
+        date: "2026-11-03",
+        amount: 5000,
+        description: "",
+        reference: "R1",
+      },
+      {
+        id: "t2",
+        kind: "tx" as const,
+        date: "2026-11-10",
+        amount: -300,
+        description: "",
+        reference: "R2",
+      },
     ];
     const m = autoMatch(lines, book, new Set());
     expect(m.get("b1")).toBe("t1");
@@ -173,16 +227,38 @@ describe("bank reconciliation", () => {
 
   it("reconciliation: book 10,000 + unrecorded 25 bank charge = bank 9,975", () => {
     const st: BankStatement = {
-      id: "s", number: "BST-1", boxId: "bank1", from: "2026-11-01", to: "2026-11-30",
-      openingBalance: 5000, closingBalance: 9975, importedAt: 0, importedBy: "x", status: "open",
+      id: "s",
+      number: "BST-1",
+      boxId: "bank1",
+      from: "2026-11-01",
+      to: "2026-11-30",
+      openingBalance: 5000,
+      closingBalance: 9975,
+      importedAt: 0,
+      importedBy: "x",
+      status: "open",
       lines: [
         { id: "l1", date: "2026-11-05", description: "dep", amount: 5000, matched: ["t1"] },
         { id: "l2", date: "2026-11-06", description: "fee", amount: -25 },
       ],
     };
     const book = [
-      { id: "t0", kind: "tx" as const, date: "2026-10-01", amount: 5000, description: "", reference: "" },
-      { id: "t1", kind: "tx" as const, date: "2026-11-05", amount: 5000, description: "", reference: "" },
+      {
+        id: "t0",
+        kind: "tx" as const,
+        date: "2026-10-01",
+        amount: 5000,
+        description: "",
+        reference: "",
+      },
+      {
+        id: "t1",
+        kind: "tx" as const,
+        date: "2026-11-05",
+        amount: 5000,
+        description: "",
+        reference: "",
+      },
     ];
     const r = reconciliation(st, book, new Set());
     expect(r.bookBalance).toBe(10000);
@@ -193,16 +269,44 @@ describe("bank reconciliation", () => {
 
   it("a bank charge recorded from the statement is matched, leaving no difference", () => {
     const st: BankStatement = {
-      id: "s", number: "BST-2", boxId: "bank1", from: "2026-11-01", to: "2026-11-30",
-      openingBalance: 0, closingBalance: 4975, importedAt: 0, importedBy: "x", status: "open",
+      id: "s",
+      number: "BST-2",
+      boxId: "bank1",
+      from: "2026-11-01",
+      to: "2026-11-30",
+      openingBalance: 0,
+      closingBalance: 4975,
+      importedAt: 0,
+      importedBy: "x",
+      status: "open",
       lines: [
-        { id: "l1", date: "2026-11-05", description: "dep", amount: 5000, adjustmentTxId: "bnk-l1" },
+        {
+          id: "l1",
+          date: "2026-11-05",
+          description: "dep",
+          amount: 5000,
+          adjustmentTxId: "bnk-l1",
+        },
         { id: "l2", date: "2026-11-06", description: "fee", amount: -25, adjustmentTxId: "bnk-l2" },
       ],
     };
     const book = [
-      { id: "bnk-l1", kind: "tx" as const, date: "2026-11-05", amount: 5000, description: "", reference: "" },
-      { id: "bnk-l2", kind: "tx" as const, date: "2026-11-06", amount: -25, description: "", reference: "" },
+      {
+        id: "bnk-l1",
+        kind: "tx" as const,
+        date: "2026-11-05",
+        amount: 5000,
+        description: "",
+        reference: "",
+      },
+      {
+        id: "bnk-l2",
+        kind: "tx" as const,
+        date: "2026-11-06",
+        amount: -25,
+        description: "",
+        reference: "",
+      },
     ];
     const r = reconciliation(st, book, new Set());
     expect(r.depositsInTransit).toBe(0);

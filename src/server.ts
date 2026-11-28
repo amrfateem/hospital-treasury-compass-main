@@ -69,7 +69,9 @@ async function compressState(request: Request, response: Response): Promise<Resp
   const { createGzip } = await import("node:zlib");
   const { Readable } = await import("node:stream");
   const gzip = createGzip({ level: 1 });
-  const body = Readable.toWeb(Readable.fromWeb(response.body as never).pipe(gzip)) as ReadableStream;
+  const body = Readable.toWeb(
+    Readable.fromWeb(response.body as never).pipe(gzip),
+  ) as ReadableStream;
   return new Response(body, { status: response.status, statusText: response.statusText, headers });
 }
 

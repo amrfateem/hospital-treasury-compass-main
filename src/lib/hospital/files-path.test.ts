@@ -19,7 +19,9 @@ afterEach(() => {
 
 describe("private file paths", () => {
   it("resolves a normal upload path inside the files folder", () => {
-    expect(safeFilePath("patient/legacy-7/scan.pdf")).toMatch(/[\\/]files[\\/]patient[\\/]legacy-7[\\/]scan\.pdf$/i);
+    expect(safeFilePath("patient/legacy-7/scan.pdf")).toMatch(
+      /[\\/]files[\\/]patient[\\/]legacy-7[\\/]scan\.pdf$/i,
+    );
   });
   it("refuses a path that leaves the files folder", () => {
     expect(() => safeFilePath("patient/../../hospital.db")).toThrow();

@@ -13,7 +13,12 @@ const TONES = {
 
 export function StatusBadge({ status, label }: { status: keyof typeof TONES; label: string }) {
   return (
-    <span className={cn("inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold", TONES[status])}>
+    <span
+      className={cn(
+        "inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold",
+        TONES[status],
+      )}
+    >
       {label}
     </span>
   );

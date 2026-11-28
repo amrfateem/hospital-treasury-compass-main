@@ -19,7 +19,9 @@ export const getReview = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { matches } = await import("./search");
     const { db, version } = await board(context.me);
-    const inPeriod = db.transactions.filter((t) => data.period === "all" || t.date.startsWith(data.period));
+    const inPeriod = db.transactions.filter(
+      (t) => data.period === "all" || t.date.startsWith(data.period),
+    );
     const counts = { pending: 0, approved: 0, flagged: 0, changed: 0 };
     for (const t of inPeriod) counts[reviewState(db, t)]++;
     const flagged = inPeriod.filter((t) => ["flagged", "changed"].includes(reviewState(db, t)));

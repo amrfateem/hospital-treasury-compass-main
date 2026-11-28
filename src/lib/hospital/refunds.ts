@@ -26,7 +26,8 @@ export function refundable(inv: PatientInvoice, refunds: Refund[]) {
   const a = invoiceAmounts(inv);
   const mine = refunds.filter((r) => r.invoiceId === inv.id && live(r));
   const done = new Map<number, number>();
-  for (const r of mine) for (const l of r.lines) done.set(l.index, (done.get(l.index) ?? 0) + l.qty);
+  for (const r of mine)
+    for (const l of r.lines) done.set(l.index, (done.get(l.index) ?? 0) + l.qty);
   const ratio = a.subtotal > 0 ? a.total / a.subtotal : 0;
   const patientRatio = a.total > 0 ? a.patientShare / a.total : 0;
   const lines: RefundableLine[] = inv.items.map((it, index) => ({
@@ -54,20 +55,40 @@ export function refundPlan(
     if (!(p.qty > 0)) continue;
     const l = r.lines[p.index];
     if (!l) return { error: "سطر غير موجود في الإيصال." };
-    if (p.qty > l.left) return { error: `الكمية المرتجعة من «${l.description}» أكبر من المتاح (${l.left}).` };
-    lines.push({ index: l.index, description: l.description, qty: p.qty, unitPrice: l.unitPrice, amount: round2(l.unitShare * p.qty), stockItemId: l.stockItemId });
+    if (p.qty > l.left)
+      return { error: `الكمية المرتجعة من «${l.description}» أكبر من المتاح (${l.left}).` };
+    lines.push({
+      index: l.index,
+      description: l.description,
+      qty: p.qty,
+      unitPrice: l.unitPrice,
+      amount: round2(l.unitShare * p.qty),
+      stockItemId: l.stockItemId,
+    });
   }
   if (!lines.length) return { error: "اختر الخدمة المرتجعة وكميتها." };
-  const amount = round2(Math.min(lines.reduce((s, l) => s + l.amount, 0), r.cashLeft));
+  const amount = round2(
+    Math.min(
+      lines.reduce((s, l) => s + l.amount, 0),
+      r.cashLeft,
+    ),
+  );
   if (!(amount > 0)) return { error: "لا يوجد مبلغ مدفوع نقدًا يمكن رده على هذا الإيصال." };
   return { lines, amount };
 }
 
 /** The receipt with paid-back quantities removed (doctors' dues count only what was kept). */
-export function netOfRefunds<T extends Pick<PatientInvoice, "id" | "items">>(inv: T, refunds: Refund[]): T {
+export function netOfRefunds<T extends Pick<PatientInvoice, "id" | "items">>(
+  inv: T,
+  refunds: Refund[],
+): T {
   const back = new Map<number, number>();
   for (const r of refunds)
-    if (r.invoiceId === inv.id && r.status === "paid") for (const l of r.lines) back.set(l.index, (back.get(l.index) ?? 0) + l.qty);
+    if (r.invoiceId === inv.id && r.status === "paid")
+      for (const l of r.lines) back.set(l.index, (back.get(l.index) ?? 0) + l.qty);
   if (!back.size) return inv;
-  return { ...inv, items: inv.items.map((it, i) => ({ ...it, qty: Math.max(0, it.qty - (back.get(i) ?? 0)) })) };
+  return {
+    ...inv,
+    items: inv.items.map((it, i) => ({ ...it, qty: Math.max(0, it.qty - (back.get(i) ?? 0)) })),
+  };
 }

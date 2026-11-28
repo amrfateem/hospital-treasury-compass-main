@@ -44,8 +44,7 @@ export function filterInvoices(
         (!f.to || i.date <= f.to) &&
         (!f.desks.length || f.desks.includes(deskOf(i.department).key)) &&
         (f.method === "all" || i.paymentMethod === f.method) &&
-        (f.payer === "all" ||
-          (f.payer === "none" ? !i.payer : i.payer?.payerId === f.payer)) &&
+        (f.payer === "all" || (f.payer === "none" ? !i.payer : i.payer?.payerId === f.payer)) &&
         (f.status === "all" || (f.status === "exported") === exported.has(i.id)) &&
         (!q ||
           [i.patientName, i.number, i.patientPhone ?? "", ...i.items.map((x) => x.description)]
@@ -105,7 +104,10 @@ export function deskTotals(invoices: PatientInvoice[]) {
 }
 
 /** Section, specialty clinic / referral and doctor lines describing where a receipt came from. */
-export function invoiceContext(db: Pick<HospitalDB, "departments" | "doctors">, inv: PatientInvoice) {
+export function invoiceContext(
+  db: Pick<HospitalDB, "departments" | "doctors">,
+  inv: PatientInvoice,
+) {
   const desk = deskOf(inv.department);
   const dept = findDepartment(db.departments, inv.department).name;
   return {
@@ -169,6 +171,23 @@ export function invoicesCsv(db: HospitalDB, invoices: PatientInvoice[]) {
     ];
   });
   const g = deskTotals(invoices).grand;
-  const total = ["الإجمالي", "", `${g.count} فاتورة`, "", "", "", "", "", g.subtotal, g.discount, g.total, "", g.insurerShare, g.patientShare, "", ""];
+  const total = [
+    "الإجمالي",
+    "",
+    `${g.count} فاتورة`,
+    "",
+    "",
+    "",
+    "",
+    "",
+    g.subtotal,
+    g.discount,
+    g.total,
+    "",
+    g.insurerShare,
+    g.patientShare,
+    "",
+    "",
+  ];
   return "\uFEFF" + [head, ...lines, total].map((r) => r.map(cell).join(",")).join("\r\n");
 }

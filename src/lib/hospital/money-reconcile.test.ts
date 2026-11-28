@@ -54,7 +54,11 @@ describe("money read model reconciliation", () => {
     const empty = await readState();
     const doc = {
       ...empty.db,
-      patientInvoices: [...empty.db.patientInvoices, invoice("a", "2026-11-20"), invoice("b", "2026-11-21")],
+      patientInvoices: [
+        ...empty.db.patientInvoices,
+        invoice("a", "2026-11-20"),
+        invoice("b", "2026-11-21"),
+      ],
       transactions: [...empty.db.transactions, tx("t1", "in", 200), tx("t2", "out", 50)],
     };
     const saved = await saveState(empty.version, empty.db, doc);

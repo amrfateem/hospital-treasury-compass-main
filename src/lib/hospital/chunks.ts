@@ -54,14 +54,26 @@ export const BUCKETS = 32;
 
 const MONTH = /^\d{4}-\d{2}$/;
 const fromMs = (ms: unknown) =>
-  typeof ms === "number" && Number.isFinite(ms) && ms > 0 ? new Date(ms).toISOString().slice(0, 7) : null;
+  typeof ms === "number" && Number.isFinite(ms) && ms > 0
+    ? new Date(ms).toISOString().slice(0, 7)
+    : null;
 
 /** "YYYY-MM" of a record, or "_" when it has no usable date. */
 export function monthOf(item: unknown): string {
-  const r = (item ?? {}) as { date?: unknown; openedAt?: unknown; from?: unknown; [k: string]: unknown };
+  const r = (item ?? {}) as {
+    date?: unknown;
+    openedAt?: unknown;
+    from?: unknown;
+    [k: string]: unknown;
+  };
   const fromDate = typeof r.date === "string" ? r.date.slice(0, 7) : null;
   if (fromDate && MONTH.test(fromDate)) return fromDate;
-  const opened = typeof r.openedAt === "number" ? fromMs(r.openedAt) : typeof r.openedAt === "string" ? r.openedAt.slice(0, 7) : null;
+  const opened =
+    typeof r.openedAt === "number"
+      ? fromMs(r.openedAt)
+      : typeof r.openedAt === "string"
+        ? r.openedAt.slice(0, 7)
+        : null;
   if (opened && MONTH.test(opened)) return opened;
   for (const k of ["at", "requestedAt", "createdAt"]) {
     const m = fromMs(r[k]);
@@ -77,7 +89,8 @@ export function bucketOf(key: string) {
   return String(Math.abs(h) % BUCKETS).padStart(2, "0");
 }
 
-export const chunkKey = (name: string, part?: string) => (part === undefined ? name : `${name}@${part}`);
+export const chunkKey = (name: string, part?: string) =>
+  part === undefined ? name : `${name}@${part}`;
 export function parseKey(key: string): { name: string; part?: string } {
   const at = key.indexOf("@");
   return at < 0 ? { name: key } : { name: key.slice(0, at), part: key.slice(at + 1) };
@@ -112,7 +125,8 @@ export function splitDB(db: Partial<HospitalDB>): Record<string, unknown> {
     if (DATED_SET.has(name) && Array.isArray(value)) {
       for (const [m, items] of groupByMonth(value)) out[chunkKey(name, m)] = items;
     } else if (HASHED_SET.has(name) && value && typeof value === "object") {
-      for (const [b, part] of groupByBucket(value as Record<string, unknown>)) out[chunkKey(name, b)] = part;
+      for (const [b, part] of groupByBucket(value as Record<string, unknown>))
+        out[chunkKey(name, b)] = part;
     } else out[name] = value;
   }
   return out;
@@ -161,7 +175,10 @@ export function diffChunks(prev: HospitalDB, next: HospitalDB): Record<string, u
       const gb = groupByBucket(b as Record<string, unknown>);
       for (const [k, part] of gb) {
         const old = ga.get(k);
-        const same = !!old && Object.keys(old).length === Object.keys(part).length && Object.entries(part).every(([id, v]) => old[id] === v);
+        const same =
+          !!old &&
+          Object.keys(old).length === Object.keys(part).length &&
+          Object.entries(part).every(([id, v]) => old[id] === v);
         if (!same) out[chunkKey(name, k)] = part;
       }
       for (const k of ga.keys()) if (!gb.has(k)) out[chunkKey(name, k)] = null;
@@ -171,12 +188,16 @@ export function diffChunks(prev: HospitalDB, next: HospitalDB): Record<string, u
 }
 
 /** Replaces the given chunks inside a document (browser side, after downloading changes). */
-export function applyChunks(db: HospitalDB, chunks: Record<string, unknown>): Record<string, unknown> {
+export function applyChunks(
+  db: HospitalDB,
+  chunks: Record<string, unknown>,
+): Record<string, unknown> {
   const touched = new Set(Object.keys(chunks).map((k) => parseKey(k).name));
   const current: Record<string, unknown> = {};
   for (const name of touched) {
     const value = (db as unknown as Record<string, unknown>)[name];
-    if (value !== undefined) Object.assign(current, splitDB({ [name]: value } as Partial<HospitalDB>));
+    if (value !== undefined)
+      Object.assign(current, splitDB({ [name]: value } as Partial<HospitalDB>));
   }
   for (const [k, v] of Object.entries(chunks)) {
     const { name, part } = parseKey(k);
@@ -187,7 +208,9 @@ export function applyChunks(db: HospitalDB, chunks: Record<string, unknown>): Re
     current[k] = v;
   }
   const joined = joinChunks(current);
-  for (const name of touched) if (!(name in joined)) joined[name] = DATED_SET.has(name) ? [] : HASHED_SET.has(name) ? {} : undefined;
+  for (const name of touched)
+    if (!(name in joined))
+      joined[name] = DATED_SET.has(name) ? [] : HASHED_SET.has(name) ? {} : undefined;
   return { ...db, ...joined };
 }
 

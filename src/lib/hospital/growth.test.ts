@@ -4,7 +4,11 @@ import { runOp, type OpCtx } from "./ops";
 import { accountSummary, creditStatement, dueSchedule, makeInstallments } from "./credit";
 import { balanceSheet, buildJournal, incomeStatement, trialBalance } from "./ledger";
 
-const admin: OpCtx = { now: 1_000, today: "2026-11-15", actor: { id: "u1", name: "المدير", role: "admin" } };
+const admin: OpCtx = {
+  now: 1_000,
+  today: "2026-11-15",
+  actor: { id: "u1", name: "المدير", role: "admin" },
+};
 
 function receipt(over: Partial<PatientInvoice> = {}): PatientInvoice {
   return {
@@ -22,12 +26,30 @@ function receipt(over: Partial<PatientInvoice> = {}): PatientInvoice {
   };
 }
 function withAccount(limit?: number): HospitalDB {
-  return runOp(emptyDB(), "saveCreditAccount", { id: "c1", kind: "patient", name: "أحمد", active: true, createdAt: 0, creditLimit: limit, termsDays: 30 }, admin);
+  return runOp(
+    emptyDB(),
+    "saveCreditAccount",
+    {
+      id: "c1",
+      kind: "patient",
+      name: "أحمد",
+      active: true,
+      createdAt: 0,
+      creditLimit: limit,
+      termsDays: 30,
+    },
+    admin,
+  );
 }
 
 describe("credit accounts (الآجل)", () => {
   it("a 1,000 receipt with 600 on credit puts 400 in the drawer and 600 on the account", () => {
-    const db = runOp(withAccount(), "savePatientInvoice", { id: "p1", input: receipt({ credit: { accountId: "c1", amount: 600 } }) }, admin);
+    const db = runOp(
+      withAccount(),
+      "savePatientInvoice",
+      { id: "p1", input: receipt({ credit: { accountId: "c1", amount: 600 } }) },
+      admin,
+    );
     const cash = db.transactions.filter((t) => t.source === "invoice");
     expect(cash.map((t) => t.amount)).toEqual([400]);
     const s = accountSummary(db, db.creditAccounts[0]!, "2026-11-15");
@@ -48,10 +70,31 @@ describe("credit accounts (الآجل)", () => {
     let db = runOp(
       withAccount(),
       "savePatientInvoice",
-      { id: "p1", input: receipt({ credit: { accountId: "c1", amount: 900, installments: makeInstallments(900, 3, "2026-12-01") } }) },
+      {
+        id: "p1",
+        input: receipt({
+          credit: {
+            accountId: "c1",
+            amount: 900,
+            installments: makeInstallments(900, 3, "2026-12-01"),
+          },
+        }),
+      },
       admin,
     );
-    db = runOp(db, "collectCredit", { id: "col1", accountId: "c1", date: "2026-12-01", amount: 350, boxId: "main", method: "cash" }, admin);
+    db = runOp(
+      db,
+      "collectCredit",
+      {
+        id: "col1",
+        accountId: "c1",
+        date: "2026-12-01",
+        amount: 350,
+        boxId: "main",
+        method: "cash",
+      },
+      admin,
+    );
     const rows = dueSchedule(db, db.creditAccounts[0]!, "2027-01-20");
     expect(rows.map((r) => r.remaining)).toEqual([0, 250, 300]);
     expect(rows[1]!.lateDays).toBe(19);
@@ -64,14 +107,36 @@ describe("credit accounts (الآجل)", () => {
 
   it("refuses to pass the credit limit", () => {
     expect(() =>
-      runOp(withAccount(500), "savePatientInvoice", { id: "p1", input: receipt({ credit: { accountId: "c1", amount: 600 } }) }, admin),
+      runOp(
+        withAccount(500),
+        "savePatientInvoice",
+        { id: "p1", input: receipt({ credit: { accountId: "c1", amount: 600 } }) },
+        admin,
+      ),
     ).toThrow(/حد الائتمان/);
   });
 
   it("refuses to collect more than the balance", () => {
-    const db = runOp(withAccount(), "savePatientInvoice", { id: "p1", input: receipt({ credit: { accountId: "c1", amount: 600 } }) }, admin);
+    const db = runOp(
+      withAccount(),
+      "savePatientInvoice",
+      { id: "p1", input: receipt({ credit: { accountId: "c1", amount: 600 } }) },
+      admin,
+    );
     expect(() =>
-      runOp(db, "collectCredit", { id: "x", accountId: "c1", date: "2026-11-10", amount: 700, boxId: "main", method: "cash" }, admin),
+      runOp(
+        db,
+        "collectCredit",
+        {
+          id: "x",
+          accountId: "c1",
+          date: "2026-11-10",
+          amount: 700,
+          boxId: "main",
+          method: "cash",
+        },
+        admin,
+      ),
     ).toThrow(/رصيد الحساب/);
   });
 });
@@ -90,18 +155,49 @@ describe("manual journal entries", () => {
 
   it("rejects an unbalanced entry", () => {
     expect(() =>
-      runOp(emptyDB(), "saveJournalEntry", { id: "j1", input: entry({ lines: [{ account: "5900", debit: 2000, credit: 0 }, { account: "2400", debit: 0, credit: 1500 }] }) }, admin),
+      runOp(
+        emptyDB(),
+        "saveJournalEntry",
+        {
+          id: "j1",
+          input: entry({
+            lines: [
+              { account: "5900", debit: 2000, credit: 0 },
+              { account: "2400", debit: 0, credit: 1500 },
+            ],
+          }),
+        },
+        admin,
+      ),
     ).toThrow(/غير متوازن/);
   });
 
   it("rejects entries on cash boxes (they belong to the treasury)", () => {
     expect(() =>
-      runOp(emptyDB(), "saveJournalEntry", { id: "j1", input: entry({ lines: [{ account: "5900", debit: 50, credit: 0 }, { account: "1100", debit: 0, credit: 50 }] }) }, admin),
+      runOp(
+        emptyDB(),
+        "saveJournalEntry",
+        {
+          id: "j1",
+          input: entry({
+            lines: [
+              { account: "5900", debit: 50, credit: 0 },
+              { account: "1100", debit: 0, credit: 50 },
+            ],
+          }),
+        },
+        admin,
+      ),
     ).toThrow(/من صفحاتها/);
   });
 
   it("an accrual hits December and reverses on 1 January; the balance sheet stays balanced", () => {
-    const db = runOp(emptyDB(), "saveJournalEntry", { id: "j1", input: entry({ reverseOn: "2027-01-01" }) }, admin);
+    const db = runOp(
+      emptyDB(),
+      "saveJournalEntry",
+      { id: "j1", input: entry({ reverseOn: "2027-01-01" }) },
+      admin,
+    );
     const entries = buildJournal(db, "2027-01-31");
     expect(incomeStatement(entries, "2026-12-01", "2026-12-31").totalExpenses).toBe(2000);
     expect(incomeStatement(entries, "2027-01-01", "2027-01-31").totalExpenses).toBe(-2000);
@@ -113,8 +209,28 @@ describe("manual journal entries", () => {
 
 describe("budget", () => {
   it("keeps one budget per department and year", () => {
-    let db = runOp(emptyDB(), "saveBudget", { year: 2026, department: "lab", revenue: Array(12).fill(1000), expense: Array(12).fill(400) }, admin);
-    db = runOp(db, "saveBudget", { year: 2026, department: "lab", revenue: Array(12).fill(2000), expense: Array(12).fill(400) }, admin);
+    let db = runOp(
+      emptyDB(),
+      "saveBudget",
+      {
+        year: 2026,
+        department: "lab",
+        revenue: Array(12).fill(1000),
+        expense: Array(12).fill(400),
+      },
+      admin,
+    );
+    db = runOp(
+      db,
+      "saveBudget",
+      {
+        year: 2026,
+        department: "lab",
+        revenue: Array(12).fill(2000),
+        expense: Array(12).fill(400),
+      },
+      admin,
+    );
     expect(db.budgets).toHaveLength(1);
     expect(db.budgets[0]!.revenue[0]).toBe(2000);
   });

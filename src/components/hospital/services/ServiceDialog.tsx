@@ -203,18 +203,29 @@ export function ServiceDialog({
           </div>
           <div className="flex items-start justify-between gap-3 rounded-lg border p-3 sm:col-span-2">
             <div>
-              <Label htmlFor="svc-variable" className="cursor-pointer">سعر متغيّر</Label>
+              <Label htmlFor="svc-variable" className="cursor-pointer">
+                سعر متغيّر
+              </Label>
               <p className="mt-1 text-[11px] text-muted-foreground">
-                يسمح بتعديل السعر في الإيصال. بدون التفعيل، السعر ثابت من هذه القائمة ولا يقدر المحاسب يغيّره.
+                يسمح بتعديل السعر في الإيصال. بدون التفعيل، السعر ثابت من هذه القائمة ولا يقدر
+                المحاسب يغيّره.
               </p>
             </div>
-            <Switch id="svc-variable" checked={variablePrice} onCheckedChange={setVariablePrice} aria-label="سعر متغيّر" />
+            <Switch
+              id="svc-variable"
+              checked={variablePrice}
+              onCheckedChange={setVariablePrice}
+              aria-label="سعر متغيّر"
+            />
           </div>
           <fieldset className="grid gap-3 rounded-lg border p-3 sm:col-span-2 sm:grid-cols-2">
             <legend className="px-1 text-sm font-semibold">حق الطبيب على الخدمة (تدخل)</legend>
             <div className="space-y-1.5">
               <Label>طريقة حساب حق الطبيب</Label>
-              <Select value={shareMode} onValueChange={(v) => setShareMode(v as DoctorShareMode | "none")}>
+              <Select
+                value={shareMode}
+                onValueChange={(v) => setShareMode(v as DoctorShareMode | "none")}
+              >
                 <SelectTrigger aria-label="طريقة حساب حق الطبيب">
                   <SelectValue />
                 </SelectTrigger>
@@ -230,7 +241,9 @@ export function ServiceDialog({
             </div>
             {shareMode !== "none" && (
               <div className="space-y-1.5">
-                <Label htmlFor="svc-share">{shareMode === "percent" ? "النسبة ٪" : "المبلغ لكل مرة (جنيه)"}</Label>
+                <Label htmlFor="svc-share">
+                  {shareMode === "percent" ? "النسبة ٪" : "المبلغ لكل مرة (جنيه)"}
+                </Label>
                 <Input
                   id="svc-share"
                   type="number"
@@ -244,8 +257,9 @@ export function ServiceDialog({
               </div>
             )}
             <p className="text-[11px] text-muted-foreground sm:col-span-2">
-              مثال: رسم قلب ٥٠ جنيه ثابت، خياطة ٣٠٪. الإيصال مش هيتحفظ إلا لما يتحدد الطبيب اللي طلب الخدمة أو عملها،
-              والمبلغ يظهر في كشف الطبيب وفي حساب «مستحقات الأطباء». الطبيب ممكن يكون له سعر خاص من صفحة الأطباء.
+              مثال: رسم قلب ٥٠ جنيه ثابت، خياطة ٣٠٪. الإيصال مش هيتحفظ إلا لما يتحدد الطبيب اللي طلب
+              الخدمة أو عملها، والمبلغ يظهر في كشف الطبيب وفي حساب «مستحقات الأطباء». الطبيب ممكن
+              يكون له سعر خاص من صفحة الأطباء.
             </p>
           </fieldset>
           <div className="space-y-1.5 sm:col-span-2">

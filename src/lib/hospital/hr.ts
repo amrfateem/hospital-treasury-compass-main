@@ -20,7 +20,18 @@ export const STAFF_FILE_KINDS = {
 } as const;
 export type StaffFileKind = keyof typeof STAFF_FILE_KINDS;
 
-export type ContractInput = Omit<EmploymentContract, "id" | "number" | "status" | "signedAt" | "signedVia" | "endedOn" | "endReason" | "createdAt" | "by">;
+export type ContractInput = Omit<
+  EmploymentContract,
+  | "id"
+  | "number"
+  | "status"
+  | "signedAt"
+  | "signedVia"
+  | "endedOn"
+  | "endReason"
+  | "createdAt"
+  | "by"
+>;
 
 /** Why a contract can't be saved, or null. */
 export function contractProblem(c: ContractInput, employee: Employee | undefined): string | null {
@@ -36,17 +47,23 @@ export function contractProblem(c: ContractInput, employee: Employee | undefined
   if (c.allowances < 0) return "البدلات لا تكون بالسالب.";
   if (c.probationMonths < 0 || c.probationMonths > 3) return "فترة الاختبار من صفر إلى ٣ شهور.";
   if (!(c.dailyHours > 0 && c.dailyHours <= 8)) return "ساعات العمل اليومية من ١ إلى ٨ ساعات.";
-  if (!(c.weeklyDays >= 1 && c.weeklyDays <= 6)) return "أيام العمل في الأسبوع من ١ إلى ٦ (يوم راحة على الأقل).";
+  if (!(c.weeklyDays >= 1 && c.weeklyDays <= 6))
+    return "أيام العمل في الأسبوع من ١ إلى ٦ (يوم راحة على الأقل).";
   if (!(c.annualLeaveDays >= 0)) return "اكتب أيام الإجازة السنوية.";
   if (!c.jobTitle.trim()) return "اكتب الوظيفة.";
   return null;
 }
 
 const n = (v: number) => v.toLocaleString("ar-EG");
-const money = (v: number) => v.toLocaleString("ar-EG", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const money = (v: number) =>
+  v.toLocaleString("ar-EG", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
 /** The contract clauses as printed. Hospital-specific clauses come from `extraClauses` (one per line). */
-export function contractClauses(c: EmploymentContract, deptName: string, hospitalName: string): string[] {
+export function contractClauses(
+  c: EmploymentContract,
+  deptName: string,
+  hospitalName: string,
+): string[] {
   const clauses = [
     `يعمل الطرف الثاني لدى الطرف الأول (${hospitalName}) بوظيفة «${c.jobTitle}» بقسم ${deptName}، ويلتزم بأداء العمل المكلف به بنفسه وبعناية، وباتباع تعليمات العمل ولوائح المستشفى ونظم مكافحة العدوى وسلامة المرضى.`,
     c.type === "fixed"
@@ -82,6 +99,15 @@ export function nextContractNumber(contracts: Pick<EmploymentContract, "number">
 
 /** Contracts that end within `days` (fixed term, signed) — for renewal reminders. */
 export function endingSoon(contracts: EmploymentContract[], today: string, days = 30) {
-  const limit = new Date(new Date(`${today}T00:00:00Z`).getTime() + days * 86400000).toISOString().slice(0, 10);
-  return contracts.filter((c) => c.status === "signed" && c.type === "fixed" && c.endDate && c.endDate >= today && c.endDate <= limit);
+  const limit = new Date(new Date(`${today}T00:00:00Z`).getTime() + days * 86400000)
+    .toISOString()
+    .slice(0, 10);
+  return contracts.filter(
+    (c) =>
+      c.status === "signed" &&
+      c.type === "fixed" &&
+      c.endDate &&
+      c.endDate >= today &&
+      c.endDate <= limit,
+  );
 }

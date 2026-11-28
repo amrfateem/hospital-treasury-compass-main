@@ -12,7 +12,9 @@ export interface OpResultData {
 export function opResultData(op: string, args: unknown, db: HospitalDB): OpResultData | undefined {
   const id = (args as { id?: string | undefined } | null)?.id;
   if (!id) return undefined;
-  if (op === "savePatientInvoice") return { invoice: db.patientInvoices.find((i) => i.id === id) ?? null };
-  if (op === "addTransaction") return { transaction: db.transactions.find((t) => t.id === id) ?? null };
+  if (op === "savePatientInvoice")
+    return { invoice: db.patientInvoices.find((i) => i.id === id) ?? null };
+  if (op === "addTransaction")
+    return { transaction: db.transactions.find((t) => t.id === id) ?? null };
   return undefined;
 }

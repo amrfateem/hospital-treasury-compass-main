@@ -1,5 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { FileDown, FileSpreadsheet, FileText, History, Loader2, Printer, Receipt, Wallet } from "lucide-react";
+import {
+  FileDown,
+  FileSpreadsheet,
+  FileText,
+  History,
+  Loader2,
+  Printer,
+  Receipt,
+  Wallet,
+} from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -16,7 +25,17 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DeptBadge, PageHeader, StatCard } from "@/components/hospital/ui";
-import { EmptyRow, HeadRow, Pager, SearchBox, TableCard, Td, Th, usePaged, usePdfExport } from "@/components/hospital/kit";
+import {
+  EmptyRow,
+  HeadRow,
+  Pager,
+  SearchBox,
+  TableCard,
+  Td,
+  Th,
+  usePaged,
+  usePdfExport,
+} from "@/components/hospital/kit";
 import { InvoiceReportDocument } from "@/components/hospital/billing/InvoiceReportDocument";
 import { ReceiptDocument } from "@/components/hospital/billing/ReceiptDocument";
 import { DESK_ICONS } from "@/components/hospital/billing/desks";
@@ -87,11 +106,26 @@ function download(name: string, content: string, type: string) {
 
 function ExportsPage() {
   const db = useHospitalDB();
-  const [f, setF] = useState<InvoiceFilters>(() => ({ ...EMPTY_FILTERS, from: monthStart(), to: isoDate(new Date()) }));
+  const [f, setF] = useState<InvoiceFilters>(() => ({
+    ...EMPTY_FILTERS,
+    from: monthStart(),
+    to: isoDate(new Date()),
+  }));
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [receiptFormat, setReceiptFormat] = useState<"a5" | "a4">("a5");
-  const [report, setReport] = useState<{ invoices: PatientInvoice[]; period: string; filters: string; batchNo?: string | undefined } | null>(null);
-  const [batch, setBatch] = useState<{ invoices: PatientInvoice[]; idx: number; format: "a4" | "a5"; filters: string; log: boolean } | null>(null);
+  const [report, setReport] = useState<{
+    invoices: PatientInvoice[];
+    period: string;
+    filters: string;
+    batchNo?: string | undefined;
+  } | null>(null);
+  const [batch, setBatch] = useState<{
+    invoices: PatientInvoice[];
+    idx: number;
+    format: "a4" | "a5";
+    filters: string;
+    log: boolean;
+  } | null>(null);
   const builder = useRef<Awaited<ReturnType<typeof startOfficialPdf>> | null>(null);
   const pdf = usePdfExport();
 
@@ -115,7 +149,11 @@ function ExportsPage() {
   const periodLabel = `${f.from ? dateLabel(f.from) : "البداية"} — ${f.to ? dateLabel(f.to) : "اليوم"}`;
 
   const filterText = [
-    f.desks.length ? RECEIPT_DESKS.filter((d) => f.desks.includes(d.key)).map((d) => d.label).join("، ") : "",
+    f.desks.length
+      ? RECEIPT_DESKS.filter((d) => f.desks.includes(d.key))
+          .map((d) => d.label)
+          .join("، ")
+      : "",
     f.method !== ALL ? listLabel(db.lists.paymentMethods, f.method) : "",
     f.payer === "none" ? "بدون تعاقد" : f.payer !== ALL ? listLabel(db.lists.payers, f.payer) : "",
     f.status === "new" ? "غير مُصدَّرة" : f.status === "exported" ? "مُصدَّرة سابقًا" : "",
@@ -133,17 +171,33 @@ function ExportsPage() {
     set("desks", f.desks.includes(k) ? f.desks.filter((x) => x !== k) : [...f.desks, k]);
 
   const record = (format: ExportFormat, invoices: PatientInvoice[], filters: string) =>
-    logInvoiceExport({ format, from: f.from, to: f.to, filters, invoiceIds: invoices.map((i) => i.id) });
+    logInvoiceExport({
+      format,
+      from: f.from,
+      to: f.to,
+      filters,
+      invoiceIds: invoices.map((i) => i.id),
+    });
 
   function exportExcel(invoices = selection, filters = filterText, log = true) {
-    if (!invoices.length) { toast.error("لا توجد فواتير للتصدير."); return; }
-    download(`فواتير-${f.from || "الكل"}-${f.to || ""}.csv`, invoicesCsv(db, invoices), "text/csv;charset=utf-8");
+    if (!invoices.length) {
+      toast.error("لا توجد فواتير للتصدير.");
+      return;
+    }
+    download(
+      `فواتير-${f.from || "الكل"}-${f.to || ""}.csv`,
+      invoicesCsv(db, invoices),
+      "text/csv;charset=utf-8",
+    );
     if (log) record("excel", invoices, filters);
     toast.success(`تم تصدير ${int(invoices.length)} فاتورة إلى Excel.`);
   }
 
   function exportReport(invoices = selection, filters = filterText, batchNo?: string) {
-    if (!invoices.length) { toast.error("لا توجد فواتير للتصدير."); return; }
+    if (!invoices.length) {
+      toast.error("لا توجد فواتير للتصدير.");
+      return;
+    }
     setReport({ invoices, period: periodLabel, filters, batchNo });
   }
 
@@ -151,7 +205,10 @@ function ExportsPage() {
     if (!report) return;
     const id = requestAnimationFrame(() => {
       void pdf
-        .run(`تقرير-الفواتير-${isoDate(new Date())}.pdf`, `تم تصدير تقرير ${int(report.invoices.length)} فاتورة.`)
+        .run(
+          `تقرير-الفواتير-${isoDate(new Date())}.pdf`,
+          `تم تصدير تقرير ${int(report.invoices.length)} فاتورة.`,
+        )
         .then(() => {
           if (!report.batchNo) record("report", report.invoices, report.filters);
         })
@@ -162,8 +219,14 @@ function ExportsPage() {
   }, [report]);
 
   function exportReceipts(invoices = selection, filters = filterText, log = true) {
-    if (!invoices.length) { toast.error("لا توجد فواتير للتصدير."); return; }
-    if (invoices.length > 150 && !window.confirm(`سيتم تجهيز ${int(invoices.length)} إيصال وقد يستغرق ذلك عدة دقائق. متابعة؟`))
+    if (!invoices.length) {
+      toast.error("لا توجد فواتير للتصدير.");
+      return;
+    }
+    if (
+      invoices.length > 150 &&
+      !window.confirm(`سيتم تجهيز ${int(invoices.length)} إيصال وقد يستغرق ذلك عدة دقائق. متابعة؟`)
+    )
       return;
     builder.current = null;
     setBatch({ invoices, idx: 0, format: receiptFormat, filters, log });
@@ -233,14 +296,24 @@ function ExportsPage() {
         <TabsContent value="export">
           <section className="ledger-card mb-4 grid gap-4 p-4">
             <div className="flex flex-wrap gap-2" role="group" aria-label="الأقسام">
-              <Button size="sm" variant={f.desks.length ? "outline" : "default"} onClick={() => set("desks", [])}>
+              <Button
+                size="sm"
+                variant={f.desks.length ? "outline" : "default"}
+                onClick={() => set("desks", [])}
+              >
                 كل الأقسام
               </Button>
               {RECEIPT_DESKS.map((d) => {
                 const Icon = DESK_ICONS[d.key];
                 const on = f.desks.includes(d.key);
                 return (
-                  <Button key={d.key} size="sm" variant={on ? "default" : "outline"} aria-pressed={on} onClick={() => toggleDesk(d.key)}>
+                  <Button
+                    key={d.key}
+                    size="sm"
+                    variant={on ? "default" : "outline"}
+                    aria-pressed={on}
+                    onClick={() => toggleDesk(d.key)}
+                  >
                     <Icon /> {d.label}
                   </Button>
                 );
@@ -249,20 +322,34 @@ function ExportsPage() {
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
               <div className="grid gap-1.5">
                 <Label htmlFor="ex-from">من تاريخ</Label>
-                <Input id="ex-from" type="date" value={f.from} onChange={(e) => set("from", e.target.value)} />
+                <Input
+                  id="ex-from"
+                  type="date"
+                  value={f.from}
+                  onChange={(e) => set("from", e.target.value)}
+                />
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="ex-to">إلى تاريخ</Label>
-                <Input id="ex-to" type="date" value={f.to} onChange={(e) => set("to", e.target.value)} />
+                <Input
+                  id="ex-to"
+                  type="date"
+                  value={f.to}
+                  onChange={(e) => set("to", e.target.value)}
+                />
               </div>
               <div className="grid gap-1.5">
                 <Label>طريقة الدفع</Label>
                 <Select value={f.method} onValueChange={(v) => set("method", v)}>
-                  <SelectTrigger aria-label="طريقة الدفع"><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="طريقة الدفع">
+                    <SelectValue />
+                  </SelectTrigger>
                   <SelectContent dir="rtl">
                     <SelectItem value={ALL}>كل الطرق</SelectItem>
                     {db.lists.paymentMethods.map((m) => (
-                      <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>
+                      <SelectItem key={m.id} value={m.id}>
+                        {m.name}
+                      </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -270,20 +357,29 @@ function ExportsPage() {
               <div className="grid gap-1.5">
                 <Label>جهة التعاقد</Label>
                 <Select value={f.payer} onValueChange={(v) => set("payer", v)}>
-                  <SelectTrigger aria-label="جهة التعاقد"><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="جهة التعاقد">
+                    <SelectValue />
+                  </SelectTrigger>
                   <SelectContent dir="rtl">
                     <SelectItem value={ALL}>الكل</SelectItem>
                     <SelectItem value="none">نقدي بدون تعاقد</SelectItem>
                     {db.lists.payers.map((p) => (
-                      <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                      <SelectItem key={p.id} value={p.id}>
+                        {p.name}
+                      </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
               <div className="grid gap-1.5">
                 <Label>حالة التصدير</Label>
-                <Select value={f.status} onValueChange={(v) => set("status", v as InvoiceFilters["status"])}>
-                  <SelectTrigger aria-label="حالة التصدير"><SelectValue /></SelectTrigger>
+                <Select
+                  value={f.status}
+                  onValueChange={(v) => set("status", v as InvoiceFilters["status"])}
+                >
+                  <SelectTrigger aria-label="حالة التصدير">
+                    <SelectValue />
+                  </SelectTrigger>
                   <SelectContent dir="rtl">
                     <SelectItem value="all">الكل</SelectItem>
                     <SelectItem value="new">لم تُصدَّر بعد</SelectItem>
@@ -293,49 +389,95 @@ function ExportsPage() {
               </div>
               <div className="grid gap-1.5">
                 <Label>بحث</Label>
-                <SearchBox value={f.query} onChange={(v) => set("query", v)} placeholder="مريض أو رقم فاتورة" />
+                <SearchBox
+                  value={f.query}
+                  onChange={(v) => set("query", v)}
+                  placeholder="مريض أو رقم فاتورة"
+                />
               </div>
             </div>
           </section>
 
           <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatCard label={picked.size ? "فواتير مختارة" : "فواتير مطابقة"} value={int(totals.grand.count)} icon={FileText} />
-            <StatCard label="صافي الإيرادات" value={money(totals.grand.total)} icon={Wallet} tone="income" hint="بالجنيه المصري" />
-            <StatCard label="المحصَّل من المرضى" value={money(totals.grand.patientShare)} icon={Receipt} />
-            <StatCard label="على جهات التعاقد" value={money(totals.grand.insurerShare)} icon={Receipt} tone="copper" />
+            <StatCard
+              label={picked.size ? "فواتير مختارة" : "فواتير مطابقة"}
+              value={int(totals.grand.count)}
+              icon={FileText}
+            />
+            <StatCard
+              label="صافي الإيرادات"
+              value={money(totals.grand.total)}
+              icon={Wallet}
+              tone="income"
+              hint="بالجنيه المصري"
+            />
+            <StatCard
+              label="المحصَّل من المرضى"
+              value={money(totals.grand.patientShare)}
+              icon={Receipt}
+            />
+            <StatCard
+              label="على جهات التعاقد"
+              value={money(totals.grand.insurerShare)}
+              icon={Receipt}
+              tone="copper"
+            />
           </div>
 
           {overflow && (
             <p className="mb-4 rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-2 text-sm text-destructive">
-              النتيجة {int(exportData?.total ?? 0)} فاتورة — الحد {int(rows.length)} في الدفعة الواحدة. اضبط الفترة (شهر أو أقل)
-              لتصدير كل الفواتير؛ التصدير من هذه القائمة سيكون ناقصًا.
+              النتيجة {int(exportData?.total ?? 0)} فاتورة — الحد {int(rows.length)} في الدفعة
+              الواحدة. اضبط الفترة (شهر أو أقل) لتصدير كل الفواتير؛ التصدير من هذه القائمة سيكون
+              ناقصًا.
             </p>
           )}
           <section className="ledger-card mb-4 flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <p className="font-semibold">
-                تصدير {picked.size ? `${int(picked.size)} فاتورة مختارة` : `كل الفواتير المطابقة (${int(exportData?.total ?? rows.length)})`}
+                تصدير{" "}
+                {picked.size
+                  ? `${int(picked.size)} فاتورة مختارة`
+                  : `كل الفواتير المطابقة (${int(exportData?.total ?? rows.length)})`}
               </p>
               <p className="text-xs text-muted-foreground">
-                {picked.size ? "ألغِ الاختيار لتصدير كل النتائج." : "اختر فواتير بعينها من الجدول لتصديرها فقط."}
+                {picked.size
+                  ? "ألغِ الاختيار لتصدير كل النتائج."
+                  : "اختر فواتير بعينها من الجدول لتصديرها فقط."}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button onClick={() => exportExcel()} disabled={busy || !selection.length || blocked}>
                 <FileSpreadsheet /> Excel
               </Button>
-              <Button variant="secondary" onClick={() => exportReport()} disabled={busy || !selection.length || blocked}>
+              <Button
+                variant="secondary"
+                onClick={() => exportReport()}
+                disabled={busy || !selection.length || blocked}
+              >
                 <FileText /> تقرير PDF مجمّع
               </Button>
               <div className="flex items-center gap-1 rounded-md border p-0.5">
-                <Select value={receiptFormat} onValueChange={(v) => setReceiptFormat(v as "a4" | "a5")}>
-                  <SelectTrigger className="h-8 w-20 border-0 shadow-none" aria-label="مقاس الإيصالات"><SelectValue /></SelectTrigger>
+                <Select
+                  value={receiptFormat}
+                  onValueChange={(v) => setReceiptFormat(v as "a4" | "a5")}
+                >
+                  <SelectTrigger
+                    className="h-8 w-20 border-0 shadow-none"
+                    aria-label="مقاس الإيصالات"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
                   <SelectContent dir="rtl">
                     <SelectItem value="a5">A5</SelectItem>
                     <SelectItem value="a4">A4</SelectItem>
                   </SelectContent>
                 </Select>
-                <Button size="sm" variant="outline" onClick={() => exportReceipts()} disabled={busy || !selection.length || blocked}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => exportReceipts()}
+                  disabled={busy || !selection.length || blocked}
+                >
                   <Printer /> إيصالات PDF
                 </Button>
               </div>
@@ -343,51 +485,67 @@ function ExportsPage() {
           </section>
 
           {batch && (
-            <p className="mb-4 flex items-center gap-2 rounded-lg border border-dashed bg-muted/50 p-3 text-sm" role="status">
-              <Loader2 className="size-4 animate-spin" /> جاري تجهيز الإيصال {int(batch.idx + 1)} من {int(batch.invoices.length)}...
+            <p
+              className="mb-4 flex items-center gap-2 rounded-lg border border-dashed bg-muted/50 p-3 text-sm"
+              role="status"
+            >
+              <Loader2 className="size-4 animate-spin" /> جاري تجهيز الإيصال {int(batch.idx + 1)} من{" "}
+              {int(batch.invoices.length)}...
             </p>
           )}
 
           {totals.rows.length > 0 && (
             <div className="mb-4">
-            <TableCard minWidth={760}>
-              <thead>
-                <HeadRow>
-                  <Th>القسم</Th>
-                  <Th num>العدد</Th>
-                  <Th num>الإجمالي</Th>
-                  <Th num>الخصم</Th>
-                  <Th num>الصافي</Th>
-                  <Th num>جهات التعاقد</Th>
-                  <Th num>المحصَّل</Th>
-                </HeadRow>
-              </thead>
-              <tbody>
-                {totals.rows.map((r) => {
-                  const Icon = DESK_ICONS[r.key];
-                  return (
-                    <tr key={r.key} className="border-b">
-                      <Td><span className="flex items-center gap-2 font-semibold"><Icon className="size-4 text-primary" /> {r.label}</span></Td>
-                      <Td num>{int(r.count)}</Td>
-                      <Td num>{money(r.subtotal)}</Td>
-                      <Td num className="text-muted-foreground">{money(r.discount)}</Td>
-                      <Td num className="font-semibold">{money(r.total)}</Td>
-                      <Td num>{money(r.insurerShare)}</Td>
-                      <Td num className="font-bold text-income">{money(r.patientShare)}</Td>
-                    </tr>
-                  );
-                })}
-                <tr className="bg-muted/60 font-bold">
-                  <Td>الإجمالي</Td>
-                  <Td num>{int(totals.grand.count)}</Td>
-                  <Td num>{money(totals.grand.subtotal)}</Td>
-                  <Td num>{money(totals.grand.discount)}</Td>
-                  <Td num>{money(totals.grand.total)}</Td>
-                  <Td num>{money(totals.grand.insurerShare)}</Td>
-                  <Td num className="text-income">{money(totals.grand.patientShare)}</Td>
-                </tr>
-              </tbody>
-            </TableCard>
+              <TableCard minWidth={760}>
+                <thead>
+                  <HeadRow>
+                    <Th>القسم</Th>
+                    <Th num>العدد</Th>
+                    <Th num>الإجمالي</Th>
+                    <Th num>الخصم</Th>
+                    <Th num>الصافي</Th>
+                    <Th num>جهات التعاقد</Th>
+                    <Th num>المحصَّل</Th>
+                  </HeadRow>
+                </thead>
+                <tbody>
+                  {totals.rows.map((r) => {
+                    const Icon = DESK_ICONS[r.key];
+                    return (
+                      <tr key={r.key} className="border-b">
+                        <Td>
+                          <span className="flex items-center gap-2 font-semibold">
+                            <Icon className="size-4 text-primary" /> {r.label}
+                          </span>
+                        </Td>
+                        <Td num>{int(r.count)}</Td>
+                        <Td num>{money(r.subtotal)}</Td>
+                        <Td num className="text-muted-foreground">
+                          {money(r.discount)}
+                        </Td>
+                        <Td num className="font-semibold">
+                          {money(r.total)}
+                        </Td>
+                        <Td num>{money(r.insurerShare)}</Td>
+                        <Td num className="font-bold text-income">
+                          {money(r.patientShare)}
+                        </Td>
+                      </tr>
+                    );
+                  })}
+                  <tr className="bg-muted/60 font-bold">
+                    <Td>الإجمالي</Td>
+                    <Td num>{int(totals.grand.count)}</Td>
+                    <Td num>{money(totals.grand.subtotal)}</Td>
+                    <Td num>{money(totals.grand.discount)}</Td>
+                    <Td num>{money(totals.grand.total)}</Td>
+                    <Td num>{money(totals.grand.insurerShare)}</Td>
+                    <Td num className="text-income">
+                      {money(totals.grand.patientShare)}
+                    </Td>
+                  </tr>
+                </tbody>
+              </TableCard>
             </div>
           )}
 
@@ -398,7 +556,9 @@ function ExportsPage() {
                   <Checkbox
                     aria-label="اختيار الكل"
                     checked={allPicked ? true : picked.size ? "indeterminate" : false}
-                    onCheckedChange={() => setPicked(allPicked ? new Set() : new Set(rows.map((r) => r.id)))}
+                    onCheckedChange={() =>
+                      setPicked(allPicked ? new Set() : new Set(rows.map((r) => r.id)))
+                    }
                   />
                 </Th>
                 <Th>رقم الفاتورة</Th>
@@ -417,7 +577,10 @@ function ExportsPage() {
                 const c = invoiceContext(db, inv);
                 const on = picked.has(inv.id);
                 return (
-                  <tr key={inv.id} className={cn("border-b last:border-0 hover:bg-muted/50", on && "bg-primary/5")}>
+                  <tr
+                    key={inv.id}
+                    className={cn("border-b last:border-0 hover:bg-muted/50", on && "bg-primary/5")}
+                  >
                     <Td>
                       <Checkbox
                         aria-label={`اختيار ${inv.number}`}
@@ -430,27 +593,48 @@ function ExportsPage() {
                         }}
                       />
                     </Td>
-                    <Td className="font-mono text-xs"><span dir="ltr">{inv.number}</span></Td>
-                    <Td num className="text-right">{dateLabel(inv.date)}</Td>
+                    <Td className="font-mono text-xs">
+                      <span dir="ltr">{inv.number}</span>
+                    </Td>
+                    <Td num className="text-right">
+                      {dateLabel(inv.date)}
+                    </Td>
                     <Td>
                       <p className="font-semibold">{inv.patientName}</p>
                       <p className="line-clamp-1 text-xs text-muted-foreground">
-                        {[c.clinic && `عيادة ${c.clinic}`, c.referredBy, c.doctor && `د. ${c.doctor}`].filter(Boolean).join(" — ") ||
-                          inv.items.map((x) => x.description).join("، ")}
+                        {[
+                          c.clinic && `عيادة ${c.clinic}`,
+                          c.referredBy,
+                          c.doctor && `د. ${c.doctor}`,
+                        ]
+                          .filter(Boolean)
+                          .join(" — ") || inv.items.map((x) => x.description).join("، ")}
                       </p>
                     </Td>
-                    <Td><DeptBadge id={inv.department} /></Td>
+                    <Td>
+                      <DeptBadge id={inv.department} />
+                    </Td>
                     <Td className="text-xs">
                       {listLabel(db.lists.paymentMethods, inv.paymentMethod)}
-                      {inv.payer && <p className="text-[11px] text-muted-foreground">{listLabel(db.lists.payers, inv.payer.payerId)}</p>}
+                      {inv.payer && (
+                        <p className="text-[11px] text-muted-foreground">
+                          {listLabel(db.lists.payers, inv.payer.payerId)}
+                        </p>
+                      )}
                     </Td>
                     <Td num>{money(a.total)}</Td>
-                    <Td num className="font-semibold text-income">{money(a.patientShare)}</Td>
+                    <Td num className="font-semibold text-income">
+                      {money(a.patientShare)}
+                    </Td>
                     <Td>
                       {exported.has(inv.id) ? (
-                        <span className="rounded bg-primary/10 px-2 py-0.5 text-xs text-primary">مُصدَّرة</span>
+                        <span className="rounded bg-primary/10 px-2 py-0.5 text-xs text-primary">
+                          مُصدَّرة
+                        </span>
                       ) : (
-                        <span className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">جديدة</span>
+                        <span className="rounded bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+                          جديدة
+                        </span>
                       )}
                     </Td>
                   </tr>
@@ -459,7 +643,12 @@ function ExportsPage() {
               {!rows.length && <EmptyRow cols={9} text="لا توجد فواتير مطابقة للفلاتر." />}
             </tbody>
           </TableCard>
-          <Pager page={paged.page} pages={paged.pages} total={paged.total} setPage={paged.setPage} />
+          <Pager
+            page={paged.page}
+            pages={paged.pages}
+            total={paged.total}
+            setPage={paged.setPage}
+          />
         </TabsContent>
 
         <TabsContent value="log">
@@ -474,7 +663,9 @@ function ExportsPage() {
               // A batch can be larger than one answer allows: read it in slices.
               const out: PatientInvoice[] = [];
               for (let i = 0; i < e.invoiceIds.length; i += 5000) {
-                out.push(...(await getInvoicesByIds({ data: { ids: e.invoiceIds.slice(i, i + 5000) } })));
+                out.push(
+                  ...(await getInvoicesByIds({ data: { ids: e.invoiceIds.slice(i, i + 5000) } })),
+                );
               }
               return out;
             }}
@@ -493,7 +684,12 @@ function ExportsPage() {
         />
       )}
       {batch && batch.invoices[batch.idx] && (
-        <ReceiptDocument ref={pdf.ref} db={db} invoice={batch.invoices[batch.idx]!} format={batch.format} />
+        <ReceiptDocument
+          ref={pdf.ref}
+          db={db}
+          invoice={batch.invoices[batch.idx]!}
+          format={batch.format}
+        />
       )}
     </div>
   );
@@ -520,58 +716,91 @@ function ExportLog({
   const pagedExports = usePaged(sorted);
   return (
     <>
-    <TableCard minWidth={880}>
-      <thead>
-        <HeadRow>
-          <Th>رقم الدفعة</Th>
-          <Th>وقت التصدير</Th>
-          <Th>بواسطة</Th>
-          <Th>الصيغة</Th>
-          <Th>الفترة والفلاتر</Th>
-          <Th num>العدد</Th>
-          <Th num>الصافي</Th>
-          <Th className="text-left">إعادة التنزيل</Th>
-        </HeadRow>
-      </thead>
-      <tbody>
-        {pagedExports.rows.map((e) => {
-          const alive = counts[e.id] ?? e.count;
-          const load = () => loadInvoices(e);
-          return (
-            <tr key={e.id} className="border-b last:border-0 hover:bg-muted/50">
-              <Td className="font-mono text-xs"><span dir="ltr">{e.number}</span></Td>
-              <Td className="text-xs">{new Date(e.at).toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" })}</Td>
-              <Td>{e.by}</Td>
-              <Td className="text-xs">{EXPORT_FORMAT_LABELS[e.format]}</Td>
-              <Td className="text-xs">
-                <p>{e.from ? dateLabel(e.from) : "البداية"} — {e.to ? dateLabel(e.to) : "اليوم"}</p>
-                {e.filters && <p className="text-muted-foreground">{e.filters}</p>}
-              </Td>
-              <Td num>
-                {int(e.count)}
-                {alive !== e.count && <p className="text-[10px] text-destructive">{int(e.count - alive)} حُذفت</p>}
-              </Td>
-              <Td num className="font-semibold">{money(e.total)}</Td>
-              <Td>
-                <div className="flex justify-end gap-1">
-                  <Button size="sm" variant="outline" disabled={busy || !alive} onClick={() => void load().then((invs) => onExcel(e, invs))}>
-                    <FileSpreadsheet /> Excel
-                  </Button>
-                  <Button size="sm" variant="outline" disabled={busy || !alive} onClick={() => void load().then((invs) => onReport(e, invs))}>
-                    <FileText /> تقرير
-                  </Button>
-                  <Button size="sm" variant="ghost" disabled={busy || !alive} onClick={() => void load().then((invs) => onReceipts(e, invs))}>
-                    <Printer /> إيصالات
-                  </Button>
-                </div>
-              </Td>
-            </tr>
-          );
-        })}
-        {!sorted.length && <EmptyRow cols={8} text="لم تُصدَّر أي فواتير بعد." />}
-      </tbody>
-    </TableCard>
-    <Pager page={pagedExports.page} pages={pagedExports.pages} total={pagedExports.total} setPage={pagedExports.setPage} />
+      <TableCard minWidth={880}>
+        <thead>
+          <HeadRow>
+            <Th>رقم الدفعة</Th>
+            <Th>وقت التصدير</Th>
+            <Th>بواسطة</Th>
+            <Th>الصيغة</Th>
+            <Th>الفترة والفلاتر</Th>
+            <Th num>العدد</Th>
+            <Th num>الصافي</Th>
+            <Th className="text-left">إعادة التنزيل</Th>
+          </HeadRow>
+        </thead>
+        <tbody>
+          {pagedExports.rows.map((e) => {
+            const alive = counts[e.id] ?? e.count;
+            const load = () => loadInvoices(e);
+            return (
+              <tr key={e.id} className="border-b last:border-0 hover:bg-muted/50">
+                <Td className="font-mono text-xs">
+                  <span dir="ltr">{e.number}</span>
+                </Td>
+                <Td className="text-xs">
+                  {new Date(e.at).toLocaleString("ar-EG", {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  })}
+                </Td>
+                <Td>{e.by}</Td>
+                <Td className="text-xs">{EXPORT_FORMAT_LABELS[e.format]}</Td>
+                <Td className="text-xs">
+                  <p>
+                    {e.from ? dateLabel(e.from) : "البداية"} — {e.to ? dateLabel(e.to) : "اليوم"}
+                  </p>
+                  {e.filters && <p className="text-muted-foreground">{e.filters}</p>}
+                </Td>
+                <Td num>
+                  {int(e.count)}
+                  {alive !== e.count && (
+                    <p className="text-[10px] text-destructive">{int(e.count - alive)} حُذفت</p>
+                  )}
+                </Td>
+                <Td num className="font-semibold">
+                  {money(e.total)}
+                </Td>
+                <Td>
+                  <div className="flex justify-end gap-1">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy || !alive}
+                      onClick={() => void load().then((invs) => onExcel(e, invs))}
+                    >
+                      <FileSpreadsheet /> Excel
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy || !alive}
+                      onClick={() => void load().then((invs) => onReport(e, invs))}
+                    >
+                      <FileText /> تقرير
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={busy || !alive}
+                      onClick={() => void load().then((invs) => onReceipts(e, invs))}
+                    >
+                      <Printer /> إيصالات
+                    </Button>
+                  </div>
+                </Td>
+              </tr>
+            );
+          })}
+          {!sorted.length && <EmptyRow cols={8} text="لم تُصدَّر أي فواتير بعد." />}
+        </tbody>
+      </TableCard>
+      <Pager
+        page={pagedExports.page}
+        pages={pagedExports.pages}
+        total={pagedExports.total}
+        setPage={pagedExports.setPage}
+      />
     </>
   );
 }

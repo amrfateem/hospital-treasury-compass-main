@@ -19,10 +19,14 @@ export function PageHeader({
     <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
       <div>
         {eyebrow && <p className="eyebrow-pill mb-2">{eyebrow}</p>}
-        <h1 className="text-3xl font-bold tracking-tight text-foreground md:text-[2.15rem]">{title}</h1>
+        <h1 className="text-3xl font-bold tracking-tight text-foreground md:text-[2.15rem]">
+          {title}
+        </h1>
         <span className="mt-2 block h-1 w-14 rounded-full bg-gradient-to-l from-primary to-primary-glow" />
         {description && (
-          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">{description}</p>
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+            {description}
+          </p>
         )}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -61,7 +65,9 @@ export function StatCard({
           </span>
         )}
       </div>
-      <p className={cn("num mt-1 font-display text-2xl font-bold tracking-tight", toneCls)}>{value}</p>
+      <p className={cn("num mt-1 font-display text-2xl font-bold tracking-tight", toneCls)}>
+        {value}
+      </p>
       {hint && <p className="mt-1 text-[11px] text-muted-foreground">{hint}</p>}
     </div>
   );

@@ -246,7 +246,9 @@ export function db(): DatabaseSync {
   try {
     // One owner account per installation, even if a script writes to the database directly.
     // Old databases with two admins keep working; the app checks still refuse new ones.
-    d.exec("CREATE UNIQUE INDEX IF NOT EXISTS one_admin_role ON user_roles(role) WHERE role = 'admin'");
+    d.exec(
+      "CREATE UNIQUE INDEX IF NOT EXISTS one_admin_role ON user_roles(role) WHERE role = 'admin'",
+    );
   } catch (e) {
     console.warn("[alrahma] could not enforce a single admin role:", e);
   }
@@ -286,8 +288,14 @@ export function get<T = Record<string, unknown>>(sql: string, ...params: unknown
   return stmt(sql).get(...(params as never[])) as T | undefined;
 }
 
-export function run(sql: string, ...params: unknown[]): { changes: number; lastInsertRowid: number | bigint } {
-  return stmt(sql).run(...(params as never[])) as { changes: number; lastInsertRowid: number | bigint };
+export function run(
+  sql: string,
+  ...params: unknown[]
+): { changes: number; lastInsertRowid: number | bigint } {
+  return stmt(sql).run(...(params as never[])) as {
+    changes: number;
+    lastInsertRowid: number | bigint;
+  };
 }
 
 /** Runs a function inside an immediate transaction; rolls back on any throw. */

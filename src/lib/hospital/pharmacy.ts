@@ -9,7 +9,12 @@ import type { StockItem, StockMove } from "./model";
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** Average unit cost of taking `qty` from the item's batches now (earliest expiry first). */
-export function issueUnitCost(item: Pick<StockItem, "id" | "reorderLevel">, moves: StockMove[], qty: number, today: string) {
+export function issueUnitCost(
+  item: Pick<StockItem, "id" | "reorderLevel">,
+  moves: StockMove[],
+  qty: number,
+  today: string,
+) {
   if (!(qty > 0)) return 0;
   const st = stockStatus(item, moves, today);
   let left = qty;
@@ -51,7 +56,14 @@ export function pharmacySales(moves: StockMove[], prefix: string): SalesRow[] {
       const sales = round2(r.sales);
       const cost = round2(r.cost);
       const profit = round2(sales - cost);
-      return { itemId, qty: round2(r.qty), sales, cost, profit, margin: sales > 0 ? profit / sales : 0 };
+      return {
+        itemId,
+        qty: round2(r.qty),
+        sales,
+        cost,
+        profit,
+        margin: sales > 0 ? profit / sales : 0,
+      };
     })
     .filter((r) => r.qty !== 0 || r.sales !== 0)
     .sort((a, b) => b.profit - a.profit);

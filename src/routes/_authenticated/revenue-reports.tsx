@@ -1,11 +1,26 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { BadgePercent, CheckCircle2, HandCoins, Receipt, TrendingUp, TriangleAlert, Undo2, Wallet } from "lucide-react";
+import {
+  BadgePercent,
+  CheckCircle2,
+  HandCoins,
+  Receipt,
+  TrendingUp,
+  TriangleAlert,
+  Undo2,
+  Wallet,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { StatCard } from "@/components/hospital/ui";
 import { DeptSelect } from "@/components/hospital/kit";
 import { RangePicker, thisMonth, type Range } from "@/components/hospital/accounting/RangePicker";
-import { detailView, groupView, ReportShell, SelectFilter, TopCard } from "@/components/hospital/reports/ReportKit";
+import {
+  detailView,
+  groupView,
+  ReportShell,
+  SelectFilter,
+  TopCard,
+} from "@/components/hospital/reports/ReportKit";
 import { findDepartment } from "@/lib/hospital/constants";
 import { dateLabel, int, money } from "@/lib/hospital/format";
 import { revenueReport, type RevenueLine } from "@/lib/hospital/reports";
@@ -19,7 +34,11 @@ export const Route = createFileRoute("/_authenticated/revenue-reports")({
   head: () => ({
     meta: [
       { title: "تقارير الإيرادات بالتفصيل | مستشفى الرحمة التخصصي" },
-      { name: "description", content: "إيرادات المستشفى حسب القسم والخدمة والطبيب وطريقة الدفع والمحصِّل واليوم، مع تفصيل كل إيصال وتصدير PDF وExcel." },
+      {
+        name: "description",
+        content:
+          "إيرادات المستشفى حسب القسم والخدمة والطبيب وطريقة الدفع والمحصِّل واليوم، مع تفصيل كل إيصال وتصدير PDF وExcel.",
+      },
       { property: "og:title", content: "تقارير الإيرادات | مستشفى الرحمة التخصصي" },
       { property: "og:description", content: "تفصيل إيرادات المستشفى لأي فترة مع تصدير PDF." },
       { property: "og:type", content: "website" },
@@ -37,13 +56,25 @@ function RevenueReportsPage() {
   const { version } = useHospitalSession();
   const { data } = useQuery({
     queryKey: ["revenue-report", version, range.from, range.to, department, method],
-    queryFn: () => getRevenueReport({ data: { from: range.from, to: range.to, department, method } }),
+    queryFn: () =>
+      getRevenueReport({ data: { from: range.from, to: range.to, department, method } }),
   });
   const r: reportShape = data?.report ?? {
     lines: [],
     refunds: [],
     collections: [],
-    totals: { count: 0, gross: 0, discount: 0, net: 0, insurer: 0, paid: 0, remaining: 0, refunds: 0, netAfterRefunds: 0, collections: 0 },
+    totals: {
+      count: 0,
+      gross: 0,
+      discount: 0,
+      net: 0,
+      insurer: 0,
+      paid: 0,
+      remaining: 0,
+      refunds: 0,
+      netAfterRefunds: 0,
+      collections: 0,
+    },
     byDepartment: [],
     byService: [],
     byDoctor: [],
@@ -56,7 +87,10 @@ function RevenueReportsPage() {
   const t = r.totals;
   const views = [
     groupView("dept", "حسب القسم", r.byDepartment, "القسم", { amount: "صافي الإيراد" }),
-    groupView("service", "حسب الخدمة", r.byService, "الخدمة — القسم", { qty: "الكمية", amount: "القيمة قبل الخصم" }),
+    groupView("service", "حسب الخدمة", r.byService, "الخدمة — القسم", {
+      qty: "الكمية",
+      amount: "القيمة قبل الخصم",
+    }),
     groupView("doctor", "حسب الطبيب", r.byDoctor, "الطبيب", { amount: "صافي الإيراد" }),
     groupView("method", "حسب طريقة الدفع", r.byMethod, "طريقة الدفع", { amount: "المدفوع" }),
     groupView("cashier", "حسب الموظف المحصِّل", r.byCashier, "الموظف", { amount: "المحصَّل" }),
@@ -115,28 +149,78 @@ function RevenueReportsPage() {
         <>
           <RangePicker value={range} onChange={setRange} />
           <DeptSelect value={department} onChange={setDepartment} allowAll className="w-52" />
-          <SelectFilter label="طريقة الدفع" value={method} onChange={setMethod} allLabel="كل طرق الدفع" options={db.lists.paymentMethods.map((m) => [m.id, m.name])} />
+          <SelectFilter
+            label="طريقة الدفع"
+            value={method}
+            onChange={setMethod}
+            allLabel="كل طرق الدفع"
+            options={db.lists.paymentMethods.map((m) => [m.id, m.name])}
+          />
         </>
       }
       summary={
         <div className="grid gap-6">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatCard label="صافي الإيصالات" value={money(t.net)} icon={TrendingUp} tone="income" hint={`${int(t.count)} إيصال`} />
-            <StatCard label="المدفوع من المرضى" value={money(t.paid)} icon={Wallet} tone="primary" />
-            <StatCard label="نصيب التأمين" value={money(t.insurer)} icon={BadgePercent} tone="copper" />
+            <StatCard
+              label="صافي الإيصالات"
+              value={money(t.net)}
+              icon={TrendingUp}
+              tone="income"
+              hint={`${int(t.count)} إيصال`}
+            />
+            <StatCard
+              label="المدفوع من المرضى"
+              value={money(t.paid)}
+              icon={Wallet}
+              tone="primary"
+            />
+            <StatCard
+              label="نصيب التأمين"
+              value={money(t.insurer)}
+              icon={BadgePercent}
+              tone="copper"
+            />
             <StatCard label="المتبقي على المرضى" value={money(t.remaining)} icon={HandCoins} />
             <StatCard label="الخصومات" value={money(t.discount)} icon={Receipt} tone="expense" />
             <StatCard label="المرتجعات" value={money(t.refunds)} icon={Undo2} tone="expense" />
-            <StatCard label="صافي الإيراد بعد المرتجعات" value={money(t.netAfterRefunds)} icon={TrendingUp} tone="income" />
-            <StatCard label="تحصيلات تأمين وآجل" value={money(t.collections)} icon={HandCoins} hint="فلوس داخلة عن إيصالات سابقة" />
+            <StatCard
+              label="صافي الإيراد بعد المرتجعات"
+              value={money(t.netAfterRefunds)}
+              icon={TrendingUp}
+              tone="income"
+            />
+            <StatCard
+              label="تحصيلات تأمين وآجل"
+              value={money(t.collections)}
+              icon={HandCoins}
+              hint="فلوس داخلة عن إيصالات سابقة"
+            />
           </div>
           {!filtered && (
-            <div className={cn("flex flex-wrap items-center gap-3 rounded-xl border p-3 text-sm", matches ? "border-income/30 bg-income/5" : "border-copper/40 bg-copper/5")}>
-              <span className={cn("flex items-center gap-1.5 font-semibold", matches ? "text-income" : "text-copper")}>
-                {matches ? <CheckCircle2 className="size-4" /> : <TriangleAlert className="size-4" />}
-                {matches ? "مطابق لإيرادات دفتر الأستاذ لنفس الفترة" : `إيرادات دفتر الأستاذ ${money(ledgerRevenue)} — الفرق ${money(ledgerRevenue - t.netAfterRefunds)} (قيود يدوية أو إيرادات أخرى)`}
+            <div
+              className={cn(
+                "flex flex-wrap items-center gap-3 rounded-xl border p-3 text-sm",
+                matches ? "border-income/30 bg-income/5" : "border-copper/40 bg-copper/5",
+              )}
+            >
+              <span
+                className={cn(
+                  "flex items-center gap-1.5 font-semibold",
+                  matches ? "text-income" : "text-copper",
+                )}
+              >
+                {matches ? (
+                  <CheckCircle2 className="size-4" />
+                ) : (
+                  <TriangleAlert className="size-4" />
+                )}
+                {matches
+                  ? "مطابق لإيرادات دفتر الأستاذ لنفس الفترة"
+                  : `إيرادات دفتر الأستاذ ${money(ledgerRevenue)} — الفرق ${money(ledgerRevenue - t.netAfterRefunds)} (قيود يدوية أو إيرادات أخرى)`}
               </span>
-              <Link to="/revenues-expenses" className="drill-link text-xs">فتح إدارة الإيرادات والمصروفات</Link>
+              <Link to="/revenues-expenses" className="drill-link text-xs">
+                فتح إدارة الإيرادات والمصروفات
+              </Link>
             </div>
           )}
           <div className="grid gap-6 lg:grid-cols-3">

@@ -59,5 +59,10 @@ export const getJournalPage = createServerFn({ method: "POST" })
     const perPage = data.perPage ?? 50;
     const pages = Math.max(1, Math.ceil(entries.length / perPage));
     const page = Math.min(data.page, pages - 1);
-    return { rows: entries.slice(page * perPage, page * perPage + perPage), total: entries.length, pages, page };
+    return {
+      rows: entries.slice(page * perPage, page * perPage + perPage),
+      total: entries.length,
+      pages,
+      page,
+    };
   });

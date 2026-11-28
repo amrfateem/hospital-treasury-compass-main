@@ -28,7 +28,11 @@ function Choice<T extends number | string>({
   label: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="grid auto-cols-fr grid-flow-col gap-1 rounded-lg bg-muted p-1">
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className="grid auto-cols-fr grid-flow-col gap-1 rounded-lg bg-muted p-1"
+    >
       {options.map(([v, text]) => (
         <button
           key={v}
@@ -38,7 +42,9 @@ function Choice<T extends number | string>({
           onClick={() => onChange(v)}
           className={cn(
             "rounded-md px-2 py-1.5 text-xs font-semibold transition-colors",
-            value === v ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+            value === v
+              ? "bg-card text-foreground shadow-sm"
+              : "text-muted-foreground hover:text-foreground",
           )}
         >
           {text}
@@ -89,7 +95,11 @@ export function ReceiptPrinterMenu({
           <Printer /> طابعة الإيصالات
         </Button>
       </PopoverTrigger>
-      <PopoverContent dir="rtl" align="end" className="max-h-[80vh] w-[22rem] max-w-[calc(100vw-2rem)] space-y-4 overflow-y-auto">
+      <PopoverContent
+        dir="rtl"
+        align="end"
+        className="max-h-[80vh] w-[22rem] max-w-[calc(100vw-2rem)] space-y-4 overflow-y-auto"
+      >
         <div>
           <p className="font-bold">طابعة الإيصالات (حرارية)</p>
           <p className="text-xs leading-relaxed text-muted-foreground">
@@ -125,7 +135,9 @@ export function ReceiptPrinterMenu({
               </SelectContent>
             </Select>
             {!prefs.printer && (
-              <p className="text-[11px] text-muted-foreground">لو مختارتش طابعة، الإيصال هيطلع على طابعة ويندوز الافتراضية.</p>
+              <p className="text-[11px] text-muted-foreground">
+                لو مختارتش طابعة، الإيصال هيطلع على طابعة ويندوز الافتراضية.
+              </p>
             )}
             {error && <p className="text-[11px] text-destructive">{error}</p>}
           </div>
@@ -147,12 +159,14 @@ export function ReceiptPrinterMenu({
           <div>
             <p className="text-sm font-semibold">ضبط مقاس الطباعة على الريسيت</p>
             <p className="text-[11px] leading-relaxed text-muted-foreground">
-              لو الكلام بيتقطع من الجناب أو الإيصال مش في النص، غيّر عرض الطباعة أو حرّكه يمين/شمال واعمل طباعة تجريبية.
+              لو الكلام بيتقطع من الجناب أو الإيصال مش في النص، غيّر عرض الطباعة أو حرّكه يمين/شمال
+              واعمل طباعة تجريبية.
             </p>
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs">
-              عرض الطباعة الفعلي: <b className="num">{printableWidth(prefs.width, prefs.printableMm)} مم</b>
+              عرض الطباعة الفعلي:{" "}
+              <b className="num">{printableWidth(prefs.width, prefs.printableMm)} مم</b>
               {!prefs.printableMm && <span className="text-muted-foreground"> (القياسي)</span>}
             </Label>
             <Choice
@@ -178,16 +192,38 @@ export function ReceiptPrinterMenu({
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs">
-              تحريك الإيصال: <b className="num">{prefs.offsetMm > 0 ? `${prefs.offsetMm} مم يمين` : prefs.offsetMm < 0 ? `${-prefs.offsetMm} مم شمال` : "في النص"}</b>
+              تحريك الإيصال:{" "}
+              <b className="num">
+                {prefs.offsetMm > 0
+                  ? `${prefs.offsetMm} مم يمين`
+                  : prefs.offsetMm < 0
+                    ? `${-prefs.offsetMm} مم شمال`
+                    : "في النص"}
+              </b>
             </Label>
             <div className="grid grid-cols-3 gap-1">
-              <Button type="button" size="sm" variant="outline" onClick={() => onChange({ offsetMm: Math.max(-6, prefs.offsetMm - 1) })}>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => onChange({ offsetMm: Math.max(-6, prefs.offsetMm - 1) })}
+              >
                 ← شمال
               </Button>
-              <Button type="button" size="sm" variant="ghost" onClick={() => onChange({ offsetMm: 0 })}>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => onChange({ offsetMm: 0 })}
+              >
                 توسيط
               </Button>
-              <Button type="button" size="sm" variant="outline" onClick={() => onChange({ offsetMm: Math.min(6, prefs.offsetMm + 1) })}>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => onChange({ offsetMm: Math.min(6, prefs.offsetMm + 1) })}
+              >
                 يمين →
               </Button>
             </div>
@@ -205,7 +241,8 @@ export function ReceiptPrinterMenu({
                 ]}
               />
               <p className="text-[11px] leading-relaxed text-muted-foreground">
-                «ورق رول» يبدأ الطباعة من أول الورقة ويقف بعد آخر سطر. لو الإيصال طلع صغير جدًا اختار «مقاس الإيصال بالظبط».
+                «ورق رول» يبدأ الطباعة من أول الورقة ويقف بعد آخر سطر. لو الإيصال طلع صغير جدًا
+                اختار «مقاس الإيصال بالظبط».
               </p>
             </div>
           )}
@@ -266,7 +303,11 @@ export function ReceiptPrinterMenu({
             <Printer /> طباعة تجريبية
           </Button>
           {native && (
-            <Button variant="ghost" className="w-full text-xs" onClick={() => void openExportsFolder()}>
+            <Button
+              variant="ghost"
+              className="w-full text-xs"
+              onClick={() => void openExportsFolder()}
+            >
               فتح مجلد التصدير
             </Button>
           )}

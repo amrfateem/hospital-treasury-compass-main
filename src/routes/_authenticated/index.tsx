@@ -56,16 +56,36 @@ const START_STEPS = [
 ] as const;
 
 const hourGreeting = (h: number) => (h < 12 ? "صباح الخير" : "مساء الخير");
-const todayFmt = new Intl.DateTimeFormat("ar-EG", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+const todayFmt = new Intl.DateTimeFormat("ar-EG", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
 
 /** Welcome banner: today's receipts, inpatients and waiting approvals, with quick actions. */
 function TodayBanner({ period, today: stats }: { period: string; today: DashboardData["today"] }) {
   const { me } = useHospitalSession();
   const actions = [
-    { to: "/billing", label: "إيصال مريض جديد", icon: Receipt, ok: !!me && can(me, "billing", "view") },
-    { to: "/admissions", label: "المرضى المقيمين", icon: BedDouble, ok: !!me && can(me, "billing", "view") },
+    {
+      to: "/billing",
+      label: "إيصال مريض جديد",
+      icon: Receipt,
+      ok: !!me && can(me, "billing", "view"),
+    },
+    {
+      to: "/admissions",
+      label: "المرضى المقيمين",
+      icon: BedDouble,
+      ok: !!me && can(me, "billing", "view"),
+    },
     { to: "/treasury", label: "الخزائن", icon: Wallet, ok: !!me && can(me, "treasury", "view") },
-    { to: "/financial-reports", label: "القوائم المالية", icon: BookOpen, ok: !!me && can(me, "accounting", "view") },
+    {
+      to: "/financial-reports",
+      label: "القوائم المالية",
+      icon: BookOpen,
+      ok: !!me && can(me, "accounting", "view"),
+    },
   ] as const;
   const kpis = [
     { label: "إيصالات اليوم", value: int(stats.receipts), icon: Receipt },
@@ -84,7 +104,8 @@ function TodayBanner({ period, today: stats }: { period: string; today: Dashboar
             <span className="hero-chip">ملخص شهر {monthLabel(period)}</span>
           </div>
           <h1 className="mt-4 text-3xl font-bold tracking-tight md:text-4xl">
-            {hourGreeting(new Date().getHours())}{me ? `، ${me.name.split(" ")[0]}` : ""}
+            {hourGreeting(new Date().getHours())}
+            {me ? `، ${me.name.split(" ")[0]}` : ""}
           </h1>
           <p className="mt-2 max-w-xl text-sm opacity-85">
             {HOSPITAL.name} — {HOSPITAL.owner}. كل جنيه داخل وخارج متسجل ومتابَع لحظة بلحظة.
@@ -102,7 +123,10 @@ function TodayBanner({ period, today: stats }: { period: string; today: Dashboar
         </div>
         <dl className="grid grid-cols-2 gap-3">
           {kpis.map((k) => (
-            <div key={k.label} className="hero-action flex-col items-start gap-1 hover:translate-y-0">
+            <div
+              key={k.label}
+              className="hero-action flex-col items-start gap-1 hover:translate-y-0"
+            >
               <dt className="flex items-center gap-1.5 text-xs font-medium opacity-85">
                 <k.icon className="size-3.5" /> {k.label}
               </dt>
@@ -119,14 +143,20 @@ function TodayBanner({ period, today: stats }: { period: string; today: Dashboar
 function ControlNotice({ alerts }: { alerts: DashboardData["alerts"] }) {
   if (!alerts.length) return null;
   return (
-    <Link to="/control" className="ledger-card lift mb-8 flex items-center gap-3 border-expense/30 bg-expense/5 p-4">
+    <Link
+      to="/control"
+      className="ledger-card lift mb-8 flex items-center gap-3 border-expense/30 bg-expense/5 p-4"
+    >
       <span className="stat-icon bg-expense/10 text-expense">
         <ShieldAlert className="size-5" />
       </span>
       <span className="flex-1">
         <span className="block font-semibold">{int(alerts.length)} تنبيه رقابة مهم الشهر ده</span>
         <span className="block text-xs text-muted-foreground">
-          {alerts.slice(0, 2).map((a) => a.title).join(" • ")}
+          {alerts
+            .slice(0, 2)
+            .map((a) => a.title)
+            .join(" • ")}
         </span>
       </span>
       <span className="text-sm font-semibold text-primary">افتح صفحة الرقابة</span>
@@ -156,7 +186,9 @@ function Dashboard() {
         {isError ? (
           <>
             <p className="text-sm font-semibold">تعذّر تحميل الملخص.</p>
-            <p className="mt-1 text-xs text-muted-foreground">{error instanceof Error ? error.message : ""}</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {error instanceof Error ? error.message : ""}
+            </p>
             <Button variant="outline" size="sm" className="mt-3" onClick={() => void refetch()}>
               إعادة المحاولة
             </Button>
@@ -275,24 +307,24 @@ function Dashboard() {
           </div>
           <ul className="divide-y">
             {data.recent.slice(0, 7).map((t) => (
-                <li key={t.id} className="flex items-center justify-between gap-3 py-2.5">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">{t.description}</p>
-                    <p className="num text-[11px] text-muted-foreground">{dateLabel(t.date)}</p>
-                  </div>
-                  <div className="flex shrink-0 flex-col items-end gap-1">
-                    <span
-                      className={cn(
-                        "num text-sm font-bold",
-                        t.kind === "in" ? "text-income" : "text-expense",
-                      )}
-                    >
-                      {t.kind === "in" ? "+" : "−"}
-                      {money(t.amount)}
-                    </span>
-                    <KindBadge kind={t.kind} />
-                  </div>
-                </li>
+              <li key={t.id} className="flex items-center justify-between gap-3 py-2.5">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">{t.description}</p>
+                  <p className="num text-[11px] text-muted-foreground">{dateLabel(t.date)}</p>
+                </div>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <span
+                    className={cn(
+                      "num text-sm font-bold",
+                      t.kind === "in" ? "text-income" : "text-expense",
+                    )}
+                  >
+                    {t.kind === "in" ? "+" : "−"}
+                    {money(t.amount)}
+                  </span>
+                  <KindBadge kind={t.kind} />
+                </div>
+              </li>
             ))}
             {!data.recent.length && (
               <li className="py-8 text-center text-sm text-muted-foreground">لا توجد حركات بعد.</li>
@@ -305,8 +337,8 @@ function Dashboard() {
         <div>
           <h2 className="text-xl font-bold">أجور الشهر والضريبة والتأمينات المستحقة</h2>
           <p className="num mt-1 text-sm text-muted-foreground">
-            صافي الأجور: {money(payroll.net)} ج.م ({int(staff.length)} موظف) •{" "}
-            ضريبة كسب العمل: {money(payroll.incomeTax)} ج.م • تأمينات (عامل + صاحب عمل):{" "}
+            صافي الأجور: {money(payroll.net)} ج.م ({int(staff.length)} موظف) • ضريبة كسب العمل:{" "}
+            {money(payroll.incomeTax)} ج.م • تأمينات (عامل + صاحب عمل):{" "}
             {money(payroll.socialInsurance + payroll.employerInsurance)} ج.م
           </p>
         </div>

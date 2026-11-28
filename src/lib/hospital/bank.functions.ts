@@ -25,10 +25,15 @@ export const getStatementSummaries = createServerFn({ method: "POST" })
 export const getBankBook = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) =>
-    z.object({ boxId: z.string().max(60), adjustmentIds: z.array(z.string().max(60)).max(500) }).parse(d),
+    z
+      .object({ boxId: z.string().max(60), adjustmentIds: z.array(z.string().max(60)).max(500) })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const [{ bookFor }, { cashBalances }] = await Promise.all([import("./ops"), import("./petty.server")]);
+    const [{ bookFor }, { cashBalances }] = await Promise.all([
+      import("./ops"),
+      import("./petty.server"),
+    ]);
     const { db } = await board(context.me);
     const wanted = new Set(data.adjustmentIds);
     return {

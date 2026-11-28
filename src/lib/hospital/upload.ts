@@ -16,8 +16,10 @@ export async function uploadPrivateFile(a: {
   replace?: boolean;
 }) {
   const mimeType = a.file.type as Mime;
-  if (!ALLOWED.includes(mimeType)) throw new Error("الملف يجب أن يكون صورة (JPG / PNG / WEBP) أو PDF.");
-  if (a.file.size > MAX_FILE_MB * 1024 * 1024) throw new Error(`أقصى حجم للملف ${MAX_FILE_MB} ميجا.`);
+  if (!ALLOWED.includes(mimeType))
+    throw new Error("الملف يجب أن يكون صورة (JPG / PNG / WEBP) أو PDF.");
+  if (a.file.size > MAX_FILE_MB * 1024 * 1024)
+    throw new Error(`أقصى حجم للملف ${MAX_FILE_MB} ميجا.`);
   const { path, token } = await createFileUpload({
     data: { ownerKind: a.ownerKind, ownerId: a.ownerId, mimeType, size: a.file.size },
   });

@@ -9,7 +9,15 @@
  * Uploaded files are copied back from the same backup folder (nothing is removed).
  */
 import { DatabaseSync } from "node:sqlite";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  statSync,
+} from "node:fs";
 import { join, resolve, dirname } from "node:path";
 
 const arg = (name) => {
@@ -24,7 +32,11 @@ const dbFile = join(dataDir, "hospital.db");
 function backupRoots() {
   const roots = [resolve("Backups")];
   if (process.env.ALRAHMA_BACKUP_DIR) roots.push(resolve(process.env.ALRAHMA_BACKUP_DIR));
-  const shared = join(process.env.PUBLIC || "C:\\Users\\Public", "Documents", "AlRahmaHospitalBackups");
+  const shared = join(
+    process.env.PUBLIC || "C:\\Users\\Public",
+    "Documents",
+    "AlRahmaHospitalBackups",
+  );
   if (existsSync(shared)) for (const pc of readdirSync(shared)) roots.push(join(shared, pc));
   try {
     const cfg = JSON.parse(readFileSync(join(dataDir, "backup-config.json"), "utf8"));
@@ -99,7 +111,9 @@ const list = snapshots();
 if (has("list")) {
   console.log("Backups (newest first) / النسخ من الأحدث:");
   for (const s of list.slice(0, 30))
-    console.log(`  ${new Date(s.mtime).toLocaleString()}  ${(s.size / 1048576).toFixed(1)} MB  ${healthy(s.path) ? "OK " : "BAD"}  ${s.path}`);
+    console.log(
+      `  ${new Date(s.mtime).toLocaleString()}  ${(s.size / 1048576).toFixed(1)} MB  ${healthy(s.path) ? "OK " : "BAD"}  ${s.path}`,
+    );
   if (!list.length) console.log("  (none found / لا توجد نسخ)");
   process.exit(0);
 }
@@ -138,7 +152,9 @@ const ownInstall = (() => {
 })();
 const snapshotInstall = (() => {
   try {
-    return String(JSON.parse(readFileSync(pick.path.replace(/\.db$/, ".json"), "utf8")).install ?? "").trim();
+    return String(
+      JSON.parse(readFileSync(pick.path.replace(/\.db$/, ".json"), "utf8")).install ?? "",
+    ).trim();
   } catch {
     return "";
   }
@@ -148,15 +164,21 @@ if (ownInstall && snapshotInstall && ownInstall !== snapshotInstall && !has("for
   console.error(`  backup install / نسخة جهاز: ${snapshotInstall}`);
   console.error(`  this install / الجهاز الحالي: ${ownInstall}`);
   console.error("Use --force only if you are sure you want to replace this database.");
-  console.error("النسخة دي بتاعة جهاز/مستشفى تاني — استخدم --force لو متأكد إنك عايز تستبدل القاعدة.");
+  console.error(
+    "النسخة دي بتاعة جهاز/مستشفى تاني — استخدم --force لو متأكد إنك عايز تستبدل القاعدة.",
+  );
   process.exit(1);
 }
 
 mkdirSync(dataDir, { recursive: true });
 if (existsSync(dbFile)) {
-  const aside = join(dataDir, `hospital.before-restore-${new Date().toISOString().replace(/[:.]/g, "-")}.db`);
+  const aside = join(
+    dataDir,
+    `hospital.before-restore-${new Date().toISOString().replace(/[:.]/g, "-")}.db`,
+  );
   renameSync(dbFile, aside);
-  for (const ext of ["-wal", "-shm"]) if (existsSync(dbFile + ext)) renameSync(dbFile + ext, aside + ext);
+  for (const ext of ["-wal", "-shm"])
+    if (existsSync(dbFile + ext)) renameSync(dbFile + ext, aside + ext);
   console.log(`Current database kept as / القاعدة الحالية اتحفظت باسم: ${aside}`);
 }
 copyFileSync(pick.path, `${dbFile}.restoring`);

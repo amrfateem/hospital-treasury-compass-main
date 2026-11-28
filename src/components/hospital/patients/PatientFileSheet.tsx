@@ -4,9 +4,22 @@ import { HandCoins, Loader2, Pencil, Trash2, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { BoxSelect, FieldRow, MethodSelect, Pager, usePaged } from "@/components/hospital/kit";
@@ -46,26 +59,46 @@ export function PatientFileSheet({
   return (
     <Sheet open={!!patientId} onOpenChange={onOpenChange}>
       <SheetContent side="left" dir="rtl" className="w-full overflow-y-auto sm:max-w-2xl">
-        {patientId && <PatientFile id={patientId} onEdit={onEdit} onClose={() => onOpenChange(false)} />}
+        {patientId && (
+          <PatientFile id={patientId} onEdit={onEdit} onClose={() => onOpenChange(false)} />
+        )}
       </SheetContent>
     </Sheet>
   );
 }
 
-function PatientFile({ id, onEdit, onClose }: { id: string; onEdit: (p: Patient) => void; onClose: () => void }) {
+function PatientFile({
+  id,
+  onEdit,
+  onClose,
+}: {
+  id: string;
+  onEdit: (p: Patient) => void;
+  onClose: () => void;
+}) {
   const db = useHospitalDB();
   const { version } = useHospitalSession();
   const qc = useQueryClient();
   const canEdit = useCan("patients", "edit");
   const canAdd = useCan("patients", "add");
   const canCollect = useCan("billing", "add");
-  const file = useQuery({ queryKey: ["patient-file", id], queryFn: () => getPatientFile({ data: { id } }) });
-  const legacy = useQuery({ queryKey: ["patient-legacy", id], queryFn: () => getLegacyPatientHistory({ data: { patientId: id } }), enabled: id.startsWith("legacy-") });
+  const file = useQuery({
+    queryKey: ["patient-file", id],
+    queryFn: () => getPatientFile({ data: { id } }),
+  });
+  const legacy = useQuery({
+    queryKey: ["patient-legacy", id],
+    queryFn: () => getLegacyPatientHistory({ data: { patientId: id } }),
+    enabled: id.startsWith("legacy-"),
+  });
   const moneyQ = useQuery({
     queryKey: [...patientMoneyKey, version, id],
     queryFn: () => getPatientMoney({ data: { ids: [id] } }),
   });
-  const files = useQuery({ queryKey: ["files", "patient", id], queryFn: () => listFiles({ data: { ownerKind: "patient", ownerId: id } }) });
+  const files = useQuery({
+    queryKey: ["files", "patient", id],
+    queryFn: () => listFiles({ data: { ownerKind: "patient", ownerId: id } }),
+  });
   const [collecting, setCollecting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -80,8 +113,12 @@ function PatientFile({ id, onEdit, onClose }: { id: string; onEdit: (p: Patient)
   const receipts = receiptsQ.data ?? [];
   // One patient can hold thousands of receipts; the tab renders one page at a time.
   const pagedReceipts = usePaged(receipts, id);
-  const pendingDelete = db.patientDeleteRequests.find((r) => r.patientId === id && r.status === "pending");
-  const rejected = db.patientDeleteRequests.filter((r) => r.patientId === id && r.status === "rejected").at(-1);
+  const pendingDelete = db.patientDeleteRequests.find(
+    (r) => r.patientId === id && r.status === "pending",
+  );
+  const rejected = db.patientDeleteRequests
+    .filter((r) => r.patientId === id && r.status === "rejected")
+    .at(-1);
 
   if (file.isLoading)
     return (
@@ -89,12 +126,21 @@ function PatientFile({ id, onEdit, onClose }: { id: string; onEdit: (p: Patient)
         <Loader2 className="size-4 animate-spin" /> جارٍ فتح الملف...
       </p>
     );
-  if (!p) return <p className="p-8 text-sm text-destructive">{errorText(file.error, "تعذّر فتح الملف.")}</p>;
+  if (!p)
+    return (
+      <p className="p-8 text-sm text-destructive">{errorText(file.error, "تعذّر فتح الملف.")}</p>
+    );
 
   async function upload(f: File) {
     setUploading(true);
     try {
-      await uploadPrivateFile({ ownerKind: "patient", ownerId: id, kind: "attachment", file: f, fileName: f.name });
+      await uploadPrivateFile({
+        ownerKind: "patient",
+        ownerId: id,
+        kind: "attachment",
+        file: f,
+        fileName: f.name,
+      });
       toast.success("تم إرفاق الملف.");
       void qc.invalidateQueries({ queryKey: ["files", "patient", id] });
     } catch (e) {
@@ -108,7 +154,12 @@ function PatientFile({ id, onEdit, onClose }: { id: string; onEdit: (p: Patient)
     ["رقم الملف", p.mrn],
     ["الرقم القومي", p.nationalId || "—"],
     ["التليفون", p.phone || "—"],
-    ["السن", p.birthDate ? `${ageOn(p.birthDate, isoDate(new Date()))} سنة (${dateLabel(p.birthDate)})` : "—"],
+    [
+      "السن",
+      p.birthDate
+        ? `${ageOn(p.birthDate, isoDate(new Date()))} سنة (${dateLabel(p.birthDate)})`
+        : "—",
+    ],
     ["النوع", p.gender === "male" ? "ذكر" : p.gender === "female" ? "أنثى" : "—"],
     ["فصيلة الدم", p.bloodType || "—"],
     ["العنوان", p.address || "—"],
@@ -122,13 +173,25 @@ function PatientFile({ id, onEdit, onClose }: { id: string; onEdit: (p: Patient)
       <SheetHeader className="text-right sm:text-right">
         <SheetTitle className="font-display text-2xl">{p.fullName}</SheetTitle>
         <SheetDescription>
-          ملف <span dir="ltr" className="num">{p.mrn}</span> — مفتوح منذ {dateLabel(p.createdAt.slice(0, 10))}
+          ملف{" "}
+          <span dir="ltr" className="num">
+            {p.mrn}
+          </span>{" "}
+          — مفتوح منذ {dateLabel(p.createdAt.slice(0, 10))}
         </SheetDescription>
       </SheetHeader>
       <div className="mt-2 grid gap-3 px-4 sm:grid-cols-3">
-        <StatCard label="إجمالي المطلوب منه" value={m ? egp(m.billed) : "…"} hint={m ? `${int(m.receipts)} إيصال` : undefined} />
+        <StatCard
+          label="إجمالي المطلوب منه"
+          value={m ? egp(m.billed) : "…"}
+          hint={m ? `${int(m.receipts)} إيصال` : undefined}
+        />
         <StatCard label="المدفوع" value={m ? egp(m.paidAtDesk + m.collected) : "…"} tone="income" />
-        <StatCard label="المتبقي عليه" value={m ? egp(m.remaining) : "…"} tone={m && m.remaining > 0 ? "expense" : "default"} />
+        <StatCard
+          label="المتبقي عليه"
+          value={m ? egp(m.remaining) : "…"}
+          tone={m && m.remaining > 0 ? "expense" : "default"}
+        />
       </div>
       <div className="flex flex-wrap gap-2 px-4 pt-3">
         {m && m.remaining > 0 && canCollect && (
@@ -149,11 +212,14 @@ function PatientFile({ id, onEdit, onClose }: { id: string; onEdit: (p: Patient)
       </div>
       {pendingDelete && (
         <p className="mx-4 mt-3 rounded-md border border-dashed border-destructive/50 bg-destructive/5 px-3 py-2 text-sm">
-          طلب حذف هذا الملف بانتظار اعتماد المدير المالي (طلبه {pendingDelete.requestedBy}: {pendingDelete.reason}).
+          طلب حذف هذا الملف بانتظار اعتماد المدير المالي (طلبه {pendingDelete.requestedBy}:{" "}
+          {pendingDelete.reason}).
         </p>
       )}
       {!pendingDelete && rejected && (
-        <p className="mx-4 mt-3 text-xs text-muted-foreground">رفض {rejected.decidedBy} آخر طلب حذف لهذا الملف.</p>
+        <p className="mx-4 mt-3 text-xs text-muted-foreground">
+          رفض {rejected.decidedBy} آخر طلب حذف لهذا الملف.
+        </p>
       )}
 
       <Tabs defaultValue="receipts" dir="rtl" className="px-4 pt-4 pb-6">
@@ -162,41 +228,66 @@ function PatientFile({ id, onEdit, onClose }: { id: string; onEdit: (p: Patient)
           <TabsTrigger value="info">البيانات</TabsTrigger>
           <TabsTrigger value="visits">الزيارات ({int(file.data?.visits.length ?? 0)})</TabsTrigger>
           <TabsTrigger value="files">المرفقات</TabsTrigger>
-          {id.startsWith("legacy-") && <TabsTrigger value="legacy">السيستم القديم ({int(legacy.data?.length ?? 0)})</TabsTrigger>}
+          {id.startsWith("legacy-") && (
+            <TabsTrigger value="legacy">
+              السيستم القديم ({int(legacy.data?.length ?? 0)})
+            </TabsTrigger>
+          )}
         </TabsList>
         <TabsContent value="receipts">
           {receipts.length ? (
             <>
               <ul className="ledger-card divide-y">
                 {pagedReceipts.rows.map((inv) => {
-                const a = invoiceAmounts(inv);
-                const own = inv.credit?.accountId.startsWith("pt-") ? a.credit : 0;
-                return (
-                  <li key={inv.id} className="grid grid-cols-[1fr_auto] gap-1 px-3 py-2.5 text-sm">
-                    <span>
-                      <span className="num font-mono text-xs" dir="ltr">{inv.number}</span> — {findDepartment(db.departments, inv.department).name}
-                      <span className="block text-xs text-muted-foreground">
-                        {dateLabel(inv.date)} • {inv.items.map((i) => i.description).slice(0, 3).join("، ")}
+                  const a = invoiceAmounts(inv);
+                  const own = inv.credit?.accountId.startsWith("pt-") ? a.credit : 0;
+                  return (
+                    <li
+                      key={inv.id}
+                      className="grid grid-cols-[1fr_auto] gap-1 px-3 py-2.5 text-sm"
+                    >
+                      <span>
+                        <span className="num font-mono text-xs" dir="ltr">
+                          {inv.number}
+                        </span>{" "}
+                        — {findDepartment(db.departments, inv.department).name}
+                        <span className="block text-xs text-muted-foreground">
+                          {dateLabel(inv.date)} •{" "}
+                          {inv.items
+                            .map((i) => i.description)
+                            .slice(0, 3)
+                            .join("، ")}
+                        </span>
                       </span>
-                    </span>
-                    <span className="text-left">
-                      <span className="num block font-semibold">{money(a.patientShare)}</span>
-                      {own > 0 ? (
-                        <span className="num text-xs text-expense">متبقي {money(own)}</span>
-                      ) : (
-                        <span className="text-xs text-income">مدفوع</span>
-                      )}
-                    </span>
-                  </li>
-                );
-              })}
+                      <span className="text-left">
+                        <span className="num block font-semibold">{money(a.patientShare)}</span>
+                        {own > 0 ? (
+                          <span className="num text-xs text-expense">متبقي {money(own)}</span>
+                        ) : (
+                          <span className="text-xs text-income">مدفوع</span>
+                        )}
+                      </span>
+                    </li>
+                  );
+                })}
               </ul>
-              <Pager page={pagedReceipts.page} pages={pagedReceipts.pages} total={pagedReceipts.total} setPage={pagedReceipts.setPage} />
+              <Pager
+                page={pagedReceipts.page}
+                pages={pagedReceipts.pages}
+                total={pagedReceipts.total}
+                setPage={pagedReceipts.setPage}
+              />
             </>
           ) : (
-            <p className="ledger-card p-6 text-center text-sm text-muted-foreground">لا توجد إيصالات مربوطة بهذا الملف بعد.</p>
+            <p className="ledger-card p-6 text-center text-sm text-muted-foreground">
+              لا توجد إيصالات مربوطة بهذا الملف بعد.
+            </p>
           )}
-          {m && m.collected > 0 && <p className="mt-2 text-xs text-muted-foreground">حُصِّل من المتبقي لاحقًا: {egp(m.collected)}</p>}
+          {m && m.collected > 0 && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              حُصِّل من المتبقي لاحقًا: {egp(m.collected)}
+            </p>
+          )}
         </TabsContent>
         <TabsContent value="info">
           <dl className="grid grid-cols-[8rem_1fr] gap-x-3 gap-y-2 text-sm">
@@ -214,13 +305,20 @@ function PatientFile({ id, onEdit, onClose }: { id: string; onEdit: (p: Patient)
             <ul className="ledger-card divide-y text-sm">
               {file.data.visits.map((v) => (
                 <li key={v.id} className="px-3 py-2.5">
-                  <span className="font-semibold">{dateLabel(v.visitDate)}</span> — {findDepartment(db.departments, v.department).name}
-                  {v.diagnosis && <span className="block text-xs text-muted-foreground">التشخيص: {v.diagnosis}</span>}
+                  <span className="font-semibold">{dateLabel(v.visitDate)}</span> —{" "}
+                  {findDepartment(db.departments, v.department).name}
+                  {v.diagnosis && (
+                    <span className="block text-xs text-muted-foreground">
+                      التشخيص: {v.diagnosis}
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="ledger-card p-6 text-center text-sm text-muted-foreground">لا توجد زيارات مسجلة.</p>
+            <p className="ledger-card p-6 text-center text-sm text-muted-foreground">
+              لا توجد زيارات مسجلة.
+            </p>
           )}
         </TabsContent>
         <TabsContent value="legacy">
@@ -229,36 +327,68 @@ function PatientFile({ id, onEdit, onClose }: { id: string; onEdit: (p: Patient)
               {legacy.data.map((r) => (
                 <li key={r.id} className="flex justify-between gap-3 px-3 py-2.5">
                   <span>
-                    <span className="font-semibold">{LEGACY_LABEL[r.kind] ?? r.kind}</span> — {r.title || "—"}
+                    <span className="font-semibold">{LEGACY_LABEL[r.kind] ?? r.kind}</span> —{" "}
+                    {r.title || "—"}
                     {r.at && <span className="block text-xs text-muted-foreground">{r.at}</span>}
                   </span>
                   <span className="text-end tabular-nums">
                     {money(r.amount)}
-                    {r.paid !== null && r.paid !== r.amount && <span className="block text-xs text-muted-foreground">مدفوع {money(r.paid)}</span>}
+                    {r.paid !== null && r.paid !== r.amount && (
+                      <span className="block text-xs text-muted-foreground">
+                        مدفوع {money(r.paid)}
+                      </span>
+                    )}
                   </span>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="ledger-card p-6 text-center text-sm text-muted-foreground">{legacy.isLoading ? "جاري التحميل…" : "لا توجد سجلات من السيستم القديم."}</p>
+            <p className="ledger-card p-6 text-center text-sm text-muted-foreground">
+              {legacy.isLoading ? "جاري التحميل…" : "لا توجد سجلات من السيستم القديم."}
+            </p>
           )}
         </TabsContent>
         <TabsContent value="files">
           <div className="grid gap-2">
             {canAdd && (
               <>
-                <input ref={input} type="file" accept={ACCEPTED_FILES} className="hidden" aria-label="إرفاق ملف للمريض" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(f); }} />
-                <Button variant="outline" className="justify-self-start" disabled={uploading} onClick={() => input.current?.click()}>
-                  {uploading ? <Loader2 className="animate-spin" /> : <Upload />} إرفاق (بطاقة، تحاليل، أشعة ...)
+                <input
+                  ref={input}
+                  type="file"
+                  accept={ACCEPTED_FILES}
+                  className="hidden"
+                  aria-label="إرفاق ملف للمريض"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = "";
+                    if (f) void upload(f);
+                  }}
+                />
+                <Button
+                  variant="outline"
+                  className="justify-self-start"
+                  disabled={uploading}
+                  onClick={() => input.current?.click()}
+                >
+                  {uploading ? <Loader2 className="animate-spin" /> : <Upload />} إرفاق (بطاقة،
+                  تحاليل، أشعة ...)
                 </Button>
               </>
             )}
             {(files.data ?? []).map((f) => (
-              <a key={f.id} href={f.url ?? "#"} target="_blank" rel="noreferrer" className="text-sm text-primary hover:underline">
+              <a
+                key={f.id}
+                href={f.url ?? "#"}
+                target="_blank"
+                rel="noreferrer"
+                className="text-sm text-primary hover:underline"
+              >
                 {f.fileName || "مرفق"} — {dateLabel(f.createdAt.slice(0, 10))}
               </a>
             ))}
-            {!files.isLoading && !files.data?.length && <p className="text-xs text-muted-foreground">لا توجد مرفقات.</p>}
+            {!files.isLoading && !files.data?.length && (
+              <p className="text-xs text-muted-foreground">لا توجد مرفقات.</p>
+            )}
           </div>
         </TabsContent>
       </Tabs>
@@ -270,12 +400,29 @@ function PatientFile({ id, onEdit, onClose }: { id: string; onEdit: (p: Patient)
         remaining={m?.remaining ?? 0}
         onDone={() => void qc.invalidateQueries({ queryKey: patientMoneyKey })}
       />
-      <DeleteRequestDialog open={deleting} onClose={() => setDeleting(false)} patient={p} onRequested={onClose} />
+      <DeleteRequestDialog
+        open={deleting}
+        onClose={() => setDeleting(false)}
+        patient={p}
+        onRequested={onClose}
+      />
     </>
   );
 }
 
-function CollectDialog({ open, onClose, patient, remaining, onDone }: { open: boolean; onClose: () => void; patient: Patient; remaining: number; onDone: () => void }) {
+function CollectDialog({
+  open,
+  onClose,
+  patient,
+  remaining,
+  onDone,
+}: {
+  open: boolean;
+  onClose: () => void;
+  patient: Patient;
+  remaining: number;
+  onDone: () => void;
+}) {
   const { me } = useHospitalSession();
   const db = useHospitalDB();
   const [amount, setAmount] = useState("");
@@ -285,7 +432,16 @@ function CollectDialog({ open, onClose, patient, remaining, onDone }: { open: bo
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     const n = Number(amount || remaining);
-    if (!(await collectPatientRemaining({ patientId: patient.id, date: isoDate(new Date()), amount: n, method, boxId: desk ? undefined : boxId }))) return;
+    if (
+      !(await collectPatientRemaining({
+        patientId: patient.id,
+        date: isoDate(new Date()),
+        amount: n,
+        method,
+        boxId: desk ? undefined : boxId,
+      }))
+    )
+      return;
     toast.success(`تم تحصيل ${egp(n)} من ${patient.fullName}.`);
     onDone();
     setAmount("");
@@ -296,11 +452,22 @@ function CollectDialog({ open, onClose, patient, remaining, onDone }: { open: bo
       <DialogContent dir="rtl" className="sm:max-w-md">
         <DialogHeader className="text-right sm:text-right">
           <DialogTitle>تحصيل المتبقي — {patient.fullName}</DialogTitle>
-          <DialogDescription>المتبقي عليه {egp(remaining)}. يُسجَّل المبلغ في الخزينة ويقل المتبقي في ملفه.</DialogDescription>
+          <DialogDescription>
+            المتبقي عليه {egp(remaining)}. يُسجَّل المبلغ في الخزينة ويقل المتبقي في ملفه.
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-3">
           <FieldRow label="المبلغ المحصَّل" htmlFor="col-amt">
-            <Input id="col-amt" type="number" min="0" step="0.01" max={remaining} value={amount} placeholder={String(remaining)} onChange={(e) => setAmount(e.target.value)} />
+            <Input
+              id="col-amt"
+              type="number"
+              min="0"
+              step="0.01"
+              max={remaining}
+              value={amount}
+              placeholder={String(remaining)}
+              onChange={(e) => setAmount(e.target.value)}
+            />
           </FieldRow>
           <FieldRow label="طريقة الدفع">
             <MethodSelect value={method} onChange={setMethod} />
@@ -312,7 +479,9 @@ function CollectDialog({ open, onClose, patient, remaining, onDone }: { open: bo
           )}
           <DialogFooter className="gap-2 sm:justify-start">
             <Button type="submit">تسجيل التحصيل</Button>
-            <Button type="button" variant="outline" onClick={onClose}>إلغاء</Button>
+            <Button type="button" variant="outline" onClick={onClose}>
+              إلغاء
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -320,11 +489,29 @@ function CollectDialog({ open, onClose, patient, remaining, onDone }: { open: bo
   );
 }
 
-function DeleteRequestDialog({ open, onClose, patient, onRequested }: { open: boolean; onClose: () => void; patient: Patient; onRequested: () => void }) {
+function DeleteRequestDialog({
+  open,
+  onClose,
+  patient,
+  onRequested,
+}: {
+  open: boolean;
+  onClose: () => void;
+  patient: Patient;
+  onRequested: () => void;
+}) {
   const [reason, setReason] = useState("");
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!requestPatientDelete({ patientId: patient.id, patientName: patient.fullName, patientMrn: patient.mrn, reason })) return;
+    if (
+      !requestPatientDelete({
+        patientId: patient.id,
+        patientName: patient.fullName,
+        patientMrn: patient.mrn,
+        reason,
+      })
+    )
+      return;
     toast.success("أُرسل طلب الحذف للمدير المالي — لن يُحذف الملف إلا بعد اعتماده.");
     setReason("");
     onClose();
@@ -336,16 +523,27 @@ function DeleteRequestDialog({ open, onClose, patient, onRequested }: { open: bo
         <DialogHeader className="text-right sm:text-right">
           <DialogTitle>طلب حذف ملف {patient.fullName}</DialogTitle>
           <DialogDescription>
-            لا يُحذف أي ملف مريض إلا بموافقة المدير المالي. بعد الموافقة يُحذف الملف الطبي ومرفقاته، وتبقى إيصالاته المالية محفوظة في الحسابات.
+            لا يُحذف أي ملف مريض إلا بموافقة المدير المالي. بعد الموافقة يُحذف الملف الطبي ومرفقاته،
+            وتبقى إيصالاته المالية محفوظة في الحسابات.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-3">
           <FieldRow label="سبب الحذف" htmlFor="del-reason">
-            <Textarea id="del-reason" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="مثال: ملف مكرر لنفس المريض برقم MRN-000123" />
+            <Textarea
+              id="del-reason"
+              rows={3}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="مثال: ملف مكرر لنفس المريض برقم MRN-000123"
+            />
           </FieldRow>
           <DialogFooter className="gap-2 sm:justify-start">
-            <Button type="submit" variant="destructive">إرسال الطلب للمدير المالي</Button>
-            <Button type="button" variant="outline" onClick={onClose}>إلغاء</Button>
+            <Button type="submit" variant="destructive">
+              إرسال الطلب للمدير المالي
+            </Button>
+            <Button type="button" variant="outline" onClick={onClose}>
+              إلغاء
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

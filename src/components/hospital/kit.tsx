@@ -38,10 +38,13 @@ export function usePdfExport() {
     if (busy) return;
     setBusy(true);
     try {
-      await withPrintDocument(async () => {
-        if (!ref.current) throw new Error("document not mounted");
-        await exportOfficialPdf(ref.current, filename);
-      }, () => !!ref.current);
+      await withPrintDocument(
+        async () => {
+          if (!ref.current) throw new Error("document not mounted");
+          await exportOfficialPdf(ref.current, filename);
+        },
+        () => !!ref.current,
+      );
       toast.success(success);
     } catch (e) {
       console.error(e);
@@ -155,7 +158,9 @@ export function DeptSelect({
                 <span className="truncate">{current.name}</span>
               </>
             ) : (
-              <span className="truncate text-muted-foreground">{value === "" ? placeholder : allLabel}</span>
+              <span className="truncate text-muted-foreground">
+                {value === "" ? placeholder : allLabel}
+              </span>
             )}
           </span>
           <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
@@ -225,7 +230,12 @@ export function SearchBox({
   const [text, setText] = useState(value);
   const timer = useRef<number | null>(null);
   useEffect(() => setText(value), [value]);
-  useEffect(() => () => { if (timer.current) window.clearTimeout(timer.current); }, []);
+  useEffect(
+    () => () => {
+      if (timer.current) window.clearTimeout(timer.current);
+    },
+    [],
+  );
   return (
     <div className={cn("relative w-full", className)}>
       <Search className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -384,7 +394,13 @@ export function usePagedDays<D extends { items: readonly unknown[] }>(
   const pageList = dayPages(days, perPage);
   const pages = Math.max(1, pageList.length);
   const index = Math.min(page, pages - 1);
-  return { rows: pageList[index] ?? [], page: index, pages, total: days.reduce((n, d) => n + d.items.length, 0), setPage };
+  return {
+    rows: pageList[index] ?? [],
+    page: index,
+    pages,
+    total: days.reduce((n, d) => n + d.items.length, 0),
+    setPage,
+  };
 }
 
 export function Pager({
@@ -590,7 +606,10 @@ export function StockItemSelect({
   const active = stockItems.filter((i) => i.active || i.id === value);
   const mine = preferDept ? active.filter((i) => i.department === preferDept) : [];
   const groups = lists.stockCategories
-    .map((c) => ({ c, items: active.filter((i) => i.category === c.id && i.department !== preferDept) }))
+    .map((c) => ({
+      c,
+      items: active.filter((i) => i.category === c.id && i.department !== preferDept),
+    }))
     .filter((g) => g.items.length);
   const row = (i: (typeof stockItems)[number]) => (
     <CommandItem
@@ -603,7 +622,12 @@ export function StockItemSelect({
     >
       <Check className={cn("size-4", value === i.id ? "opacity-100" : "opacity-0")} />
       <span className="flex-1 truncate">{i.name}</span>
-      <span className={cn("num text-[10px]", (balances[i.id] ?? 0) > 0 ? "text-muted-foreground" : "text-destructive")}>
+      <span
+        className={cn(
+          "num text-[10px]",
+          (balances[i.id] ?? 0) > 0 ? "text-muted-foreground" : "text-destructive",
+        )}
+      >
         {int(balances[i.id] ?? 0)} {i.unit}
       </span>
     </CommandItem>
@@ -622,7 +646,9 @@ export function StockItemSelect({
           )}
         >
           <span className={cn("truncate", !current && "text-muted-foreground")}>
-            {current ? `${current.name} — المتاح ${int(balances[current.id] ?? 0)} ${current.unit}` : "اختر الصنف"}
+            {current
+              ? `${current.name} — المتاح ${int(balances[current.id] ?? 0)} ${current.unit}`
+              : "اختر الصنف"}
           </span>
           <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
         </button>
@@ -633,7 +659,9 @@ export function StockItemSelect({
           <CommandList className="max-h-80">
             <CommandEmpty>لا يوجد صنف بهذا الاسم.</CommandEmpty>
             {mine.length > 0 && (
-              <CommandGroup heading={`مستهلكات ${findDepartment(departments, preferDept!).name}`}>{mine.map(row)}</CommandGroup>
+              <CommandGroup heading={`مستهلكات ${findDepartment(departments, preferDept!).name}`}>
+                {mine.map(row)}
+              </CommandGroup>
             )}
             {groups.map((g) => (
               <CommandGroup key={g.c.id} heading={g.c.name}>

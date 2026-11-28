@@ -25,13 +25,33 @@ export interface Column<T> {
 }
 
 export type ReportView =
-  | { key: string; title: string; kind: "group"; rows: ReportGroup[]; first: string; qty?: string; amount?: string; dates?: boolean }
+  | {
+      key: string;
+      title: string;
+      kind: "group";
+      rows: ReportGroup[];
+      first: string;
+      qty?: string;
+      amount?: string;
+      dates?: boolean;
+    }
   | { key: string; title: string; kind: "detail"; rows: unknown[]; columns: Column<never>[] };
 
-export function groupView(key: string, title: string, rows: ReportGroup[], first: string, extra: { qty?: string; amount?: string; dates?: boolean } = {}): ReportView {
+export function groupView(
+  key: string,
+  title: string,
+  rows: ReportGroup[],
+  first: string,
+  extra: { qty?: string; amount?: string; dates?: boolean } = {},
+): ReportView {
   return { key, title, kind: "group", rows, first, ...extra };
 }
-export function detailView<T>(key: string, title: string, rows: T[], columns: Column<T>[]): ReportView {
+export function detailView<T>(
+  key: string,
+  title: string,
+  rows: T[],
+  columns: Column<T>[],
+): ReportView {
   return { key, title, kind: "detail", rows, columns: columns as Column<never>[] };
 }
 
@@ -62,13 +82,20 @@ function GroupTable({ view }: { view: Extract<ReportView, { kind: "group" }> }) 
             <Td className="font-medium">{groupLabel(view, g)}</Td>
             <Td num>{int(g.count)}</Td>
             {view.qty && <Td num>{int(g.qty)}</Td>}
-            <Td num className="font-semibold">{money(g.total)}</Td>
+            <Td num className="font-semibold">
+              {money(g.total)}
+            </Td>
             <Td>
               <div className="flex items-center gap-2">
                 <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
-                  <div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(0, Math.min(100, g.share * 100))}%` }} />
+                  <div
+                    className="h-full rounded-full bg-primary"
+                    style={{ width: `${Math.max(0, Math.min(100, g.share * 100))}%` }}
+                  />
                 </div>
-                <span className="num w-10 text-left text-xs text-muted-foreground">{Math.round(g.share * 100)}٪</span>
+                <span className="num w-10 text-left text-xs text-muted-foreground">
+                  {Math.round(g.share * 100)}٪
+                </span>
               </div>
             </Td>
           </tr>
@@ -98,7 +125,9 @@ function DetailTable({ view }: { view: Extract<ReportView, { kind: "detail" }> }
         <thead>
           <HeadRow>
             {view.columns.map((c) => (
-              <Th key={c.label} num={!!c.money}>{c.label}</Th>
+              <Th key={c.label} num={!!c.money}>
+                {c.label}
+              </Th>
             ))}
           </HeadRow>
         </thead>
@@ -106,18 +135,31 @@ function DetailTable({ view }: { view: Extract<ReportView, { kind: "detail" }> }
           {shown.map((row, i) => (
             <tr key={i} className="border-b last:border-0 hover:bg-muted/30">
               {view.columns.map((c) => (
-                <Td key={c.label} num={!!c.money} className={cn(c.wide ? "min-w-56" : "whitespace-nowrap", c.money && "font-semibold")}>
+                <Td
+                  key={c.label}
+                  num={!!c.money}
+                  className={cn(
+                    c.wide ? "min-w-56" : "whitespace-nowrap",
+                    c.money && "font-semibold",
+                  )}
+                >
                   {cellText(c, row)}
                 </Td>
               ))}
             </tr>
           ))}
-          {!view.rows.length && <EmptyRow cols={view.columns.length} text="مفيش مستندات في الفترة دي." />}
+          {!view.rows.length && (
+            <EmptyRow cols={view.columns.length} text="مفيش مستندات في الفترة دي." />
+          )}
           {!!view.rows.length && (
             <tr className="bg-muted/40 font-bold">
               {view.columns.map((c, i) => (
                 <Td key={c.label} num={!!c.money}>
-                  {i === 0 ? `الإجمالي (${int(view.rows.length)})` : c.money ? money(view.rows.reduce((s: number, r) => s + Number(c.get(r as never)), 0)) : ""}
+                  {i === 0
+                    ? `الإجمالي (${int(view.rows.length)})`
+                    : c.money
+                      ? money(view.rows.reduce((s: number, r) => s + Number(c.get(r as never)), 0))
+                      : ""}
                 </Td>
               ))}
             </tr>
@@ -125,7 +167,11 @@ function DetailTable({ view }: { view: Extract<ReportView, { kind: "detail" }> }
         </tbody>
       </TableCard>
       {view.rows.length > limit && (
-        <Button variant="outline" className="justify-self-center" onClick={() => setLimit((l) => l + PAGE)}>
+        <Button
+          variant="outline"
+          className="justify-self-center"
+          onClick={() => setLimit((l) => l + PAGE)}
+        >
           عرض المزيد ({int(view.rows.length - limit)} مستند متبقي)
         </Button>
       )}
@@ -181,14 +227,20 @@ function DocView({ view }: { view: ReportView }) {
         {view.rows.map((row, i) => (
           <tr key={i} data-pdf-break>
             {view.columns.map((c) => (
-              <td key={c.label} className={c.wide ? "text-start" : undefined}>{cellText(c, row)}</td>
+              <td key={c.label} className={c.wide ? "text-start" : undefined}>
+                {cellText(c, row)}
+              </td>
             ))}
           </tr>
         ))}
         <tr className="doc-total" data-pdf-break>
           {view.columns.map((c, i) => (
             <td key={c.label}>
-              {i === 0 ? `الإجمالي (${int(view.rows.length)})` : c.money ? money(view.rows.reduce((s: number, r) => s + Number(c.get(r as never)), 0)) : ""}
+              {i === 0
+                ? `الإجمالي (${int(view.rows.length)})`
+                : c.money
+                  ? money(view.rows.reduce((s: number, r) => s + Number(c.get(r as never)), 0))
+                  : ""}
             </td>
           ))}
         </tr>
@@ -201,9 +253,18 @@ function csvOf(view: ReportView): [string[], unknown[][]] {
   if (view.kind === "group")
     return [
       [view.first, "العدد", ...(view.qty ? [view.qty] : []), view.amount ?? "المبلغ", "النسبة %"],
-      view.rows.map((g) => [groupLabel(view, g), g.count, ...(view.qty ? [g.qty] : []), g.total, Math.round(g.share * 1000) / 10]),
+      view.rows.map((g) => [
+        groupLabel(view, g),
+        g.count,
+        ...(view.qty ? [g.qty] : []),
+        g.total,
+        Math.round(g.share * 1000) / 10,
+      ]),
     ];
-  return [view.columns.map((c) => c.label), view.rows.map((r) => view.columns.map((c) => c.get(r as never)))];
+  return [
+    view.columns.map((c) => c.label),
+    view.rows.map((r) => view.columns.map((c) => c.get(r as never))),
+  ];
 }
 
 export function ReportShell({
@@ -259,13 +320,19 @@ export function ReportShell({
             <Button variant="outline" onClick={exportCsv}>
               <FileSpreadsheet /> Excel
             </Button>
-            <Button variant="outline" disabled={pdf.busy} onClick={() => pdf.run(`${tabTitle}-${from}-${to}.pdf`, "اتصدّر التقرير PDF.")}>
+            <Button
+              variant="outline"
+              disabled={pdf.busy}
+              onClick={() => pdf.run(`${tabTitle}-${from}-${to}.pdf`, "اتصدّر التقرير PDF.")}
+            >
               <FileDown /> {pdf.busy ? "جارٍ التصدير..." : "تصدير PDF"}
             </Button>
           </>
         }
       />
-      <div className="mb-4 flex flex-wrap items-end gap-2 rounded-xl border bg-card p-3">{filters}</div>
+      <div className="mb-4 flex flex-wrap items-end gap-2 rounded-xl border bg-card p-3">
+        {filters}
+      </div>
 
       <Tabs value={tab} onValueChange={setTab} dir="rtl">
         <TabsList className="mb-4 flex h-auto flex-wrap justify-start">
@@ -284,7 +351,14 @@ export function ReportShell({
         ))}
       </Tabs>
 
-      <OfficialDocument ref={pdf.ref} settings={db.settings} title={tabTitle} subtitle={scope} issuedOn={dateLabel(isoDate(new Date()))} orientation="landscape">
+      <OfficialDocument
+        ref={pdf.ref}
+        settings={db.settings}
+        title={tabTitle}
+        subtitle={scope}
+        issuedOn={dateLabel(isoDate(new Date()))}
+        orientation="landscape"
+      >
         {view ? (
           <DocView view={view} />
         ) : (
@@ -293,7 +367,9 @@ export function ReportShell({
               <tbody>
                 {summaryFacts.map(([k, v]) => (
                   <tr key={k} data-pdf-break>
-                    <td className="text-start" style={{ fontWeight: 700 }}>{k}</td>
+                    <td className="text-start" style={{ fontWeight: 700 }}>
+                      {k}
+                    </td>
                     <td>{v}</td>
                   </tr>
                 ))}
@@ -304,7 +380,9 @@ export function ReportShell({
               .slice(0, 3)
               .map((v) => (
                 <div key={v.key}>
-                  <div data-pdf-break style={{ fontWeight: 800, margin: "10px 0 6px" }}>{v.title}</div>
+                  <div data-pdf-break style={{ fontWeight: 800, margin: "10px 0 6px" }}>
+                    {v.title}
+                  </div>
                   <DocView view={v} />
                 </div>
               ))}
@@ -333,10 +411,17 @@ export function SelectFilter({
   return (
     <label className="grid gap-1 text-xs text-muted-foreground">
       {label}
-      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className="h-9 min-w-40 rounded-md border border-input bg-card px-3 text-sm text-foreground">
+      <select
+        aria-label={label}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-9 min-w-40 rounded-md border border-input bg-card px-3 text-sm text-foreground"
+      >
         <option value="all">{allLabel}</option>
         {options.map(([k, v]) => (
-          <option key={k} value={k}>{v}</option>
+          <option key={k} value={k}>
+            {v}
+          </option>
         ))}
       </select>
     </label>
@@ -344,7 +429,15 @@ export function SelectFilter({
 }
 
 /** Top rows of a grouping as a compact card on the summary tab. */
-export function TopCard({ title, rows, dates }: { title: string; rows: ReportGroup[]; dates?: boolean }) {
+export function TopCard({
+  title,
+  rows,
+  dates,
+}: {
+  title: string;
+  rows: ReportGroup[];
+  dates?: boolean;
+}) {
   return (
     <section className="ledger-card overflow-hidden">
       <h2 className="border-b bg-secondary/60 px-4 py-3 font-bold">{title}</h2>

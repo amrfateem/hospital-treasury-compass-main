@@ -102,7 +102,11 @@ function device(): DeviceFile | null {
 export function deviceId(): string {
   const d = device();
   const base = d ? d.id : "unknown";
-  const hex = createHash("sha256").update(`alrahma|${base}|${volumeSerial()}`).digest("hex").slice(0, 16).toUpperCase();
+  const hex = createHash("sha256")
+    .update(`alrahma|${base}|${volumeSerial()}`)
+    .digest("hex")
+    .slice(0, 16)
+    .toUpperCase();
   return hex.replace(/(.{4})(?=.)/g, "$1-");
 }
 
@@ -157,7 +161,12 @@ export function licenseStatus(force = false): LicenseStatus {
     const trialEnd = Date.parse(d.firstRunAt) + TRIAL_DAYS * 24 * 60 * 60 * 1000;
     const daysLeft = Math.max(0, Math.ceil((trialEnd - now) / (24 * 60 * 60 * 1000)));
     const licensed = readSerial();
-    if (licensed && licensed.payload.device === id && licensed.valid && withinDate(licensed.payload.exp)) {
+    if (
+      licensed &&
+      licensed.payload.device === id &&
+      licensed.valid &&
+      withinDate(licensed.payload.exp)
+    ) {
       status = {
         ...base,
         active: true,

@@ -1,9 +1,22 @@
 import { Printer } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { DeptSelect, FieldRow } from "@/components/hospital/kit";
 import { addMonths } from "@/lib/hospital/credit";
@@ -27,8 +40,16 @@ function toDraft(employee: Employee, c: EmploymentContract | null): Draft {
     probationMonths: String(c?.probationMonths ?? 3),
     jobTitle: c?.jobTitle ?? employee.jobTitle,
     department: c?.department ?? employee.department,
-    basicSalary: c ? String(c.basicSalary) : employee.fixedSalary ? String(employee.fixedSalary) : "",
-    allowances: c ? String(c.allowances) : employee.variableSalary ? String(employee.variableSalary) : "0",
+    basicSalary: c
+      ? String(c.basicSalary)
+      : employee.fixedSalary
+        ? String(employee.fixedSalary)
+        : "",
+    allowances: c
+      ? String(c.allowances)
+      : employee.variableSalary
+        ? String(employee.variableSalary)
+        : "0",
     dailyHours: String(c?.dailyHours ?? 8),
     weeklyDays: String(c?.weeklyDays ?? 6),
     annualLeaveDays: String(c?.annualLeaveDays ?? 21),
@@ -89,9 +110,21 @@ export function ContractDialog({
     onSaved?.(id, andPrint);
   }
 
-  const num = (k: keyof Draft, label: string, extra?: { min?: number; max?: number; step?: string }) => (
+  const num = (
+    k: keyof Draft,
+    label: string,
+    extra?: { min?: number; max?: number; step?: string },
+  ) => (
     <FieldRow label={label} htmlFor={`ct-${k}`}>
-      <Input id={`ct-${k}`} type="number" min={extra?.min ?? 0} max={extra?.max} step={extra?.step ?? "1"} value={d[k]} onChange={(e) => set(k, e.target.value as never)} />
+      <Input
+        id={`ct-${k}`}
+        type="number"
+        min={extra?.min ?? 0}
+        max={extra?.max}
+        step={extra?.step ?? "1"}
+        value={d[k]}
+        onChange={(e) => set(k, e.target.value as never)}
+      />
     </FieldRow>
   );
 
@@ -99,34 +132,62 @@ export function ContractDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent dir="rtl" className="max-h-[92vh] overflow-y-auto sm:max-w-3xl">
         <DialogHeader className="text-right sm:text-right">
-          <DialogTitle className="font-display text-2xl">{contract ? `تعديل مسودة العقد ${contract.number}` : `عقد عمل جديد — ${employee.name}`}</DialogTitle>
-          <DialogDescription>بنود العقد تُكتب تلقائيًا وفق قانون العمل المصري من البيانات التالية، ويمكنك إضافة بنود خاصة.</DialogDescription>
+          <DialogTitle className="font-display text-2xl">
+            {contract ? `تعديل مسودة العقد ${contract.number}` : `عقد عمل جديد — ${employee.name}`}
+          </DialogTitle>
+          <DialogDescription>
+            بنود العقد تُكتب تلقائيًا وفق قانون العمل المصري من البيانات التالية، ويمكنك إضافة بنود
+            خاصة.
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-4">
           <div className="grid gap-4 sm:grid-cols-3">
             <FieldRow label="نوع العقد">
               <Select value={d.type} onValueChange={(v) => set("type", v as Draft["type"])}>
-                <SelectTrigger aria-label="نوع العقد"><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="نوع العقد">
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent dir="rtl">
                   {Object.entries(CONTRACT_TYPES).map(([k, v]) => (
-                    <SelectItem key={k} value={k}>{v}</SelectItem>
+                    <SelectItem key={k} value={k}>
+                      {v}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </FieldRow>
             <FieldRow label="تاريخ تحرير العقد" htmlFor="ct-date">
-              <Input id="ct-date" type="date" value={d.date} onChange={(e) => set("date", e.target.value)} />
+              <Input
+                id="ct-date"
+                type="date"
+                value={d.date}
+                onChange={(e) => set("date", e.target.value)}
+              />
             </FieldRow>
             <FieldRow label="بداية العمل" htmlFor="ct-start">
-              <Input id="ct-start" type="date" value={d.startDate} onChange={(e) => set("startDate", e.target.value)} />
+              <Input
+                id="ct-start"
+                type="date"
+                value={d.startDate}
+                onChange={(e) => set("startDate", e.target.value)}
+              />
             </FieldRow>
             {d.type === "fixed" && (
               <FieldRow label="نهاية العقد" htmlFor="ct-end">
-                <Input id="ct-end" type="date" value={d.endDate} onChange={(e) => set("endDate", e.target.value)} />
+                <Input
+                  id="ct-end"
+                  type="date"
+                  value={d.endDate}
+                  onChange={(e) => set("endDate", e.target.value)}
+                />
               </FieldRow>
             )}
             <FieldRow label="الوظيفة" htmlFor="ct-job">
-              <Input id="ct-job" value={d.jobTitle} onChange={(e) => set("jobTitle", e.target.value)} />
+              <Input
+                id="ct-job"
+                value={d.jobTitle}
+                onChange={(e) => set("jobTitle", e.target.value)}
+              />
             </FieldRow>
             <FieldRow label="القسم">
               <DeptSelect value={d.department} onChange={(v) => set("department", v)} />
@@ -140,19 +201,31 @@ export function ContractDialog({
             {num("noticeDays", "مهلة الإخطار عند الإنهاء (يوم)")}
           </div>
           <p className="rounded-md bg-muted/60 px-3 py-2 text-sm">
-            إجمالي الأجر الشهري: <b className="num">{egp((Number(d.basicSalary) || 0) + (Number(d.allowances) || 0))}</b> — بعد طباعة العقد
-            وتوقيع الموظف عليه بالقلم، سجّل التوقيع من ملفه ليُحدَّث أجره ووظيفته وقسمه في الأجور تلقائيًا.
+            إجمالي الأجر الشهري:{" "}
+            <b className="num">{egp((Number(d.basicSalary) || 0) + (Number(d.allowances) || 0))}</b>{" "}
+            — بعد طباعة العقد وتوقيع الموظف عليه بالقلم، سجّل التوقيع من ملفه ليُحدَّث أجره ووظيفته
+            وقسمه في الأجور تلقائيًا.
           </p>
           <FieldRow label="بنود خاصة (كل بند في سطر)" htmlFor="ct-extra">
-            <Textarea id="ct-extra" rows={3} value={d.extraClauses} onChange={(e) => set("extraClauses", e.target.value)} placeholder="مثال: يلتزم الطرف الثاني بالعمل بنظام النوبتجيات الليلية بالتناوب." />
+            <Textarea
+              id="ct-extra"
+              rows={3}
+              value={d.extraClauses}
+              onChange={(e) => set("extraClauses", e.target.value)}
+              placeholder="مثال: يلتزم الطرف الثاني بالعمل بنظام النوبتجيات الليلية بالتناوب."
+            />
           </FieldRow>
           {error && <p className="text-sm font-medium text-destructive">{error}</p>}
           <DialogFooter className="gap-2 sm:justify-start">
             <Button type="submit" value="print">
               <Printer /> حفظ وطباعة العقد للتوقيع
             </Button>
-            <Button type="submit" variant="secondary" value="save">حفظ فقط</Button>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>إلغاء</Button>
+            <Button type="submit" variant="secondary" value="save">
+              حفظ فقط
+            </Button>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              إلغاء
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

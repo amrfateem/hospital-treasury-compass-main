@@ -11,7 +11,12 @@ const icu: Actor = { id: "u-icu", name: "مسؤول العناية", role: "icu_
 const lab: Actor = { id: "u-lab", name: "مسؤول المعمل", role: "lab_manager" };
 const ctx = (actor: Actor, now = 1_000): OpCtx => ({ now, today: "2026-11-15", actor });
 
-const invoice = (department: string, description: string, unitPrice: number, date = "2026-11-15") => ({
+const invoice = (
+  department: string,
+  description: string,
+  unitPrice: number,
+  date = "2026-11-15",
+) => ({
   date,
   patientName: "مريض اختبار",
   department,
@@ -24,7 +29,18 @@ function funded(amount = 1000, boxId = MAIN_BOX_ID, date = "2026-11-01"): Hospit
   return runOp(
     emptyDB(),
     "addTransaction",
-    { id: `open-${boxId}`, input: { date, department: "general", kind: "in", description: "رصيد افتتاحي", amount, source: "opening", boxId } },
+    {
+      id: `open-${boxId}`,
+      input: {
+        date,
+        department: "general",
+        kind: "in",
+        description: "رصيد افتتاحي",
+        amount,
+        source: "opening",
+        boxId,
+      },
+    },
     ctx(admin),
   );
 }
@@ -33,9 +49,19 @@ describe("two cash treasuries", () => {
   it("sends ICU receipts to the ICU box and other receipts to main", () => {
     let db = emptyDB();
     db = runOp(db, "openShift", { id: "s-icu", openingFloat: 0 }, ctx(icu));
-    db = runOp(db, "savePatientInvoice", { id: "i-icu", input: invoice("icu", "إقامة عناية", 2500) }, ctx(icu));
+    db = runOp(
+      db,
+      "savePatientInvoice",
+      { id: "i-icu", input: invoice("icu", "إقامة عناية", 2500) },
+      ctx(icu),
+    );
     db = runOp(db, "openShift", { id: "s-lab", openingFloat: 0 }, ctx(lab));
-    db = runOp(db, "savePatientInvoice", { id: "i-lab", input: invoice("lab", "تحليل", 100) }, ctx(lab));
+    db = runOp(
+      db,
+      "savePatientInvoice",
+      { id: "i-lab", input: invoice("lab", "تحليل", 100) },
+      ctx(lab),
+    );
 
     expect(db.patientInvoices.find((i) => i.id === "i-icu")!.boxId).toBe(ICU_BOX_ID);
     expect(db.patientInvoices.find((i) => i.id === "i-lab")!.boxId).toBe(MAIN_BOX_ID);
@@ -47,10 +73,25 @@ describe("two cash treasuries", () => {
     let db = emptyDB();
     db.cashboxes = [...db.cashboxes, { id: "bank-1", name: "بنك مصر", kind: "bank", active: true }];
     db = runOp(db, "openShift", { id: "s-lab", openingFloat: 0 }, ctx(lab));
-    db = runOp(db, "savePatientInvoice", { id: "i-to-icu", input: { ...invoice("lab", "تحليل", 100), boxId: ICU_BOX_ID } }, ctx(lab));
-    db = runOp(db, "savePatientInvoice", { id: "i-to-bank", input: { ...invoice("lab", "تحليل", 100), boxId: "bank-1" } }, ctx(lab));
+    db = runOp(
+      db,
+      "savePatientInvoice",
+      { id: "i-to-icu", input: { ...invoice("lab", "تحليل", 100), boxId: ICU_BOX_ID } },
+      ctx(lab),
+    );
+    db = runOp(
+      db,
+      "savePatientInvoice",
+      { id: "i-to-bank", input: { ...invoice("lab", "تحليل", 100), boxId: "bank-1" } },
+      ctx(lab),
+    );
     db = runOp(db, "openShift", { id: "s-icu", openingFloat: 0 }, ctx(icu));
-    db = runOp(db, "savePatientInvoice", { id: "i-icu-main", input: { ...invoice("icu", "إقامة عناية", 2500), boxId: MAIN_BOX_ID } }, ctx(icu));
+    db = runOp(
+      db,
+      "savePatientInvoice",
+      { id: "i-icu-main", input: { ...invoice("icu", "إقامة عناية", 2500), boxId: MAIN_BOX_ID } },
+      ctx(icu),
+    );
 
     expect(db.patientInvoices.find((i) => i.id === "i-to-icu")!.boxId).toBe(ICU_BOX_ID);
     expect(db.transactions.find((t) => t.ref === "i-to-icu")!.boxId).toBe(ICU_BOX_ID);
@@ -66,8 +107,18 @@ describe("two cash treasuries", () => {
       { id: "variable", name: "تحليل متغير", price: 500, department: "lab", variablePrice: true },
     ];
     let next = runOp(db, "openShift", { id: "s-lab", openingFloat: 0 }, ctx(lab));
-    next = runOp(next, "savePatientInvoice", { id: "i-fixed", input: invoice("lab", "تحليل ثابت", 999) }, ctx(lab));
-    next = runOp(next, "savePatientInvoice", { id: "i-var", input: invoice("lab", "تحليل متغير", 999) }, ctx(lab));
+    next = runOp(
+      next,
+      "savePatientInvoice",
+      { id: "i-fixed", input: invoice("lab", "تحليل ثابت", 999) },
+      ctx(lab),
+    );
+    next = runOp(
+      next,
+      "savePatientInvoice",
+      { id: "i-var", input: invoice("lab", "تحليل متغير", 999) },
+      ctx(lab),
+    );
     expect(next.patientInvoices.find((i) => i.id === "i-fixed")!.items[0]!.unitPrice).toBe(500);
     expect(next.patientInvoices.find((i) => i.id === "i-var")!.items[0]!.unitPrice).toBe(999);
   });
@@ -92,7 +143,15 @@ describe("two cash treasuries", () => {
 
   it("refuses an expense larger than the chosen treasury balance", () => {
     const db = funded(200, ICU_BOX_ID);
-    const own = { date: "2026-11-12", department: "icu", category: "operational", description: "مستلزمات", amount: 250, boxId: ICU_BOX_ID, method: "cash" };
+    const own = {
+      date: "2026-11-12",
+      department: "icu",
+      category: "operational",
+      description: "مستلزمات",
+      amount: 250,
+      boxId: ICU_BOX_ID,
+      method: "cash",
+    };
     expect(() => runOp(db, "addExpense", { id: "e1", input: own }, ctx(finance))).toThrow(/رصيد/);
     const ok = runOp(db, "addExpense", { id: "e2", input: { ...own, amount: 150 } }, ctx(finance));
     expect(boxBalance(ICU_BOX_ID, ok.transactions, ok.transfers)).toBe(50);
@@ -118,18 +177,52 @@ describe("two cash treasuries", () => {
         },
         ctx(admin),
       );
-    db = runOp(db, "addTransaction", { id: "m1", input: { date: "2026-11-02", department: "general", kind: "in", description: "إيراد", amount: 100, source: "manual", boxId: MAIN_BOX_ID } }, ctx(finance));
-    db = runOp(db, "closeCashDay", { id: "dc-main", date: "2026-11-02", boxId: MAIN_BOX_ID, counted: 1100 }, ctx(finance));
+    db = runOp(
+      db,
+      "addTransaction",
+      {
+        id: "m1",
+        input: {
+          date: "2026-11-02",
+          department: "general",
+          kind: "in",
+          description: "إيراد",
+          amount: 100,
+          source: "manual",
+          boxId: MAIN_BOX_ID,
+        },
+      },
+      ctx(finance),
+    );
+    db = runOp(
+      db,
+      "closeCashDay",
+      { id: "dc-main", date: "2026-11-02", boxId: MAIN_BOX_ID, counted: 1100 },
+      ctx(finance),
+    );
     expect(dayReport(db, "2026-11-02", ICU_BOX_ID).closing).toBe(1000);
 
     // ICU is still open on the same day.
-    const icuSpend = { date: "2026-11-02", department: "icu", category: "operational", description: "مستلزمات", amount: 100, boxId: ICU_BOX_ID, method: "cash" };
+    const icuSpend = {
+      date: "2026-11-02",
+      department: "icu",
+      category: "operational",
+      description: "مستلزمات",
+      amount: 100,
+      boxId: ICU_BOX_ID,
+      method: "cash",
+    };
     db = runOp(db, "addExpense", { id: "e-icu", input: icuSpend }, ctx(finance));
     expect(boxBalance(ICU_BOX_ID, db.transactions, db.transfers)).toBe(900);
 
     // A main-treasury entry on that closed day is refused.
     expect(() =>
-      runOp(db, "addExpense", { id: "e-main", input: { ...icuSpend, boxId: MAIN_BOX_ID } }, ctx(finance)),
+      runOp(
+        db,
+        "addExpense",
+        { id: "e-main", input: { ...icuSpend, boxId: MAIN_BOX_ID } },
+        ctx(finance),
+      ),
     ).toThrow(/مقفول/);
   });
 });

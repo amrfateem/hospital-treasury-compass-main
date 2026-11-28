@@ -3,7 +3,17 @@ import { AlarmClock, FileSignature, FilePen, IdCard, Plus, Users } from "lucide-
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { PageHeader, StatCard } from "@/components/hospital/ui";
-import { DeptSelect, EmptyRow, FilterBar, HeadRow, SearchBox, TableCard, Td, Th, matches } from "@/components/hospital/kit";
+import {
+  DeptSelect,
+  EmptyRow,
+  FilterBar,
+  HeadRow,
+  SearchBox,
+  TableCard,
+  Td,
+  Th,
+  matches,
+} from "@/components/hospital/kit";
 import { EmployeeFileDialog } from "@/components/hospital/staff/EmployeeFileDialog";
 import { StaffFileSheet } from "@/components/hospital/staff/StaffFileSheet";
 import { findDepartment } from "@/lib/hospital/constants";
@@ -16,7 +26,10 @@ export const Route = createFileRoute("/_authenticated/staff")({
   head: () => ({
     meta: [
       { title: "شؤون العاملين والعقود | مستشفى الرحمة التخصصي" },
-      { name: "description", content: "ملف كل موظف، صورة بطاقة الرقم القومي، تحرير عقود العمل وطباعتها وتوقيعها." },
+      {
+        name: "description",
+        content: "ملف كل موظف، صورة بطاقة الرقم القومي، تحرير عقود العمل وطباعتها وتوقيعها.",
+      },
       { property: "og:title", content: "شؤون العاملين والعقود | مستشفى الرحمة التخصصي" },
       { property: "og:description", content: "ملفات الموظفين وعقود العمل الموقَّعة والبطاقات." },
       { property: "og:type", content: "website" },
@@ -38,12 +51,16 @@ function StaffPage() {
   const [editing, setEditing] = useState<Employee | "new" | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
 
-  const soon = useMemo(() => new Set(endingSoon(db.contracts, today, 30).map((c) => c.employeeId)), [db.contracts, today]);
+  const soon = useMemo(
+    () => new Set(endingSoon(db.contracts, today, 30).map((c) => c.employeeId)),
+    [db.contracts, today],
+  );
   const rows = useMemo(
     () =>
       db.employees.map((e) => {
         const mine = db.contracts.filter((c) => c.employeeId === e.id);
-        const current = mine.find((c) => c.status === "signed") ?? mine.find((c) => c.status === "draft") ?? null;
+        const current =
+          mine.find((c) => c.status === "signed") ?? mine.find((c) => c.status === "draft") ?? null;
         return { e, current, drafts: mine.filter((c) => c.status === "draft").length };
       }),
     [db.employees, db.contracts],
@@ -93,15 +110,38 @@ function StaffPage() {
       <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="على رأس العمل" value={int(active.length)} icon={Users} tone="primary" />
         <StatCard label="بعقد موقَّع" value={int(signed)} icon={FileSignature} tone="income" />
-        <StatCard label="بدون عقد موقَّع" value={int(active.length - signed)} icon={FilePen} tone="copper" />
-        <StatCard label="عقود تنتهي خلال ٣٠ يومًا" value={int(soon.size)} icon={AlarmClock} tone="expense" hint="جدّدها أو حرر عقدًا جديدًا" />
+        <StatCard
+          label="بدون عقد موقَّع"
+          value={int(active.length - signed)}
+          icon={FilePen}
+          tone="copper"
+        />
+        <StatCard
+          label="عقود تنتهي خلال ٣٠ يومًا"
+          value={int(soon.size)}
+          icon={AlarmClock}
+          tone="expense"
+          hint="جدّدها أو حرر عقدًا جديدًا"
+        />
       </div>
       <FilterBar>
-        <SearchBox value={q} onChange={setQ} placeholder="ابحث بالاسم أو الوظيفة أو الرقم القومي أو التليفون" className="md:max-w-sm" />
+        <SearchBox
+          value={q}
+          onChange={setQ}
+          placeholder="ابحث بالاسم أو الوظيفة أو الرقم القومي أو التليفون"
+          className="md:max-w-sm"
+        />
         <DeptSelect value={dept} onChange={setDept} allowAll className="md:w-56" />
         <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="تصفية الموظفين">
           {chips.map(([k, label, n]) => (
-            <button key={k} type="button" role="tab" aria-selected={filter === k} onClick={() => setFilter(k)} className={cn("chip-filter", filter === k && "chip-filter-active")}>
+            <button
+              key={k}
+              type="button"
+              role="tab"
+              aria-selected={filter === k}
+              onClick={() => setFilter(k)}
+              className={cn("chip-filter", filter === k && "chip-filter-active")}
+            >
               {label} <span className="num opacity-70">{int(n)}</span>
             </button>
           ))}
@@ -124,15 +164,28 @@ function StaffPage() {
               <Td className="font-semibold">{e.name}</Td>
               <Td>
                 {e.jobTitle}
-                <span className="block text-xs text-muted-foreground">{findDepartment(db.departments, e.department).name}</span>
+                <span className="block text-xs text-muted-foreground">
+                  {findDepartment(db.departments, e.department).name}
+                </span>
               </Td>
-              <Td className="num" >{e.nationalId || <span className="text-expense">غير مسجل</span>}</Td>
+              <Td className="num">
+                {e.nationalId || <span className="text-expense">غير مسجل</span>}
+              </Td>
               <Td>{e.hireDate ? dateLabel(e.hireDate) : "—"}</Td>
               <Td>
                 {current ? (
-                  <span className={cn("contract-status", current.status === "signed" ? "contract-status-signed" : "contract-status-draft")}>
+                  <span
+                    className={cn(
+                      "contract-status",
+                      current.status === "signed"
+                        ? "contract-status-signed"
+                        : "contract-status-draft",
+                    )}
+                  >
                     {CONTRACT_STATUS[current.status]}
-                    {current.endDate && current.status === "signed" ? ` حتى ${dateLabel(current.endDate)}` : ""}
+                    {current.endDate && current.status === "signed"
+                      ? ` حتى ${dateLabel(current.endDate)}`
+                      : ""}
                   </span>
                 ) : (
                   <span className="text-xs text-muted-foreground">لا يوجد</span>
@@ -145,7 +198,16 @@ function StaffPage() {
               </Td>
             </tr>
           ))}
-          {!shown.length && <EmptyRow cols={6} text={db.employees.length ? "لا يوجد موظفون بهذا البحث." : "لا توجد ملفات موظفين بعد — أضف أول موظف."} />}
+          {!shown.length && (
+            <EmptyRow
+              cols={6}
+              text={
+                db.employees.length
+                  ? "لا يوجد موظفون بهذا البحث."
+                  : "لا توجد ملفات موظفين بعد — أضف أول موظف."
+              }
+            />
+          )}
         </tbody>
       </TableCard>
 
@@ -155,7 +217,11 @@ function StaffPage() {
         employee={editing === "new" ? null : editing}
         onSaved={(id) => editing === "new" && setOpenId(id)}
       />
-      <StaffFileSheet employee={open} onOpenChange={(o) => !o && setOpenId(null)} onEdit={(e) => setEditing(e)} />
+      <StaffFileSheet
+        employee={open}
+        onOpenChange={(o) => !o && setOpenId(null)}
+        onEdit={(e) => setEditing(e)}
+      />
     </div>
   );
 }

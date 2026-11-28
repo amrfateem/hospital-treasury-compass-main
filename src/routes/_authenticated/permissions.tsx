@@ -1,7 +1,18 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronDown, Eye, EyeOff, FilePlus2, Loader2, PencilLine, RotateCcw, Save, ShieldCheck, UserCog } from "lucide-react";
+import {
+  ChevronDown,
+  Eye,
+  EyeOff,
+  FilePlus2,
+  Loader2,
+  PencilLine,
+  RotateCcw,
+  Save,
+  ShieldCheck,
+  UserCog,
+} from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -52,7 +63,10 @@ function PermissionsPage() {
   const list = useServerFn(listStaff);
   const save = useServerFn(setStaffPermissions);
   const staff = useQuery({ queryKey: ["staff"], queryFn: () => list() });
-  const people = useMemo(() => (staff.data ?? []).filter((u) => u.role && u.role !== "admin"), [staff.data]);
+  const people = useMemo(
+    () => (staff.data ?? []).filter((u) => u.role && u.role !== "admin"),
+    [staff.data],
+  );
   const [selected, setSelected] = useState<string | null>(null);
   const current = people.find((u) => u.id === selected) ?? people[0] ?? null;
 
@@ -132,14 +146,24 @@ function PermissionsPage() {
   );
 }
 
-function Matrix({ user, onSave }: { user: StaffRow; onSave: (p: Permissions | null) => Promise<void> }) {
+function Matrix({
+  user,
+  onSave,
+}: {
+  user: StaffRow;
+  onSave: (p: Permissions | null) => Promise<void>;
+}) {
   const defaults = ROLE_DEFAULTS[user.role!];
-  const [perms, setPerms] = useState<Record<GrantableSection, PermLevel>>({ ...defaults, ...(user.permissions ?? {}) });
+  const [perms, setPerms] = useState<Record<GrantableSection, PermLevel>>({
+    ...defaults,
+    ...(user.permissions ?? {}),
+  });
   const [busy, setBusy] = useState(false);
   useEffect(() => setPerms({ ...defaults, ...(user.permissions ?? {}) }), [user, defaults]);
   const groups = useMemo(() => [...new Set(SECTIONS.map((s) => s.group))], []);
   const isDefault = SECTIONS.every((s) => perms[s.key] === defaults[s.key]);
-  const setAll = (level: PermLevel) => setPerms(Object.fromEntries(SECTIONS.map((s) => [s.key, level])) as typeof perms);
+  const setAll = (level: PermLevel) =>
+    setPerms(Object.fromEntries(SECTIONS.map((s) => [s.key, level])) as typeof perms);
 
   async function submit() {
     setBusy(true);
@@ -155,7 +179,8 @@ function Matrix({ user, onSave }: { user: StaffRow; onSave: (p: Permissions | nu
             <ShieldCheck className="size-5 text-primary" /> {user.fullName}
           </h2>
           <p className="text-sm text-muted-foreground">
-            الدور: {ROLE_LABELS[user.role!]} — {isDefault ? "يستخدم صلاحيات الدور الافتراضية" : "صلاحيات مخصصة"}
+            الدور: {ROLE_LABELS[user.role!]} —{" "}
+            {isDefault ? "يستخدم صلاحيات الدور الافتراضية" : "صلاحيات مخصصة"}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -182,45 +207,55 @@ function Matrix({ user, onSave }: { user: StaffRow; onSave: (p: Permissions | nu
               {SECTIONS.filter((s) => s.group === g).map((s) => {
                 const approvalsLocked = s.key === "approvals" && user.role !== "finance";
                 return (
-                <li key={s.key} className="px-3 py-2.5">
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <p className="text-sm font-medium">{s.label}</p>
-                    {perms[s.key] !== defaults[s.key] && (
-                      <p className="text-[10px] text-muted-foreground">الافتراضي للدور: {PERM_LABELS[defaults[s.key]]}</p>
-                    )}
-                    {approvalsLocked && (
-                      <p className="text-[10px] text-copper">الاعتماد للمدير المالي فقط — يمكن لهذا الموظف متابعة الطلبات عرضًا فقط.</p>
-                    )}
-                  </div>
-                  <div className="inline-flex shrink-0 rounded-lg border bg-muted p-0.5" role="radiogroup" aria-label={s.label}>
-                    {LEVELS.filter(({ level }) => !approvalsLocked || level === "none" || level === "view").map(({ level, icon: Icon }) => (
-                      <button
-                        key={level}
-                        type="button"
-                        role="radio"
-                        aria-checked={perms[s.key] === level}
-                        onClick={() => setPerms({ ...perms, [s.key]: level })}
-                        className={cn(
-                          "flex items-center gap-1 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors",
-                          perms[s.key] === level
-                            ? level === "edit"
-                              ? "bg-primary text-primary-foreground"
-                              : level === "add"
-                                ? "bg-primary/15 text-primary"
-                                : level === "view"
-                                ? "bg-card text-foreground shadow-sm"
-                                : "bg-destructive/10 text-destructive"
-                            : "text-muted-foreground hover:text-foreground",
+                  <li key={s.key} className="px-3 py-2.5">
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <p className="text-sm font-medium">{s.label}</p>
+                        {perms[s.key] !== defaults[s.key] && (
+                          <p className="text-[10px] text-muted-foreground">
+                            الافتراضي للدور: {PERM_LABELS[defaults[s.key]]}
+                          </p>
                         )}
+                        {approvalsLocked && (
+                          <p className="text-[10px] text-copper">
+                            الاعتماد للمدير المالي فقط — يمكن لهذا الموظف متابعة الطلبات عرضًا فقط.
+                          </p>
+                        )}
+                      </div>
+                      <div
+                        className="inline-flex shrink-0 rounded-lg border bg-muted p-0.5"
+                        role="radiogroup"
+                        aria-label={s.label}
                       >
-                        <Icon className="size-3.5" /> {PERM_LABELS[level]}
-                      </button>
-                    ))}
-                  </div>
-                  </div>
-                  <AllowsList section={s.key} level={perms[s.key]} />
-                </li>
+                        {LEVELS.filter(
+                          ({ level }) => !approvalsLocked || level === "none" || level === "view",
+                        ).map(({ level, icon: Icon }) => (
+                          <button
+                            key={level}
+                            type="button"
+                            role="radio"
+                            aria-checked={perms[s.key] === level}
+                            onClick={() => setPerms({ ...perms, [s.key]: level })}
+                            className={cn(
+                              "flex items-center gap-1 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors",
+                              perms[s.key] === level
+                                ? level === "edit"
+                                  ? "bg-primary text-primary-foreground"
+                                  : level === "add"
+                                    ? "bg-primary/15 text-primary"
+                                    : level === "view"
+                                      ? "bg-card text-foreground shadow-sm"
+                                      : "bg-destructive/10 text-destructive"
+                                : "text-muted-foreground hover:text-foreground",
+                            )}
+                          >
+                            <Icon className="size-3.5" /> {PERM_LABELS[level]}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <AllowsList section={s.key} level={perms[s.key]} />
+                  </li>
                 );
               })}
             </ul>
@@ -228,7 +263,8 @@ function Matrix({ user, onSave }: { user: StaffRow; onSave: (p: Permissions | nu
         ))}
       </div>
       <p className="mt-4 text-[11px] text-muted-foreground">
-        مدير المستشفى له كل الصلاحيات دائمًا، وتصفير النظام واستعادة النسخ الاحتياطية وتحديد الصلاحيات له وحده.
+        مدير المستشفى له كل الصلاحيات دائمًا، وتصفير النظام واستعادة النسخ الاحتياطية وتحديد
+        الصلاحيات له وحده.
       </p>
     </section>
   );
@@ -247,7 +283,8 @@ function AllowsList({ section, level }: { section: GrantableSection; level: Perm
   return (
     <details className="group mt-1.5">
       <summary className="flex cursor-pointer list-none items-center gap-1 text-[11px] text-primary">
-        <ChevronDown className="size-3 transition-transform group-open:rotate-180" /> ما يسمح به ({items.length})
+        <ChevronDown className="size-3 transition-transform group-open:rotate-180" /> ما يسمح به (
+        {items.length})
       </summary>
       <ul className="mt-1.5 flex flex-wrap gap-1">
         {items.map((t) => (

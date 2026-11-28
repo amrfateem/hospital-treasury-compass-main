@@ -25,7 +25,9 @@ function fixture(): HospitalDB {
     inv("a", "2026-11-05"),
     inv("b", "2026-11-05"),
     inv("c", "2026-11-06", { department: "er" }),
-    inv("d", "2026-11-07", { credit: { accountId: "pt-p1", amount: 100 } as PatientInvoice["credit"] }),
+    inv("d", "2026-11-07", {
+      credit: { accountId: "pt-p1", amount: 100 } as PatientInvoice["credit"],
+    }),
     inv("e", "2026-10-31"),
   );
   return db;
@@ -33,7 +35,11 @@ function fixture(): HospitalDB {
 
 describe("receipts register", () => {
   it("groups by day with the day total, and keeps only the chosen period", () => {
-    const r = receiptsRegister(fixture(), { period: "2026-11", desk: "all", show: "all", query: "" }, "2026-11-07");
+    const r = receiptsRegister(
+      fixture(),
+      { period: "2026-11", desk: "all", show: "all", query: "" },
+      "2026-11-07",
+    );
     expect(r.days.map((d) => d.date)).toEqual(["2026-11-07", "2026-11-06", "2026-11-05"]);
     expect(r.days[2]!.items.length).toBe(2);
     expect(r.days[2]!.total).toBe(200);
@@ -44,7 +50,11 @@ describe("receipts register", () => {
   });
 
   it("counts the desk cards over the whole period, before the desk and search filters", () => {
-    const r = receiptsRegister(fixture(), { period: "2026-11", desk: "er", show: "all", query: "" }, "2026-11-07");
+    const r = receiptsRegister(
+      fixture(),
+      { period: "2026-11", desk: "er", show: "all", query: "" },
+      "2026-11-07",
+    );
     expect(r.days.flatMap((d) => d.items).map((x) => x.inv.id)).toEqual(["c"]);
     expect(r.deskStats["lab"]).toEqual({ count: 3, total: 300, today: 100 });
     expect(r.deskStats["er"]).toEqual({ count: 1, total: 100, today: 0 });
@@ -52,10 +62,18 @@ describe("receipts register", () => {
 
   it("filters the unpaid remainder and searches the service lines", () => {
     const db = fixture();
-    const rest = receiptsRegister(db, { period: "2026-11", desk: "all", show: "rest", query: "" }, "2026-11-07");
+    const rest = receiptsRegister(
+      db,
+      { period: "2026-11", desk: "all", show: "rest", query: "" },
+      "2026-11-07",
+    );
     expect(rest.days.flatMap((d) => d.items).map((x) => x.inv.id)).toEqual(["d"]);
     expect(rest.totals.rest).toBe(100);
-    const search = receiptsRegister(db, { period: "2026-11", desk: "all", show: "all", query: "خدمة c" }, "2026-11-07");
+    const search = receiptsRegister(
+      db,
+      { period: "2026-11", desk: "all", show: "all", query: "خدمة c" },
+      "2026-11-07",
+    );
     expect(search.days.flatMap((d) => d.items).map((x) => x.inv.id)).toEqual(["c"]);
   });
 });

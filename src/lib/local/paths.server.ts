@@ -2,7 +2,15 @@
  * Where the live data and its backup copies live. Shared by the database, backups and recovery
  * so each of them looks in the same places.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, copyFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  copyFileSync,
+  writeFileSync,
+} from "node:fs";
 import { isAbsolute, join, parse, resolve } from "node:path";
 
 /** Where the live data lives. Overridden by the Tauri shell/service. */
@@ -86,7 +94,8 @@ export function backupDestinations(): Destination[] {
   const out: Destination[] = [{ kind: "usb", dir: resolve(dataDir(), "..", "Backups") }];
   const host = process.env["ALRAHMA_BACKUP_DIR"];
   if (host) out.push({ kind: "host", dir: resolve(host) });
-  for (const d of readBackupConfig().extraDirs) if (isAbsolute(d)) out.push({ kind: "extra", dir: resolve(d) });
+  for (const d of readBackupConfig().extraDirs)
+    if (isAbsolute(d)) out.push({ kind: "extra", dir: resolve(d) });
   const seen = new Set<string>();
   return out.filter((d) => {
     const k = d.dir.toLowerCase();

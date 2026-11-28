@@ -67,7 +67,8 @@ export const applyHospitalOp = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<OpResponse> => {
     const me = context.me as Me;
     const { licenseStatus } = await import("@/lib/license/license.server");
-    if (!licenseStatus().active) throw new Error("النسخة غير مفعّلة — أدخل رقم التفعيل من شاشة البرنامج.");
+    if (!licenseStatus().active)
+      throw new Error("النسخة غير مفعّلة — أدخل رقم التفعيل من شاشة البرنامج.");
     // The server's own date decides fiscal and daily locks; a client clock must not.
     const today = isoDate(new Date());
     const s = await state();

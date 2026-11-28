@@ -22,7 +22,10 @@ export const Route = createFileRoute("/api/file/$id")({
           owner_kind: "employee" | "patient";
           file_name: string;
           mime_type: string;
-        }>("SELECT path, owner_kind, file_name, mime_type FROM stored_files WHERE id = ?", params.id);
+        }>(
+          "SELECT path, owner_kind, file_name, mime_type FROM stored_files WHERE id = ?",
+          params.id,
+        );
         if (!row) return new Response("Not found", { status: 404 });
         const section: Section = row.owner_kind === "employee" ? "hr" : "patients";
         if (!can(me, section, "view")) return new Response("Forbidden", { status: 403 });

@@ -1,9 +1,25 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ArrowDownLeft, ArrowUpRight, FileDown, HandCoins, Pencil, Plus, Scale, Trash2 } from "lucide-react";
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  FileDown,
+  HandCoins,
+  Pencil,
+  Plus,
+  Scale,
+  Trash2,
+} from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Checkbox } from "@/components/ui/checkbox";
-import { BoxSelect, DeptSelect, matches, Pager, SearchBox, withPrintDocument } from "@/components/hospital/kit";
+import {
+  BoxSelect,
+  DeptSelect,
+  matches,
+  Pager,
+  SearchBox,
+  withPrintDocument,
+} from "@/components/hospital/kit";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -102,14 +118,19 @@ function TreasuryPage() {
   const totalOut = ledger?.totalOut ?? 0;
 
   const closing = opening + totalIn - totalOut;
-  const scopeName =
-    scope === "all" ? "" : ` — ${boxName(scope)}`;
+  const scopeName = scope === "all" ? "" : ` — ${boxName(scope)}`;
   const docScope = `${period === "all" ? "كل الفترات" : `شهر ${monthLabel(period)}`} — ${dept === "all" ? "جميع الأقسام" : findDepartment(db.departments, dept).name}${scopeName}`;
 
   async function handleExport() {
     const total = ledger?.total ?? 0;
     // A whole month is ~2,000 rows and the PDF renderer needs a while; ask before freezing the page.
-    if (total > 1000 && !window.confirm(`الدفتر فيه ${int(total)} حركة — تجهيز ملف PDF قد يستغرق دقيقة أو أكثر. هل تريد المتابعة؟`)) return;
+    if (
+      total > 1000 &&
+      !window.confirm(
+        `الدفتر فيه ${int(total)} حركة — تجهيز ملف PDF قد يستغرق دقيقة أو أكثر. هل تريد المتابعة؟`,
+      )
+    )
+      return;
     setExporting(true);
     const loading = toast.loading(`جارٍ تجهيز ${int(total)} حركة…`);
     try {
@@ -117,7 +138,9 @@ function TreasuryPage() {
       const chunk = 5000;
       const all: LedgerRow[] = [];
       for (let page = 0; ; page++) {
-        const res = await getTreasury({ data: { period, dept, kind, query, scope, page, perPage: chunk } });
+        const res = await getTreasury({
+          data: { period, dept, kind, query, scope, page, perPage: chunk },
+        });
         all.push(...(res.rows as LedgerRow[]));
         if (page + 1 >= res.pages) break;
       }
@@ -129,10 +152,13 @@ function TreasuryPage() {
         setPdfFirst(i === 0);
         setPdfFinal(i + perRun >= all.length);
         await new Promise((r) => requestAnimationFrame(r));
-        await withPrintDocument(async () => {
-          if (!docRef.current) throw new Error("document not mounted");
-          await batch.add(docRef.current);
-        }, () => !!docRef.current);
+        await withPrintDocument(
+          async () => {
+            if (!docRef.current) throw new Error("document not mounted");
+            await batch.add(docRef.current);
+          },
+          () => !!docRef.current,
+        );
         if (i + perRun >= all.length) break;
       }
       batch.save(`حركة-الخزينة-${period}.pdf`);
@@ -346,7 +372,12 @@ function TreasuryPage() {
             </tbody>
           </table>
         </div>
-        <Pager page={ledger?.page ?? 0} pages={ledger?.pages ?? 1} total={ledger?.total ?? 0} setPage={setPageIndex} />
+        <Pager
+          page={ledger?.page ?? 0}
+          pages={ledger?.pages ?? 1}
+          total={ledger?.total ?? 0}
+          setPage={setPageIndex}
+        />
       </div>
 
       <TransactionDialog
@@ -391,7 +422,9 @@ function TreasuryPage() {
               <tr key={t.id} data-pdf-break>
                 <td>{dateLabel(t.date)}</td>
                 <td dir="ltr">{t.receiptId}</td>
-                <td>{t.transfer ? "تحويل خزائن" : findDepartment(db.departments, t.department).name}</td>
+                <td>
+                  {t.transfer ? "تحويل خزائن" : findDepartment(db.departments, t.department).name}
+                </td>
                 <td>{t.kind === "in" ? "إيراد" : "مصروف"}</td>
                 <td className="text-start">{t.description}</td>
                 <td>{t.kind === "in" ? money(t.amount) : "—"}</td>
@@ -492,7 +525,13 @@ function FundDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: b
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="fund-date">التاريخ</Label>
-            <Input id="fund-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+            <Input
+              id="fund-date"
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              required
+            />
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="fund-amount">المبلغ (ج.م)</Label>
@@ -510,7 +549,12 @@ function FundDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: b
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="fund-note">ملاحظات (اختياري)</Label>
-            <Input id="fund-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="مثال: تمويل تشغيل العناية" />
+            <Input
+              id="fund-note"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="مثال: تمويل تشغيل العناية"
+            />
           </div>
           {error && <p className="text-sm font-semibold text-destructive">{error}</p>}
           <DialogFooter className="gap-2">
@@ -577,7 +621,15 @@ function TransactionDialog({
     const fx = foreign ? { currency, amount: value, rate: Number(rate) } : undefined;
     const egpValue = fx ? toEgp(value, fx.rate) : value;
     if (tx) {
-      updateTransaction(tx.id, { date, department, kind, description: desc, amount: egpValue, boxId, ...(fx ? { fx } : {}) });
+      updateTransaction(tx.id, {
+        date,
+        department,
+        kind,
+        description: desc,
+        amount: egpValue,
+        boxId,
+        ...(fx ? { fx } : {}),
+      });
       toast.success("تم تعديل القيد.");
     } else {
       addTransaction({
@@ -677,24 +729,45 @@ function TransactionDialog({
             <div className="grid grid-cols-2 gap-2">
               <div className="grid gap-1.5">
                 <Label>العملة</Label>
-                <Select value={currency} onValueChange={(v) => { setCurrency(v); setRate(String(currencies.find((c) => c.code === v)?.rate || "")); }}>
-                  <SelectTrigger aria-label="العملة"><SelectValue /></SelectTrigger>
+                <Select
+                  value={currency}
+                  onValueChange={(v) => {
+                    setCurrency(v);
+                    setRate(String(currencies.find((c) => c.code === v)?.rate || ""));
+                  }}
+                >
+                  <SelectTrigger aria-label="العملة">
+                    <SelectValue />
+                  </SelectTrigger>
                   <SelectContent dir="rtl">
                     <SelectItem value="EGP">جنيه مصري</SelectItem>
-                    {currencies.map((c) => <SelectItem key={c.code} value={c.code}>{c.name} ({c.code})</SelectItem>)}
+                    {currencies.map((c) => (
+                      <SelectItem key={c.code} value={c.code}>
+                        {c.name} ({c.code})
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
               {foreign && (
                 <div className="grid gap-1.5">
                   <Label htmlFor="tx-rate">سعر الصرف (ج.م لكل {currency})</Label>
-                  <Input id="tx-rate" type="number" min="0" step="0.0001" value={rate} onChange={(e) => setRate(e.target.value)} />
+                  <Input
+                    id="tx-rate"
+                    type="number"
+                    min="0"
+                    step="0.0001"
+                    value={rate}
+                    onChange={(e) => setRate(e.target.value)}
+                  />
                 </div>
               )}
             </div>
           )}
           {foreign && Number(amount) > 0 && Number(rate) > 0 && (
-            <p className="-mt-2 text-xs text-muted-foreground">يعادل {egp(toEgp(Number(amount), Number(rate)))} — يُسجَّل بالجنيه في الحسابات.</p>
+            <p className="-mt-2 text-xs text-muted-foreground">
+              يعادل {egp(toEgp(Number(amount), Number(rate)))} — يُسجَّل بالجنيه في الحسابات.
+            </p>
           )}
           <div className="grid gap-1.5">
             <Label htmlFor="tx-amount">المبلغ ({foreign ? currency : "ج.م"})</Label>

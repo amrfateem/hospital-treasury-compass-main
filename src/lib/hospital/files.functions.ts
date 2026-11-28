@@ -14,7 +14,11 @@ export type { StoredFile };
 const MAX_BYTES = 15 * 1024 * 1024;
 const MIME = ["application/pdf", "image/jpeg", "image/png", "image/webp"] as const;
 const OwnerKind = z.enum(["employee", "patient"]);
-const safeId = z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/);
+const safeId = z
+  .string()
+  .min(1)
+  .max(64)
+  .regex(/^[A-Za-z0-9_-]+$/);
 
 export const createFileUpload = createServerFn({ method: "POST" })
   .middleware([requireAuth])

@@ -25,12 +25,14 @@ export interface PettyLedger {
 
 export function pettyLedger(db: HospitalDB, f: PettyFilter): PettyLedger {
   const all = db.transactions.filter((t) => t.source === "petty" && t.kind === "out");
-  const inPeriod = (f.period === "all" ? all : all.filter((t) => t.date.startsWith(f.period))).filter((t) =>
-    matches(f.query, t.description, t.receiptId, t.paidTo, t.by),
-  );
+  const inPeriod = (
+    f.period === "all" ? all : all.filter((t) => t.date.startsWith(f.period))
+  ).filter((t) => matches(f.query, t.description, t.receiptId, t.paidTo, t.by));
   // The year-to-date figure always describes a year: "all periods" falls back to the current one.
   const year = (f.period === "all" ? f.currentPeriod : f.period).slice(0, 4);
-  const rows = [...inPeriod].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
+  const rows = [...inPeriod].sort(
+    (a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt,
+  );
   return {
     rows,
     spent: inPeriod.reduce((s, t) => s + t.amount, 0),

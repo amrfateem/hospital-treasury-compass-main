@@ -56,7 +56,12 @@ import {
   type DoctorShareMode,
   type DoctorShareRule,
 } from "@/lib/hospital/finance";
-import { getDoctorAccount, getDoctorDay, getDoctorDues, getDoctorStatement } from "@/lib/hospital/doctors.functions";
+import {
+  getDoctorAccount,
+  getDoctorDay,
+  getDoctorDues,
+  getDoctorStatement,
+} from "@/lib/hospital/doctors.functions";
 import {
   Select,
   SelectContent,
@@ -173,7 +178,13 @@ function DoctorsPage() {
           tone="primary"
           hint="ج.م"
         />
-        <StatCard label="تم صرفه" value={money(totals.paid)} icon={Wallet} tone="income" hint="ج.م" />
+        <StatCard
+          label="تم صرفه"
+          value={money(totals.paid)}
+          icon={Wallet}
+          tone="income"
+          hint="ج.م"
+        />
         <StatCard
           label="متأخرات شهور سابقة"
           value={money(totals.arrears)}
@@ -242,13 +253,16 @@ function DoctorsPage() {
                 <ul className="space-y-0.5">
                   <li className="flex justify-between gap-3">
                     <span className="text-muted-foreground">
-                      الكشف {d.consultPercent}%{(d.percentOn ?? "consult") === "all" ? " (كل الخدمات)" : ""}
+                      الكشف {d.consultPercent}%
+                      {(d.percentOn ?? "consult") === "all" ? " (كل الخدمات)" : ""}
                     </span>
                     <span className="num">{money(dues.consult)}</span>
                   </li>
                   <li className="flex justify-between gap-3">
                     <span className="text-muted-foreground">التدخلات</span>
-                    <span className="num font-semibold text-primary">{money(dues.interventions)}</span>
+                    <span className="num font-semibold text-primary">
+                      {money(dues.interventions)}
+                    </span>
                   </li>
                   {!!(dues.surgery || dues.supervision) && (
                     <li className="flex justify-between gap-3">
@@ -272,7 +286,12 @@ function DoctorsPage() {
               <Td num className="text-income">
                 {money(dues.paid)}
               </Td>
-              <Td num className={account.arrears > 0.004 ? "font-semibold text-copper" : "text-muted-foreground"}>
+              <Td
+                num
+                className={
+                  account.arrears > 0.004 ? "font-semibold text-copper" : "text-muted-foreground"
+                }
+              >
                 {money(account.arrears)}
                 {account.oldestUnpaid && account.oldestUnpaid < period && (
                   <p className="text-[10px]">من {monthLabel(account.oldestUnpaid)}</p>
@@ -380,13 +399,19 @@ function DoctorsPage() {
       <div className="mt-8 mb-3 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 font-bold">
-            <HeartPulse className="size-4 text-primary" /> سجل حق الأطباء من الإيصالات — {monthLabel(period)}
+            <HeartPulse className="size-4 text-primary" /> سجل حق الأطباء من الإيصالات —{" "}
+            {monthLabel(period)}
           </h2>
           <p className="text-xs text-muted-foreground">
             كل خدمة اتحسب منها فلوس لطبيب: الكشف، التدخلات (رسم قلب، خياطة...)، العمليات والإشراف.
           </p>
         </div>
-        <SearchBox value={logQuery} onChange={setLogQuery} placeholder="طبيب، مريض، خدمة أو رقم إيصال" className="md:w-80" />
+        <SearchBox
+          value={logQuery}
+          onChange={setLogQuery}
+          placeholder="طبيب، مريض، خدمة أو رقم إيصال"
+          className="md:w-80"
+        />
       </div>
       <TableCard minWidth={860}>
         <thead>
@@ -426,11 +451,7 @@ function DoctorsPage() {
 
       <DoctorDialog value={editing} onClose={() => setEditing(null)} />
       <PayDialog doctor={paying} period={period} onClose={() => setPaying(null)} />
-      <StatementDialog
-        doctor={statementOf}
-        period={period}
-        onClose={() => setStatementOf(null)}
-      />
+      <StatementDialog doctor={statementOf} period={period} onClose={() => setStatementOf(null)} />
 
       <OfficialDocument
         ref={pdf.ref}
@@ -486,8 +507,13 @@ function DoctorsPage() {
 
 /** How a share line was priced, in words. */
 function ruleLabel(rule: DoctorShareRule, source: "doctor" | "service" | "general") {
-  const how = rule.mode === "percent" ? `${rule.value}٪ من السعر` : `${money(rule.value)} ج.م لكل مرة`;
-  return source === "general" ? `نسبة الطبيب ${how}` : source === "doctor" ? `سعر خاص بالطبيب: ${how}` : `حق الخدمة: ${how}`;
+  const how =
+    rule.mode === "percent" ? `${rule.value}٪ من السعر` : `${money(rule.value)} ج.م لكل مرة`;
+  return source === "general"
+    ? `نسبة الطبيب ${how}`
+    : source === "doctor"
+      ? `سعر خاص بالطبيب: ${how}`
+      : `حق الخدمة: ${how}`;
 }
 
 /** Where a doctor's money shows up in the system, step by step. */
@@ -515,13 +541,19 @@ function DailyShares() {
             <HandCoins className="size-5 text-primary" /> حق الأطباء النهارده — يتصرف آخر الوردية
           </h2>
           <p className="text-xs text-muted-foreground">
-            حق كل طبيب من الكشف والتدخلات (رسم قلب، خياطة...) في إيصالات اليوم. المحاسب يصرفه من الخزينة قبل ما يقفل ورديته،
-            واللي ما اتصرفش يفضل ظاهر هنا في الأيام اللي بعدها.
+            حق كل طبيب من الكشف والتدخلات (رسم قلب، خياطة...) في إيصالات اليوم. المحاسب يصرفه من
+            الخزينة قبل ما يقفل ورديته، واللي ما اتصرفش يفضل ظاهر هنا في الأيام اللي بعدها.
           </p>
         </div>
         <div className="flex items-end gap-3">
           <FieldRow label="اليوم" htmlFor="dd-day">
-            <Input id="dd-day" type="date" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} className="w-44" />
+            <Input
+              id="dd-day"
+              type="date"
+              value={day}
+              onChange={(e) => e.target.value && setDay(e.target.value)}
+              className="w-44"
+            />
           </FieldRow>
           <div className="text-left">
             <p className="text-xs text-muted-foreground">المطلوب صرفه</p>
@@ -547,14 +579,27 @@ function DailyShares() {
               <Td className="font-semibold">د. {d.name}</Td>
               <Td num>{int(x.receipts)}</Td>
               <Td num>{money(x.today)}</Td>
-              <Td num className={x.earlier > 0.004 ? "font-semibold text-copper" : "text-muted-foreground"}>
+              <Td
+                num
+                className={
+                  x.earlier > 0.004 ? "font-semibold text-copper" : "text-muted-foreground"
+                }
+              >
                 {money(x.earlier)}
               </Td>
-              <Td num className="text-income">{money(x.paidToday)}</Td>
-              <Td num className="font-bold text-expense">{money(x.due)}</Td>
+              <Td num className="text-income">
+                {money(x.paidToday)}
+              </Td>
+              <Td num className="font-bold text-expense">
+                {money(x.due)}
+              </Td>
               <Td>
                 {canPay && x.due > 0.004 ? (
-                  <Button size="sm" onClick={() => setPaying({ doctor: d, due: x.due })} aria-label={`صرف حق اليوم لـ ${d.name}`}>
+                  <Button
+                    size="sm"
+                    onClick={() => setPaying({ doctor: d, due: x.due })}
+                    aria-label={`صرف حق اليوم لـ ${d.name}`}
+                  >
                     <HandCoins /> صرف حق اليوم
                   </Button>
                 ) : x.due <= 0.004 ? (
@@ -567,7 +612,9 @@ function DailyShares() {
         </tbody>
       </TableCard>
       {!canPay && rows.some((r) => r.day.due > 0.004) && (
-        <p className="mt-3 text-xs text-muted-foreground">الصرف للمحاسب أو المدير المالي أو المدير.</p>
+        <p className="mt-3 text-xs text-muted-foreground">
+          الصرف للمحاسب أو المدير المالي أو المدير.
+        </p>
       )}
       <DailyPayDialog value={paying} day={day} onClose={() => setPaying(null)} />
     </section>
@@ -596,7 +643,16 @@ function DailyPayDialog({
     e.preventDefault();
     if (!value) return;
     const v = Number(amount);
-    if (payDoctorDaily({ doctorId: value.doctor.id, period: day.slice(0, 7), date: day, amount: v, boxId, note })) {
+    if (
+      payDoctorDaily({
+        doctorId: value.doctor.id,
+        period: day.slice(0, 7),
+        date: day,
+        amount: v,
+        boxId,
+        note,
+      })
+    ) {
       toast.success(`تم صرف ${egp(v)} لـ د. ${value.doctor.name} عن يوم ${dateLabel(day)}.`);
       onClose();
     }
@@ -605,14 +661,25 @@ function DailyPayDialog({
     <Dialog open={!!value} onOpenChange={(o) => !o && onClose()}>
       <DialogContent dir="rtl" className="sm:max-w-md">
         <DialogHeader className="text-right sm:text-right">
-          <DialogTitle className="font-display text-2xl">صرف حق د. {value?.doctor.name}</DialogTitle>
+          <DialogTitle className="font-display text-2xl">
+            صرف حق د. {value?.doctor.name}
+          </DialogTitle>
           <DialogDescription>
-            عن يوم {dateLabel(day)} — المطلوب {egp(value?.due ?? 0)}. يتخصم من الخزينة ويظهر في ورديتك.
+            عن يوم {dateLabel(day)} — المطلوب {egp(value?.due ?? 0)}. يتخصم من الخزينة ويظهر في
+            ورديتك.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-4">
           <FieldRow label="المبلغ (ج.م)" htmlFor="dd-amount">
-            <Input id="dd-amount" type="number" min="0" step="0.01" max={value?.due} value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <Input
+              id="dd-amount"
+              type="number"
+              min="0"
+              step="0.01"
+              max={value?.due}
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+            />
           </FieldRow>
           <FieldRow label="من خزينة">
             <BoxSelect value={boxId} onChange={setBoxId} />
@@ -634,10 +701,22 @@ function DailyPayDialog({
 
 function WhereMoneyShows() {
   const steps: [string, string][] = [
-    ["١. الإيصال", "الخدمة اللي ليها حق طبيب (رسم قلب، خياطة...) ما تتحفظش إلا لما يتحدد الطبيب اللي طلبها أو عملها."],
-    ["٢. هنا في كشف الطبيب", "حقه يتسجل في نفس اليوم، سطر سطر بالإيصال والمريض والخدمة — زر «كشف» أو السجل تحت."],
-    ["٣. الصرف آخر الوردية", "المحاسب يصرف حق كل طبيب من «حق الأطباء النهارده» فوق. اللي ما اتصرفش يفضل ظاهر في الأيام اللي بعدها، ولو عدّى الشهر ينتقل «متأخرات»."],
-    ["٤. القوائم المالية", "يظهر كمصروف «أتعاب الأطباء» يوم الإيصال، وكالتزام «مستحقات الأطباء» باسم كل طبيب في الميزانية لحد الصرف، والصرف نفسه يتخصم من الخزينة والوردية."],
+    [
+      "١. الإيصال",
+      "الخدمة اللي ليها حق طبيب (رسم قلب، خياطة...) ما تتحفظش إلا لما يتحدد الطبيب اللي طلبها أو عملها.",
+    ],
+    [
+      "٢. هنا في كشف الطبيب",
+      "حقه يتسجل في نفس اليوم، سطر سطر بالإيصال والمريض والخدمة — زر «كشف» أو السجل تحت.",
+    ],
+    [
+      "٣. الصرف آخر الوردية",
+      "المحاسب يصرف حق كل طبيب من «حق الأطباء النهارده» فوق. اللي ما اتصرفش يفضل ظاهر في الأيام اللي بعدها، ولو عدّى الشهر ينتقل «متأخرات».",
+    ],
+    [
+      "٤. القوائم المالية",
+      "يظهر كمصروف «أتعاب الأطباء» يوم الإيصال، وكالتزام «مستحقات الأطباء» باسم كل طبيب في الميزانية لحد الصرف، والصرف نفسه يتخصم من الخزينة والوردية.",
+    ],
   ];
   return (
     <details className="mb-6 rounded-xl border bg-card p-4 text-sm">
@@ -676,12 +755,15 @@ function DoctorDialog({ value, onClose }: { value: Doctor | "new" | null; onClos
   const num = (k: keyof Doctor) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setD({ ...d, [k]: Math.max(0, Number(e.target.value) || 0) });
   const shares = d.serviceShares ?? [];
-  const setShares = (next: NonNullable<Doctor["serviceShares"]>) => setD({ ...d, serviceShares: next });
+  const setShares = (next: NonNullable<Doctor["serviceShares"]>) =>
+    setD({ ...d, serviceShares: next });
   const services = [...db.lists.services].sort((a, b) => a.name.localeCompare(b.name, "ar"));
   const svcLabel = (id: string) => {
     const s = db.lists.services.find((x) => x.id === id);
     if (!s) return "خدمة محذوفة";
-    return s.department ? `${s.name} — ${findDepartment(db.departments, s.department).name}` : `${s.name} — عامة`;
+    return s.department
+      ? `${s.name} — ${findDepartment(db.departments, s.department).name}`
+      : `${s.name} — عامة`;
   };
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -717,10 +799,18 @@ function DoctorDialog({ value, onClose }: { value: Doctor | "new" | null; onClos
         <form onSubmit={submit} className="grid gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <FieldRow label="اسم الطبيب" htmlFor="dr-name">
-              <Input id="dr-name" value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} />
+              <Input
+                id="dr-name"
+                value={d.name}
+                onChange={(e) => setD({ ...d, name: e.target.value })}
+              />
             </FieldRow>
             <FieldRow label="التخصص" htmlFor="dr-spec">
-              <Input id="dr-spec" value={d.specialty} onChange={(e) => setD({ ...d, specialty: e.target.value })} />
+              <Input
+                id="dr-spec"
+                value={d.specialty}
+                onChange={(e) => setD({ ...d, specialty: e.target.value })}
+              />
             </FieldRow>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -728,18 +818,39 @@ function DoctorDialog({ value, onClose }: { value: Doctor | "new" | null; onClos
               <DeptSelect value={d.department} onChange={(v) => setD({ ...d, department: v })} />
             </FieldRow>
             <FieldRow label="الموبايل (اختياري)" htmlFor="dr-phone">
-              <Input id="dr-phone" dir="ltr" value={d.phone ?? ""} onChange={(e) => setD({ ...d, phone: e.target.value })} />
+              <Input
+                id="dr-phone"
+                dir="ltr"
+                value={d.phone ?? ""}
+                onChange={(e) => setD({ ...d, phone: e.target.value })}
+              />
             </FieldRow>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <FieldRow label="الراتب الشهري الثابت (ج.م)" htmlFor="dr-sal">
-              <Input id="dr-sal" type="number" min="0" value={d.monthlySalary} onChange={num("monthlySalary")} />
+              <Input
+                id="dr-sal"
+                type="number"
+                min="0"
+                value={d.monthlySalary}
+                onChange={num("monthlySalary")}
+              />
             </FieldRow>
             <FieldRow label="نسبة الطبيب (%)" htmlFor="dr-pct">
-              <Input id="dr-pct" type="number" min="0" max="100" value={d.consultPercent} onChange={num("consultPercent")} />
+              <Input
+                id="dr-pct"
+                type="number"
+                min="0"
+                max="100"
+                value={d.consultPercent}
+                onChange={num("consultPercent")}
+              />
             </FieldRow>
             <FieldRow label="النسبة محسوبة من">
-              <Select value={d.percentOn ?? "consult"} onValueChange={(v) => setD({ ...d, percentOn: v as DoctorPercentBase })}>
+              <Select
+                value={d.percentOn ?? "consult"}
+                onValueChange={(v) => setD({ ...d, percentOn: v as DoctorPercentBase })}
+              >
                 <SelectTrigger aria-label="النسبة محسوبة من">
                   <SelectValue />
                 </SelectTrigger>
@@ -753,27 +864,45 @@ function DoctorDialog({ value, onClose }: { value: Doctor | "new" | null; onClos
               </Select>
             </FieldRow>
             <FieldRow label="مبلغ لكل عملية (ج.م)" htmlFor="dr-surg">
-              <Input id="dr-surg" type="number" min="0" value={d.surgeryFee} onChange={num("surgeryFee")} />
+              <Input
+                id="dr-surg"
+                type="number"
+                min="0"
+                value={d.surgeryFee}
+                onChange={num("surgeryFee")}
+              />
             </FieldRow>
             <FieldRow label="إشراف عن كل يوم إقامة (ج.م)" htmlFor="dr-sup">
-              <Input id="dr-sup" type="number" min="0" value={d.supervisionPerDay} onChange={num("supervisionPerDay")} />
+              <Input
+                id="dr-sup"
+                type="number"
+                min="0"
+                value={d.supervisionPerDay}
+                onChange={num("supervisionPerDay")}
+              />
             </FieldRow>
           </div>
 
           <fieldset className="grid gap-2 rounded-lg border p-3">
-            <legend className="px-1 text-sm font-semibold">سعر خاص للطبيب على تدخلات معينة (اختياري)</legend>
+            <legend className="px-1 text-sm font-semibold">
+              سعر خاص للطبيب على تدخلات معينة (اختياري)
+            </legend>
             <p className="text-[11px] text-muted-foreground">
-              لو الطبيب متفق على حق مختلف في خدمة (مثلاً رسم القلب ٨٠ جنيه بدل ٥٠)، اكتبه هنا. باقي الخدمات تاخد
-              حقها المكتوب في «خدمات الأقسام».
+              لو الطبيب متفق على حق مختلف في خدمة (مثلاً رسم القلب ٨٠ جنيه بدل ٥٠)، اكتبه هنا. باقي
+              الخدمات تاخد حقها المكتوب في «خدمات الأقسام».
             </p>
             {shares.map((sh, i) => (
               <div key={i} className="grid gap-2 sm:grid-cols-[1fr_11rem_7rem_auto]">
                 <Select
                   value={sh.serviceId || "__pick__"}
-                  onValueChange={(v) => setShares(shares.map((x, j) => (j === i ? { ...x, serviceId: v } : x)))}
+                  onValueChange={(v) =>
+                    setShares(shares.map((x, j) => (j === i ? { ...x, serviceId: v } : x)))
+                  }
                 >
                   <SelectTrigger aria-label="الخدمة">
-                    <SelectValue placeholder="اختر الخدمة">{sh.serviceId ? svcLabel(sh.serviceId) : "اختر الخدمة"}</SelectValue>
+                    <SelectValue placeholder="اختر الخدمة">
+                      {sh.serviceId ? svcLabel(sh.serviceId) : "اختر الخدمة"}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent dir="rtl" className="max-h-72">
                     <SelectItem value="__pick__" disabled>
@@ -788,7 +917,11 @@ function DoctorDialog({ value, onClose }: { value: Doctor | "new" | null; onClos
                 </Select>
                 <Select
                   value={sh.mode}
-                  onValueChange={(v) => setShares(shares.map((x, j) => (j === i ? { ...x, mode: v as DoctorShareMode } : x)))}
+                  onValueChange={(v) =>
+                    setShares(
+                      shares.map((x, j) => (j === i ? { ...x, mode: v as DoctorShareMode } : x)),
+                    )
+                  }
                 >
                   <SelectTrigger aria-label="طريقة الحساب">
                     <SelectValue />
@@ -809,7 +942,11 @@ function DoctorDialog({ value, onClose }: { value: Doctor | "new" | null; onClos
                   value={sh.value || ""}
                   placeholder={sh.mode === "percent" ? "٪" : "ج.م"}
                   onChange={(e) =>
-                    setShares(shares.map((x, j) => (j === i ? { ...x, value: Math.max(0, Number(e.target.value) || 0) } : x)))
+                    setShares(
+                      shares.map((x, j) =>
+                        j === i ? { ...x, value: Math.max(0, Number(e.target.value) || 0) } : x,
+                      ),
+                    )
                   }
                 />
                 <Button
@@ -907,7 +1044,8 @@ function PayDialog({
         <DialogHeader className="text-right sm:text-right">
           <DialogTitle className="font-display text-2xl">صرف مستحقات {doctor?.name}</DialogTitle>
           <DialogDescription>
-            إجمالي المستحق له حتى {monthLabel(period)}: {egp(account?.balance ?? 0)} — يبدأ الصرف بأقدم شهر لسه ليه فيه فلوس.
+            إجمالي المستحق له حتى {monthLabel(period)}: {egp(account?.balance ?? 0)} — يبدأ الصرف
+            بأقدم شهر لسه ليه فيه فلوس.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-4">
@@ -935,15 +1073,29 @@ function PayDialog({
           </FieldRow>
           <div className="grid gap-4 sm:grid-cols-2">
             <FieldRow label="التاريخ" htmlFor="dp-date">
-              <Input id="dp-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+              <Input
+                id="dp-date"
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                required
+              />
             </FieldRow>
             <FieldRow label="المبلغ (ج.م)" htmlFor="dp-amount">
-              <Input id="dp-amount" type="number" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
+              <Input
+                id="dp-amount"
+                type="number"
+                min="0"
+                step="0.01"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
             </FieldRow>
           </div>
           {chosen && (
             <p className="rounded-md bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
-              مستحق {monthLabel(chosen.period)}: {egp(chosen.total)} — اتصرف {egp(chosen.paid)} — متبقي {egp(chosen.remaining)}
+              مستحق {monthLabel(chosen.period)}: {egp(chosen.total)} — اتصرف {egp(chosen.paid)} —
+              متبقي {egp(chosen.remaining)}
             </p>
           )}
           <FieldRow label="من خزينة">
@@ -997,10 +1149,28 @@ function StatementDialog({
       share: l.share,
     })),
     ...(r.surgery
-      ? [{ key: `${r.invoice.id}-s`, inv: r.invoice, service: `عمليات ×${int(r.surgeries)}`, how: r.role === "anesthetist" ? "أتعاب تخدير لكل عملية" : "مبلغ لكل عملية", amount: null, share: r.surgery }]
+      ? [
+          {
+            key: `${r.invoice.id}-s`,
+            inv: r.invoice,
+            service: `عمليات ×${int(r.surgeries)}`,
+            how: r.role === "anesthetist" ? "أتعاب تخدير لكل عملية" : "مبلغ لكل عملية",
+            amount: null,
+            share: r.surgery,
+          },
+        ]
       : []),
     ...(r.supervision
-      ? [{ key: `${r.invoice.id}-v`, inv: r.invoice, service: `إشراف ${int(r.supervisionDays)} يوم`, how: "إشراف عن كل يوم إقامة", amount: null, share: r.supervision }]
+      ? [
+          {
+            key: `${r.invoice.id}-v`,
+            inv: r.invoice,
+            service: `إشراف ${int(r.supervisionDays)} يوم`,
+            how: "إشراف عن كل يوم إقامة",
+            amount: null,
+            share: r.supervision,
+          },
+        ]
       : []),
   ]);
   const empty = "لا توجد خدمات بحق للطبيب في هذا الشهر.";
@@ -1077,7 +1247,9 @@ function StatementDialog({
   const summary: [string, number][] = dues
     ? [
         [`نسبة الكشف ${doctor?.consultPercent ?? 0}% من ${money(dues.consultBase)}`, dues.consult],
-        ...(dues.interventions ? ([["التدخلات (رسم قلب، خياطة...)", dues.interventions]] as [string, number][]) : []),
+        ...(dues.interventions
+          ? ([["التدخلات (رسم قلب، خياطة...)", dues.interventions]] as [string, number][])
+          : []),
         ...(dues.surgery ? ([["العمليات", dues.surgery]] as [string, number][]) : []),
         ...(dues.supervision ? ([["الإشراف", dues.supervision]] as [string, number][]) : []),
         ...(dues.salary ? ([["الراتب الثابت", dues.salary]] as [string, number][]) : []),
@@ -1095,7 +1267,8 @@ function StatementDialog({
           <DialogHeader className="text-right sm:text-right">
             <DialogTitle className="font-display text-2xl">كشف د. {doctor?.name}</DialogTitle>
             <DialogDescription>
-              شهر {monthLabel(period)} — {int(rows.length)} إيصال، كل خدمة ليها حق للطبيب في سطر لوحدها
+              شهر {monthLabel(period)} — {int(rows.length)} إيصال، كل خدمة ليها حق للطبيب في سطر
+              لوحدها
             </DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -1108,7 +1281,9 @@ function StatementDialog({
             <Button
               variant="outline"
               disabled={pdf.busy || !doctor}
-              onClick={() => doctor && pdf.run(`كشف-${doctor.name}-${period}.pdf`, "تم تصدير كشف الطبيب.")}
+              onClick={() =>
+                doctor && pdf.run(`كشف-${doctor.name}-${period}.pdf`, "تم تصدير كشف الطبيب.")
+              }
             >
               <FileDown /> تصدير PDF
             </Button>
@@ -1130,7 +1305,11 @@ function StatementDialog({
           <table className="doc-table">
             <tbody>
               {summary.map(([label, v]) => (
-                <tr key={label} data-pdf-break className={bold.has(label) ? "doc-total" : undefined}>
+                <tr
+                  key={label}
+                  data-pdf-break
+                  className={bold.has(label) ? "doc-total" : undefined}
+                >
                   <td className="text-start">{label}</td>
                   <td>{money(v)}</td>
                 </tr>

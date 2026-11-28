@@ -1,5 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
-import { deleteCookie, getCookie, getRequestProtocol, setCookie } from "@tanstack/react-start/server";
+import {
+  deleteCookie,
+  getCookie,
+  getRequestProtocol,
+  setCookie,
+} from "@tanstack/react-start/server";
 import type { Me } from "./me";
 import { normalizeUsername } from "./staff";
 
@@ -58,8 +63,14 @@ export const signIn = createServerFn({ method: "POST" })
     return { username, password };
   })
   .handler(async ({ data }): Promise<{ user: Me }> => {
-    const { SESSION_COOKIE, SESSION_DAYS, createSession, findProfileByUsername, loadMe, verifyPassword } =
-      await import("./auth.server");
+    const {
+      SESSION_COOKIE,
+      SESSION_DAYS,
+      createSession,
+      findProfileByUsername,
+      loadMe,
+      verifyPassword,
+    } = await import("./auth.server");
     checkThrottle(data.username);
     const profile = findProfileByUsername(data.username);
     if (!profile || !profile.active || !verifyPassword(data.password, profile.password_hash)) {

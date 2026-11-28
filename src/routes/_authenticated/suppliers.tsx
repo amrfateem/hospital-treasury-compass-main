@@ -1,5 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { FileDown, FileScan, Landmark, Pencil, Percent, Plus, Sparkles, Trash2, Truck, Wallet } from "lucide-react";
+import {
+  FileDown,
+  FileScan,
+  Landmark,
+  Pencil,
+  Percent,
+  Plus,
+  Sparkles,
+  Trash2,
+  Truck,
+  Wallet,
+} from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
@@ -413,14 +424,20 @@ function SupplierDialog({
       return;
     }
     if (draft) {
-      const sub = draft.subtotal ?? (draft.total != null ? draft.total / (draft.vatApplicable ? 1.14 : 1) : 0);
+      const sub =
+        draft.subtotal ??
+        (draft.total != null ? draft.total / (draft.vatApplicable ? 1.14 : 1) : 0);
       setF({
-        date: draft.date && /^\d{4}-\d{2}-\d{2}$/.test(draft.date) ? draft.date : isoDate(new Date()),
+        date:
+          draft.date && /^\d{4}-\d{2}-\d{2}$/.test(draft.date) ? draft.date : isoDate(new Date()),
         supplierName: draft.supplierName,
         supplierTaxId: draft.supplierTaxId ?? "",
         supplierInvoiceNo: draft.supplierInvoiceNo ?? "",
         department: draft.department ?? defaultDepartment,
-        category: draft.category && lists.expenseCategories.some((c) => c.id === draft.category) ? draft.category : (lists.expenseCategories[0]?.id ?? ""),
+        category:
+          draft.category && lists.expenseCategories.some((c) => c.id === draft.category)
+            ? draft.category
+            : (lists.expenseCategories[0]?.id ?? ""),
         description: draft.description,
         subtotal: sub ? String(Math.round(sub * 100) / 100) : "",
         vatApplicable: draft.vatApplicable,
@@ -488,7 +505,11 @@ function SupplierDialog({
       <DialogContent dir="rtl" className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader className="text-right sm:text-right">
           <DialogTitle className="font-display text-2xl">
-            {invoice ? "تعديل فاتورة مورد" : draft ? "مراجعة فاتورة مقروءة بالذكاء الاصطناعي" : "فاتورة مورد جديدة"}
+            {invoice
+              ? "تعديل فاتورة مورد"
+              : draft
+                ? "مراجعة فاتورة مقروءة بالذكاء الاصطناعي"
+                : "فاتورة مورد جديدة"}
           </DialogTitle>
           <DialogDescription>
             {draft
@@ -583,7 +604,10 @@ function SupplierDialog({
               </Select>
             </FieldRow>
             <FieldRow label="طريقة السداد">
-              <Select value={f.terms} onValueChange={(v) => setF({ ...f, terms: v as "cash" | "credit" })}>
+              <Select
+                value={f.terms}
+                onValueChange={(v) => setF({ ...f, terms: v as "cash" | "credit" })}
+              >
                 <SelectTrigger aria-label="طريقة السداد">
                   <SelectValue />
                 </SelectTrigger>
@@ -617,7 +641,13 @@ function SupplierDialog({
 
           {error && <p className="text-sm font-medium text-destructive">{error}</p>}
           <DialogFooter className="gap-2 sm:justify-start">
-            <Button type="submit">{invoice ? "حفظ التعديلات" : f.terms === "credit" ? "حفظ على حساب المورد" : "حفظ وتسجيل بالخزينة"}</Button>
+            <Button type="submit">
+              {invoice
+                ? "حفظ التعديلات"
+                : f.terms === "credit"
+                  ? "حفظ على حساب المورد"
+                  : "حفظ وتسجيل بالخزينة"}
+            </Button>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               إلغاء
             </Button>
@@ -723,33 +753,39 @@ function DraftsPanel({ onReview }: { onReview: (d: InvoiceDraft) => void }) {
         <p className="text-xs text-muted-foreground">لا تُسجَّل في الحسابات حتى تراجعها وتحفظها.</p>
       </div>
       <ul className="divide-y">
-        {[...invoiceDrafts].sort((a, b) => b.createdAt - a.createdAt).map((d) => (
-          <li key={d.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-            <div className="min-w-48 flex-1">
-              <p className="font-semibold">{d.supplierName}</p>
-              <p className="text-[11px] text-muted-foreground">
-                {d.fileName} • {d.date ? dateLabel(d.date) : "بدون تاريخ"}
-                {d.supplierInvoiceNo && ` • رقم ${d.supplierInvoiceNo}`}
-                {d.category && ` • ${listLabel(lists.expenseCategories, d.category)}`}
-              </p>
-              <p className="truncate text-xs">{d.description}</p>
-            </div>
-            <span className={cn("text-xs font-semibold", tone[d.confidence])}>{label[d.confidence]}</span>
-            <span className="num w-32 text-left font-bold">{d.total != null ? egp(d.total) : "—"}</span>
-            <Button size="sm" onClick={() => onReview(d)}>
-              مراجعة وترحيل
-            </Button>
-            <Button
-              size="icon"
-              variant="ghost"
-              aria-label="حذف المسودة"
-              className="text-muted-foreground hover:text-destructive"
-              onClick={() => window.confirm("حذف المسودة؟") && deleteInvoiceDraft(d.id)}
-            >
-              <Trash2 />
-            </Button>
-          </li>
-        ))}
+        {[...invoiceDrafts]
+          .sort((a, b) => b.createdAt - a.createdAt)
+          .map((d) => (
+            <li key={d.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+              <div className="min-w-48 flex-1">
+                <p className="font-semibold">{d.supplierName}</p>
+                <p className="text-[11px] text-muted-foreground">
+                  {d.fileName} • {d.date ? dateLabel(d.date) : "بدون تاريخ"}
+                  {d.supplierInvoiceNo && ` • رقم ${d.supplierInvoiceNo}`}
+                  {d.category && ` • ${listLabel(lists.expenseCategories, d.category)}`}
+                </p>
+                <p className="truncate text-xs">{d.description}</p>
+              </div>
+              <span className={cn("text-xs font-semibold", tone[d.confidence])}>
+                {label[d.confidence]}
+              </span>
+              <span className="num w-32 text-left font-bold">
+                {d.total != null ? egp(d.total) : "—"}
+              </span>
+              <Button size="sm" onClick={() => onReview(d)}>
+                مراجعة وترحيل
+              </Button>
+              <Button
+                size="icon"
+                variant="ghost"
+                aria-label="حذف المسودة"
+                className="text-muted-foreground hover:text-destructive"
+                onClick={() => window.confirm("حذف المسودة؟") && deleteInvoiceDraft(d.id)}
+              >
+                <Trash2 />
+              </Button>
+            </li>
+          ))}
       </ul>
     </section>
   );

@@ -19,8 +19,10 @@ export interface PettyDetail {
 }
 
 const inRange = (date: string, from: string, to: string) => date >= from && date <= to;
-const byNewest = (a: { date: string; createdAt?: number }, b: { date: string; createdAt?: number }) =>
-  b.date.localeCompare(a.date) || (b.createdAt ?? 0) - (a.createdAt ?? 0);
+const byNewest = (
+  a: { date: string; createdAt?: number },
+  b: { date: string; createdAt?: number },
+) => b.date.localeCompare(a.date) || (b.createdAt ?? 0) - (a.createdAt ?? 0);
 
 export function revenueDetails(db: HospitalDB, from: string, to: string): RevenueDetail[] {
   return db.patientInvoices

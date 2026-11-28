@@ -10,7 +10,13 @@ import { OfficialDocument, SignatureBlock } from "../OfficialDocument";
 /** Landscape report of an invoice batch: totals per section, then every invoice by section. */
 export const InvoiceReportDocument = forwardRef<
   HTMLDivElement,
-  { db: HospitalDB; invoices: PatientInvoice[]; period: string; filters: string; batchNo?: string | undefined }
+  {
+    db: HospitalDB;
+    invoices: PatientInvoice[];
+    period: string;
+    filters: string;
+    batchNo?: string | undefined;
+  }
 >(function InvoiceReportDocument({ db, invoices, period, filters, batchNo }, ref) {
   const { rows, grand } = deskTotals(invoices);
   return (
@@ -19,7 +25,15 @@ export const InvoiceReportDocument = forwardRef<
       settings={db.settings}
       orientation="landscape"
       title="تقرير الفواتير المصدَّرة"
-      subtitle={batchNo ? <>رقم دفعة التصدير: <span dir="ltr">{batchNo}</span></> : period}
+      subtitle={
+        batchNo ? (
+          <>
+            رقم دفعة التصدير: <span dir="ltr">{batchNo}</span>
+          </>
+        ) : (
+          period
+        )
+      }
       issuedOn={dateLabel(isoDate(new Date()))}
     >
       <DocInfoGrid
@@ -100,12 +114,20 @@ export const InvoiceReportDocument = forwardRef<
                       <td>{dateLabel(inv.date)}</td>
                       <td className="text-start">{inv.patientName}</td>
                       <td className="text-start">
-                        {[c.desk.key === "other" ? c.section : "", c.clinic && `عيادة ${c.clinic}`, c.referredBy, c.doctor && `د. ${c.doctor}`]
+                        {[
+                          c.desk.key === "other" ? c.section : "",
+                          c.clinic && `عيادة ${c.clinic}`,
+                          c.referredBy,
+                          c.doctor && `د. ${c.doctor}`,
+                        ]
                           .filter(Boolean)
                           .join(" — ") || "—"}
                       </td>
                       <td className="text-start" style={{ fontSize: 10.5 }}>
-                        {[...(a.days ? [`إقامة ${int(a.days)} يوم`] : []), ...inv.items.map((x) => x.description)].join("، ")}
+                        {[
+                          ...(a.days ? [`إقامة ${int(a.days)} يوم`] : []),
+                          ...inv.items.map((x) => x.description),
+                        ].join("، ")}
                       </td>
                       <td>
                         {listLabel(db.lists.paymentMethods, inv.paymentMethod)}

@@ -20,11 +20,13 @@ export const Route = createFileRoute("/api/legacy-import")({
       POST: async ({ request }) => {
         const me = userForSession(cookieToken(request));
         if (!me) return new Response("Unauthorized", { status: 401 });
-        if (me.role !== "admin") return new Response("هذه العملية لمدير المستشفى فقط.", { status: 403 });
+        if (me.role !== "admin")
+          return new Response("هذه العملية لمدير المستشفى فقط.", { status: 403 });
         const { licenseStatus } = await import("@/lib/license/license.server");
         if (!licenseStatus().active) return new Response("النسخة غير مفعّلة.", { status: 403 });
         const origin = request.headers.get("origin");
-        if (origin && origin !== new URL(request.url).origin) return new Response("غير مسموح بمصدر الطلب.", { status: 403 });
+        if (origin && origin !== new URL(request.url).origin)
+          return new Response("غير مسموح بمصدر الطلب.", { status: 403 });
         const declared = Number(request.headers.get("content-length") || 0);
         if (Number.isFinite(declared) && declared > MAX_BYTES)
           return new Response("حجم الملف أكبر من المسموح.", { status: 413 });
@@ -40,7 +42,8 @@ export const Route = createFileRoute("/api/legacy-import")({
               if (done) break;
               if (!value) continue;
               size += value.byteLength;
-              if (size > MAX_BYTES) return new Response("حجم الملف أكبر من المسموح.", { status: 413 });
+              if (size > MAX_BYTES)
+                return new Response("حجم الملف أكبر من المسموح.", { status: 413 });
               await out.write(value);
             }
           } finally {
@@ -53,7 +56,9 @@ export const Route = createFileRoute("/api/legacy-import")({
             const summary = await importLegacyDump(text, me);
             return Response.json({ ok: true, summary });
           } catch (e) {
-            return new Response(e instanceof Error ? e.message : "تعذّر قراءة الملف.", { status: 400 });
+            return new Response(e instanceof Error ? e.message : "تعذّر قراءة الملف.", {
+              status: 400,
+            });
           }
         } finally {
           await unlink(temp).catch(() => {});

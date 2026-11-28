@@ -10,7 +10,10 @@ const filters = z.object({
   perPage: z.number().int().min(10).max(10_000).optional(),
 });
 
-let cache: { key: string; ledger: Awaited<ReturnType<typeof import("./petty.server")["pettyLedger"]>> } | null = null;
+let cache: {
+  key: string;
+  ledger: Awaited<ReturnType<(typeof import("./petty.server"))["pettyLedger"]>>;
+} | null = null;
 const CACHE_ROWS = 25_000;
 
 /** One page of the petty-cash register, its totals, the box balances and the year-to-date spend. */
@@ -26,7 +29,11 @@ export const getPetty = createServerFn({ method: "POST" })
     const key = `${context.me.id}|${version}|${data.period}|${data.query}`;
     let ledger = cache?.key === key ? cache.ledger : null;
     if (!ledger) {
-      ledger = pettyLedger(db, { period: data.period, query: data.query, currentPeriod: periodOf(new Date()) });
+      ledger = pettyLedger(db, {
+        period: data.period,
+        query: data.query,
+        currentPeriod: periodOf(new Date()),
+      });
       cache = ledger.rows.length <= CACHE_ROWS ? { key, ledger } : null;
     }
     const perPage = data.perPage ?? 50;

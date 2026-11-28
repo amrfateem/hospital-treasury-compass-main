@@ -52,7 +52,9 @@ describe("one owner account per installation", () => {
       password: "password123",
       role: "accountant",
     });
-    expect(dbm.get<{ n: number }>("SELECT COUNT(*) AS n FROM audit_log WHERE op = 'createStaff'")?.n).toBe(1);
+    expect(
+      dbm.get<{ n: number }>("SELECT COUNT(*) AS n FROM audit_log WHERE op = 'createStaff'")?.n,
+    ).toBe(1);
     const acc = auth.findProfileByUsername("accountant")!;
     expect(() =>
       users.updateStaff(me, { id: acc.id, fullName: "Accountant", role: "admin", active: true }),

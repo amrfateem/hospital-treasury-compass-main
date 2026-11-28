@@ -66,7 +66,8 @@ export function confirmUpload(
   },
 ) {
   requireLevel({ me }, SECTION[data.ownerKind], "add");
-  if (!data.path.startsWith(`${data.ownerKind}/${data.ownerId}/`)) throw new Error("مسار ملف غير صحيح.");
+  if (!data.path.startsWith(`${data.ownerKind}/${data.ownerId}/`))
+    throw new Error("مسار ملف غير صحيح.");
   const full = safeFilePath(data.path);
   if (!existsSync(full) || statSync(full).size < 1) throw new Error("لم يكتمل رفع الملف.");
   const old = data.replace

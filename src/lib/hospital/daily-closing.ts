@@ -23,7 +23,8 @@ import { boxTreasurySummary } from "./treasury-summary";
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const inBox = (t: Pick<Transaction, "boxId">, boxId: string) => (t.boxId ?? MAIN_BOX_ID) === boxId;
-const touchesBox = (t: Pick<Transfer, "from" | "to">, boxId: string) => t.from === boxId || t.to === boxId;
+const touchesBox = (t: Pick<Transfer, "from" | "to">, boxId: string) =>
+  t.from === boxId || t.to === boxId;
 const methodOf = (m: string | undefined) => m || "cash";
 
 export interface DayEntry {
@@ -53,7 +54,10 @@ export interface DayReport {
   entries: DayEntry[];
 }
 
-type Db = Pick<HospitalDB, "transactions" | "transfers" | "shifts" | "cashboxes" | "departments" | "lists">;
+type Db = Pick<
+  HospitalDB,
+  "transactions" | "transfers" | "shifts" | "cashboxes" | "departments" | "lists"
+>;
 
 function addLine(map: Map<string, DayClosingLine>, key: string, label: string, amount: number) {
   const l = map.get(key) ?? { key, label, count: 0, amount: 0 };
@@ -74,7 +78,12 @@ export function dayReport(db: Db, date: string, boxId: string = MAIN_BOX_ID): Da
   for (const t of txs) {
     if (t.kind === "in") {
       if (t.source === "invoice")
-        addLine(ins, `invoice:${t.department}`, `إيصالات المرضى — ${findDepartment(db.departments, t.department).name}`, t.amount);
+        addLine(
+          ins,
+          `invoice:${t.department}`,
+          `إيصالات المرضى — ${findDepartment(db.departments, t.department).name}`,
+          t.amount,
+        );
       else addLine(ins, `src:${t.source}`, TX_SOURCE_LABELS[t.source] ?? t.source, t.amount);
     } else addLine(outs, `src:${t.source}`, TX_SOURCE_LABELS[t.source] ?? t.source, t.amount);
   }
@@ -89,9 +98,11 @@ export function dayReport(db: Db, date: string, boxId: string = MAIN_BOX_ID): Da
     const k = methodOf(m);
     byMethod[k] = r2((byMethod[k] ?? 0) + n);
   };
-  for (const t of db.transactions) if (inBox(t, boxId) && t.date <= date) bump(t.method, t.kind === "in" ? t.amount : -t.amount);
+  for (const t of db.transactions)
+    if (inBox(t, boxId) && t.date <= date) bump(t.method, t.kind === "in" ? t.amount : -t.amount);
   for (const t of db.transfers)
-    if (touchesBox(t, boxId) && t.date <= date) bump(t.method, t.to === boxId ? t.amount : -t.amount);
+    if (touchesBox(t, boxId) && t.date <= date)
+      bump(t.method, t.to === boxId ? t.amount : -t.amount);
   for (const k of Object.keys(byMethod)) if (Math.abs(byMethod[k]!) < 0.005) delete byMethod[k];
   const expectedCash = r2(byMethod["cash"] ?? 0);
 
@@ -111,7 +122,8 @@ export function dayReport(db: Db, date: string, boxId: string = MAIN_BOX_ID): Da
     ...trfs.map((t) => ({
       id: t.id,
       ref: t.number,
-      description: t.note || (t.to === boxId ? `تحويل من ${boxName(t.from)}` : `تحويل إلى ${boxName(t.to)}`),
+      description:
+        t.note || (t.to === boxId ? `تحويل من ${boxName(t.from)}` : `تحويل إلى ${boxName(t.to)}`),
       type: "تحويل",
       by: t.by ?? "",
       method: methodName(t.method),
@@ -121,7 +133,8 @@ export function dayReport(db: Db, date: string, boxId: string = MAIN_BOX_ID): Da
     })),
   ].sort((a, b) => a.createdAt - b.createdAt);
 
-  const sortLines = (m: Map<string, DayClosingLine>) => [...m.values()].sort((a, b) => b.amount - a.amount);
+  const sortLines = (m: Map<string, DayClosingLine>) =>
+    [...m.values()].sort((a, b) => b.amount - a.amount);
   return {
     date,
     opening: s.opening,
@@ -155,13 +168,19 @@ export const closedDays = (db: Pick<HospitalDB, "dailyClosings">, boxId: string 
     .sort((a, b) => a.date.localeCompare(b.date));
 
 /** Last closed day in one treasury: entries on or before it are frozen. */
-export function closedThrough(db: Pick<HospitalDB, "dailyClosings">, boxId: string = MAIN_BOX_ID): string | null {
+export function closedThrough(
+  db: Pick<HospitalDB, "dailyClosings">,
+  boxId: string = MAIN_BOX_ID,
+): string | null {
   const list = closedDays(db, boxId);
   return list.length ? list[list.length - 1]!.date : null;
 }
 
-export const closingOf = (db: Pick<HospitalDB, "dailyClosings">, date: string, boxId: string = MAIN_BOX_ID) =>
-  closedDays(db, boxId).find((c) => c.date === date);
+export const closingOf = (
+  db: Pick<HospitalDB, "dailyClosings">,
+  date: string,
+  boxId: string = MAIN_BOX_ID,
+) => closedDays(db, boxId).find((c) => c.date === date);
 
 /** Days with movement in one treasury after the last closed day, up to `today`, oldest first. */
 export function unclosedDays(
@@ -171,8 +190,10 @@ export function unclosedDays(
 ): string[] {
   const after = closedThrough(db, boxId) ?? "";
   const days = new Set<string>();
-  for (const t of db.transactions) if (inBox(t, boxId) && t.date > after && t.date <= today) days.add(t.date);
-  for (const t of db.transfers) if (touchesBox(t, boxId) && t.date > after && t.date <= today) days.add(t.date);
+  for (const t of db.transactions)
+    if (inBox(t, boxId) && t.date > after && t.date <= today) days.add(t.date);
+  for (const t of db.transfers)
+    if (touchesBox(t, boxId) && t.date > after && t.date <= today) days.add(t.date);
   return [...days].sort();
 }
 
@@ -187,12 +208,15 @@ export function closeDayBlocker(
   if (date > today) return "لا يمكن إقفال يوم لم ينتهِ بعد.";
   const through = closedThrough(db, boxId);
   if (through && date <= through)
-    return closingOf(db, date, boxId) ? `يوم ${date} مقفول بالفعل.` : `الأيام حتى ${through} مقفولة بالفعل.`;
+    return closingOf(db, date, boxId)
+      ? `يوم ${date} مقفول بالفعل.`
+      : `الأيام حتى ${through} مقفولة بالفعل.`;
   const earlier = unclosedDays(db, today, boxId).find((d) => d < date);
   if (earlier) return `اقفل يوم ${earlier} أولًا — الأيام تُقفل بالترتيب.`;
   // An open shift on this treasury could still record money on this day.
   const open = db.shifts.filter((s) => !s.closedAt && s.boxId === boxId);
-  if (open.length && date >= today) return `توجد وردية مفتوحة (${open[0]!.openedBy}) — تُقفل كل الورديات قبل إقفال اليوم.`;
+  if (open.length && date >= today)
+    return `توجد وردية مفتوحة (${open[0]!.openedBy}) — تُقفل كل الورديات قبل إقفال اليوم.`;
   for (const s of open)
     if (db.transactions.some((t) => t.shiftId === s.id && t.date <= date))
       return `وردية ${s.openedBy} اللي فيها حركات يوم ${date} لسه مفتوحة — اقفلها أولًا.`;

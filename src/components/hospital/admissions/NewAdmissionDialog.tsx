@@ -2,11 +2,28 @@ import { FolderOpen, Loader2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { DeptSelect, FieldRow, MethodSelect } from "@/components/hospital/kit";
-import { findPatientsForBilling, openPatientFromBilling, type PatientRefLite } from "@/lib/medical/medical.functions";
+import {
+  findPatientsForBilling,
+  openPatientFromBilling,
+  type PatientRefLite,
+} from "@/lib/medical/medical.functions";
 import { stayRates } from "@/lib/hospital/catalog";
 import { int, isoDate } from "@/lib/hospital/format";
 import { addAdmissionDeposit, openAdmission, useHospitalDB } from "@/lib/hospital/store";
@@ -42,7 +59,10 @@ export function NewAdmissionDialog({
 
   function ratesFor(w: string) {
     const r = stayRates(db.lists.services, w);
-    setRates({ room: r.roomRate ? String(r.roomRate) : "", sup: r.supervisionRate ? String(r.supervisionRate) : "" });
+    setRates({
+      room: r.roomRate ? String(r.roomRate) : "",
+      sup: r.supervisionRate ? String(r.supervisionRate) : "",
+    });
   }
   useEffect(() => {
     if (!open) return;
@@ -92,7 +112,9 @@ export function NewAdmissionDialog({
     if (!linked) {
       setBusy(true);
       try {
-        const p = await openPatientFromBilling({ data: { fullName: name.trim(), phone: phone.trim() || null } });
+        const p = await openPatientFromBilling({
+          data: { fullName: name.trim(), phone: phone.trim() || null },
+        });
         linked = { id: p.id, mrn: p.mrn };
       } catch {
         toast.warning("فُتح الحساب بدون ربطه بملف مريض (تعذّر فتح الملف).");
@@ -114,8 +136,11 @@ export function NewAdmissionDialog({
       supervisionRate: Number(rates.sup) || 0,
     });
     if (!id) return;
-    if (Number(deposit) > 0) addAdmissionDeposit({ admissionId: id, date, amount: Number(deposit), method });
-    toast.success(Number(deposit) > 0 ? "تم فتح حساب الإقامة وتسجيل التأمين بالخزينة." : "تم فتح حساب الإقامة.");
+    if (Number(deposit) > 0)
+      addAdmissionDeposit({ admissionId: id, date, amount: Number(deposit), method });
+    toast.success(
+      Number(deposit) > 0 ? "تم فتح حساب الإقامة وتسجيل التأمين بالخزينة." : "تم فتح حساب الإقامة.",
+    );
     onOpenChange(false);
     onOpened(id);
   }
@@ -125,15 +150,33 @@ export function NewAdmissionDialog({
       <DialogContent dir="rtl" className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader className="text-right sm:text-right">
           <DialogTitle className="font-display text-2xl">دخول مريض للإقامة</DialogTitle>
-          <DialogDescription>يُفتح للمريض حساب واحد: التأمين المقدم الآن، وكل خدمة أو دواء أو يوم إقامة يتضاف عليه، والفاتورة النهائية عند الخروج.</DialogDescription>
+          <DialogDescription>
+            يُفتح للمريض حساب واحد: التأمين المقدم الآن، وكل خدمة أو دواء أو يوم إقامة يتضاف عليه،
+            والفاتورة النهائية عند الخروج.
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
           <FieldRow label="اسم المريض" htmlFor="ad-name" className="relative">
-            <Input id="ad-name" value={name} onChange={(e) => setName(e.target.value)} readOnly={!!patient} autoComplete="off" autoFocus />
+            <Input
+              id="ad-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              readOnly={!!patient}
+              autoComplete="off"
+              autoFocus
+            />
             {patient ? (
               <span className="patient-link">
-                <FolderOpen className="size-3.5" /> ملف <span dir="ltr" className="num">{patient.mrn}</span>
-                <button type="button" onClick={() => setPatient(null)} aria-label="فك الربط بملف المريض" className="mr-auto rounded p-0.5 hover:bg-muted">
+                <FolderOpen className="size-3.5" /> ملف{" "}
+                <span dir="ltr" className="num">
+                  {patient.mrn}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPatient(null)}
+                  aria-label="فك الربط بملف المريض"
+                  className="mr-auto rounded p-0.5 hover:bg-muted"
+                >
                   <X className="size-3.5" />
                 </button>
               </span>
@@ -166,7 +209,12 @@ export function NewAdmissionDialog({
             )}
           </FieldRow>
           <FieldRow label="التليفون (اختياري)" htmlFor="ad-phone">
-            <Input id="ad-phone" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" />
+            <Input
+              id="ad-phone"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              inputMode="tel"
+            />
           </FieldRow>
           <FieldRow label="قسم الإقامة">
             <DeptSelect
@@ -181,10 +229,24 @@ export function NewAdmissionDialog({
             <Input id="ad-room" value={room} onChange={(e) => setRoom(e.target.value)} />
           </FieldRow>
           <FieldRow label="سعر يوم الإقامة" htmlFor="ad-rr">
-            <Input id="ad-rr" type="number" min="0" step="0.01" value={rates.room} onChange={(e) => setRates({ ...rates, room: e.target.value })} />
+            <Input
+              id="ad-rr"
+              type="number"
+              min="0"
+              step="0.01"
+              value={rates.room}
+              onChange={(e) => setRates({ ...rates, room: e.target.value })}
+            />
           </FieldRow>
           <FieldRow label="الإشراف الطبي / يوم" htmlFor="ad-sr">
-            <Input id="ad-sr" type="number" min="0" step="0.01" value={rates.sup} onChange={(e) => setRates({ ...rates, sup: e.target.value })} />
+            <Input
+              id="ad-sr"
+              type="number"
+              min="0"
+              step="0.01"
+              value={rates.sup}
+              onChange={(e) => setRates({ ...rates, sup: e.target.value })}
+            />
           </FieldRow>
           {db.doctors.length > 0 && (
             <FieldRow label="الطبيب المشرف">
@@ -206,7 +268,13 @@ export function NewAdmissionDialog({
             </FieldRow>
           )}
           <FieldRow label="تاريخ الدخول" htmlFor="ad-date">
-            <Input id="ad-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+            <Input
+              id="ad-date"
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              required
+            />
           </FieldRow>
           {db.lists.payers.length > 0 && (
             <>
@@ -233,14 +301,31 @@ export function NewAdmissionDialog({
                 </Select>
               </FieldRow>
               <FieldRow label="نسبة تغطية الجهة (٪)" htmlFor="ad-pct">
-                <Input id="ad-pct" type="number" min="0" max="100" disabled={!payer} value={pct} onChange={(e) => setPct(e.target.value)} />
+                <Input
+                  id="ad-pct"
+                  type="number"
+                  min="0"
+                  max="100"
+                  disabled={!payer}
+                  value={pct}
+                  onChange={(e) => setPct(e.target.value)}
+                />
               </FieldRow>
             </>
           )}
           <fieldset className="grid gap-3 rounded-lg border border-primary/30 bg-primary/5 p-3 sm:col-span-2 sm:grid-cols-2">
             <legend className="px-1 text-sm font-semibold">التأمين المقدم عند الدخول</legend>
             <FieldRow label="المبلغ (ج.م)" htmlFor="ad-dep">
-              <Input id="ad-dep" type="number" min="0" step="0.01" value={deposit} onChange={(e) => setDeposit(e.target.value)} placeholder="اتركه فارغًا لو لم يدفع" className="bg-card" />
+              <Input
+                id="ad-dep"
+                type="number"
+                min="0"
+                step="0.01"
+                value={deposit}
+                onChange={(e) => setDeposit(e.target.value)}
+                placeholder="اتركه فارغًا لو لم يدفع"
+                className="bg-card"
+              />
             </FieldRow>
             <FieldRow label="طريقة الدفع">
               <MethodSelect value={method} onChange={setMethod} />

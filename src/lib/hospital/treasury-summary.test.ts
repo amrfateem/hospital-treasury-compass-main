@@ -20,13 +20,38 @@ const receipt = (department: string, amount: number, paymentMethod = "cash") => 
 
 /** Opening 1000 in the main treasury; Mona collects 300 + 200 (card), Hala 500 then is short 20. */
 function day(): HospitalDB {
-  let db = runOp(emptyDB(), "addTransaction", { id: "open", input: { date: "2026-11-01", department: "general", kind: "in", description: "رصيد", amount: 1000, source: "opening" } }, ctx(finance));
+  let db = runOp(
+    emptyDB(),
+    "addTransaction",
+    {
+      id: "open",
+      input: {
+        date: "2026-11-01",
+        department: "general",
+        kind: "in",
+        description: "رصيد",
+        amount: 1000,
+        source: "opening",
+      },
+    },
+    ctx(finance),
+  );
   db = runOp(db, "openShift", { id: "sm", openingFloat: 0 }, ctx(mona));
   db = runOp(db, "openShift", { id: "sh", openingFloat: 0 }, ctx(hala));
   db = runOp(db, "savePatientInvoice", { id: "i1", input: receipt("clinics", 300) }, ctx(mona));
-  db = runOp(db, "savePatientInvoice", { id: "i2", input: receipt("clinics", 200, "card") }, ctx(mona));
+  db = runOp(
+    db,
+    "savePatientInvoice",
+    { id: "i2", input: receipt("clinics", 200, "card") },
+    ctx(mona),
+  );
   db = runOp(db, "savePatientInvoice", { id: "i3", input: receipt("lab", 500) }, ctx(hala));
-  db = runOp(db, "closeShift", { shiftId: "sh", counted: { cash: 480 }, handover: "main" }, ctx(hala));
+  db = runOp(
+    db,
+    "closeShift",
+    { shiftId: "sh", counted: { cash: 480 }, handover: "main" },
+    ctx(hala),
+  );
   return db;
 }
 
@@ -34,7 +59,7 @@ describe("main treasury summary — who collected how much", () => {
   it("credits each receipt to the person whose shift took it", () => {
     const s = mainTreasurySummary(day(), { from: "2026-11-16", to: "2026-11-16" });
     const by = Object.fromEntries(s.collectors.map((r) => [r.name, r.collected]));
-    expect(by).toEqual({ "د. هالة": 500, "منى": 500 });
+    expect(by).toEqual({ "د. هالة": 500, منى: 500 });
     const mona = s.collectors.find((r) => r.name === "منى")!;
     expect(mona.count).toBe(2);
     expect(mona.byMethod).toEqual({ cash: 300, card: 200 });
@@ -64,7 +89,21 @@ describe("main treasury summary — who collected how much", () => {
   });
 
   it("counts a petty spend as money paid out of the main treasury by whoever paid it", () => {
-    const db = runOp(day(), "addPettyExpense", { id: "p1", input: { date: "2026-11-16", department: "general", category: "", description: "شاي", amount: 50 } }, ctx(finance));
+    const db = runOp(
+      day(),
+      "addPettyExpense",
+      {
+        id: "p1",
+        input: {
+          date: "2026-11-16",
+          department: "general",
+          category: "",
+          description: "شاي",
+          amount: 50,
+        },
+      },
+      ctx(finance),
+    );
     const s = mainTreasurySummary(db, { from: "2026-11-16", to: "2026-11-16" });
     expect(s.collectors.find((r) => r.name === "المدير المالي")!.paidOut).toBe(50);
     expect(s.balance).toBe(1930);

@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { FieldRow } from "@/components/hospital/kit";
@@ -30,8 +37,16 @@ export function RefundDialog({
     setDate(isoDate(new Date()));
   }, [invoice]);
 
-  const r = useMemo(() => (invoice ? refundable(invoice, db.refunds) : null), [invoice, db.refunds]);
-  const picked = r ? r.lines.map((l) => ({ l, q: Math.min(l.left, Math.max(0, Math.floor(Number(qty[l.index]) || 0))) })) : [];
+  const r = useMemo(
+    () => (invoice ? refundable(invoice, db.refunds) : null),
+    [invoice, db.refunds],
+  );
+  const picked = r
+    ? r.lines.map((l) => ({
+        l,
+        q: Math.min(l.left, Math.max(0, Math.floor(Number(qty[l.index]) || 0))),
+      }))
+    : [];
   const sum = picked.reduce((s, p) => s + p.q * p.l.unitShare, 0);
   const amount = r ? Math.min(sum, r.cashLeft) : 0;
 
@@ -42,7 +57,9 @@ export function RefundDialog({
     if (!lines.length) return setError("اختر الخدمة المرتجعة واكتب كميتها.");
     if (!reason.trim()) return setError("اكتب سبب المرتجع.");
     if (requestRefund({ invoiceId: invoice.id, date, lines, reason: reason.trim() })) {
-      toast.success("أُرسل طلب المرتجع للمدير المالي. بعد الاعتماد يُصرف المبلغ من صفحة المرتجعات.");
+      toast.success(
+        "أُرسل طلب المرتجع للمدير المالي. بعد الاعتماد يُصرف المبلغ من صفحة المرتجعات.",
+      );
       onOpenChange(false);
     }
   }
@@ -53,7 +70,8 @@ export function RefundDialog({
         <DialogHeader className="text-right sm:text-right">
           <DialogTitle className="font-display text-2xl">مرتجع للمريض</DialogTitle>
           <DialogDescription>
-            إيصال <span dir="ltr">{invoice?.number}</span> — {invoice?.patientName}. اختر الخدمات التي أُلغيت؛ يُحسب المبلغ بما دفعه المريض فعلًا بعد الخصم ونصيب التأمين.
+            إيصال <span dir="ltr">{invoice?.number}</span> — {invoice?.patientName}. اختر الخدمات
+            التي أُلغيت؛ يُحسب المبلغ بما دفعه المريض فعلًا بعد الخصم ونصيب التأمين.
           </DialogDescription>
         </DialogHeader>
         {r && (
@@ -73,11 +91,19 @@ export function RefundDialog({
                     <tr key={l.index} className="border-b last:border-0">
                       <td className="px-3 py-2">
                         {l.description}
-                        {l.stockItemId && <span className="mr-1 text-[11px] text-muted-foreground">(يرجع للمخزن)</span>}
+                        {l.stockItemId && (
+                          <span className="mr-1 text-[11px] text-muted-foreground">
+                            (يرجع للمخزن)
+                          </span>
+                        )}
                       </td>
                       <td className="num px-3 py-2 text-left">
                         {int(l.qty)}
-                        {l.left < l.qty && <span className="block text-[11px] text-muted-foreground">متاح {int(l.left)}</span>}
+                        {l.left < l.qty && (
+                          <span className="block text-[11px] text-muted-foreground">
+                            متاح {int(l.left)}
+                          </span>
+                        )}
                       </td>
                       <td className="num px-3 py-2 text-left">{money(l.unitShare)}</td>
                       <td className="px-3 py-2">
@@ -100,10 +126,21 @@ export function RefundDialog({
             </div>
             <div className="grid gap-3 sm:grid-cols-[10rem_1fr]">
               <FieldRow label="التاريخ" htmlFor="rf-date">
-                <Input id="rf-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+                <Input
+                  id="rf-date"
+                  type="date"
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                />
               </FieldRow>
               <FieldRow label="سبب المرتجع" htmlFor="rf-reason">
-                <Textarea id="rf-reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="مثال: المريض ألغى التحليل قبل سحب العينة" />
+                <Textarea
+                  id="rf-reason"
+                  rows={2}
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  placeholder="مثال: المريض ألغى التحليل قبل سحب العينة"
+                />
               </FieldRow>
             </div>
             <div className="grid grid-cols-2 gap-y-1 rounded-lg border border-dashed bg-muted/60 p-3 text-sm">
@@ -114,8 +151,12 @@ export function RefundDialog({
             </div>
             {error && <p className="text-sm font-medium text-destructive">{error}</p>}
             <DialogFooter className="gap-2 sm:justify-start">
-              <Button type="submit" disabled={!r.cashLeft}>إرسال للاعتماد</Button>
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>إلغاء</Button>
+              <Button type="submit" disabled={!r.cashLeft}>
+                إرسال للاعتماد
+              </Button>
+              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                إلغاء
+              </Button>
             </DialogFooter>
           </form>
         )}

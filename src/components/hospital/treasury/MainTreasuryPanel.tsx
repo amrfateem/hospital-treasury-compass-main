@@ -13,7 +13,10 @@ import { cn } from "@/lib/utils";
 export function periodRange(period: string): Range {
   if (period === "all") return { from: "0000-01-01", to: "9999-12-31" };
   const [y, m] = period.split("-").map(Number) as [number, number];
-  return { from: `${period}-01`, to: `${period}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, "0")}` };
+  return {
+    from: `${period}-01`,
+    to: `${period}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, "0")}`,
+  };
 }
 
 /**
@@ -34,14 +37,23 @@ export function MainTreasuryPanel({ period }: { period: string }) {
   const sum = data?.summary ?? null;
   const todaySum = data?.today ?? null;
   const icuBalance = data?.icuBalance ?? 0;
-  if (!sum || !todaySum) return <section className="ledger-card mb-6 h-40 animate-pulse" aria-hidden />;
+  if (!sum || !todaySum)
+    return <section className="ledger-card mb-6 h-40 animate-pulse" aria-hidden />;
   const boxName = db.cashboxes.find((b) => b.id === boxId)?.name ?? "الخزينة";
   const methods = Object.keys(sum.byMethod);
   const totals = sum.collectors.reduce(
-    (t, r) => ({ count: t.count + r.count, collected: t.collected + r.collected, paidOut: t.paidOut + r.paidOut, short: t.short + r.shortage, surplus: t.surplus + r.surplus, net: t.net + r.net }),
+    (t, r) => ({
+      count: t.count + r.count,
+      collected: t.collected + r.collected,
+      paidOut: t.paidOut + r.paidOut,
+      short: t.short + r.shortage,
+      surplus: t.surplus + r.surplus,
+      net: t.net + r.net,
+    }),
     { count: 0, collected: 0, paidOut: 0, short: 0, surplus: 0, net: 0 },
   );
-  const spanLabel = span === "today" ? "اليوم" : period === "all" ? "كل الفترات" : `شهر ${monthLabel(period)}`;
+  const spanLabel =
+    span === "today" ? "اليوم" : period === "all" ? "كل الفترات" : `شهر ${monthLabel(period)}`;
 
   return (
     <section className="mb-6 grid gap-4" aria-label="الخزينة الرئيسية">
@@ -52,7 +64,9 @@ export function MainTreasuryPanel({ period }: { period: string }) {
               <Vault className="size-3.5" /> {boxName}
             </span>
             <p className="mt-3 text-xs opacity-80">رصيد {boxName} الآن</p>
-            <p className="num font-display text-3xl font-bold tracking-tight">{money(sum.balance)} ج.م</p>
+            <p className="num font-display text-3xl font-bold tracking-tight">
+              {money(sum.balance)} ج.م
+            </p>
             <p className="mt-1 text-xs opacity-75">
               خزنة العناية المركزة: <strong className="num">{money(icuBalance)}</strong> ج.م
             </p>
@@ -71,8 +85,8 @@ export function MainTreasuryPanel({ period }: { period: string }) {
           </div>
         </div>
         <p className="relative z-10 mt-3 text-[11px] opacity-75">
-          كل موظف بيحصّل في ورديته على خزنة قسمه: العناية على خزنة العناية، وباقي الأقسام على الرئيسية.
-          النثريات والمصروفات بتتصرف من الخزينة المختارة، والحسابات البنكية لوحدها.
+          كل موظف بيحصّل في ورديته على خزنة قسمه: العناية على خزنة العناية، وباقي الأقسام على
+          الرئيسية. النثريات والمصروفات بتتصرف من الخزينة المختارة، والحسابات البنكية لوحدها.
         </p>
       </div>
 
@@ -82,10 +96,18 @@ export function MainTreasuryPanel({ period }: { period: string }) {
             <Users className="size-4" /> مين حصّل كام — {spanLabel}
           </h2>
           <div className="flex gap-1.5" role="group" aria-label="فترة التحصيل">
-            <button type="button" className={cn("chip-filter", span === "today" && "chip-filter-active")} onClick={() => setSpan("today")}>
+            <button
+              type="button"
+              className={cn("chip-filter", span === "today" && "chip-filter-active")}
+              onClick={() => setSpan("today")}
+            >
               اليوم
             </button>
-            <button type="button" className={cn("chip-filter", span === "period" && "chip-filter-active")} onClick={() => setSpan("period")}>
+            <button
+              type="button"
+              className={cn("chip-filter", span === "period" && "chip-filter-active")}
+              onClick={() => setSpan("period")}
+            >
               الفترة المختارة في الدفتر
             </button>
           </div>
@@ -109,7 +131,9 @@ export function MainTreasuryPanel({ period }: { period: string }) {
               <tr key={r.key} className="border-b last:border-0 hover:bg-muted/50">
                 <Td className="font-semibold">{r.name}</Td>
                 <Td num>{r.count}</Td>
-                <Td num className="font-semibold text-income">{money(r.collected)}</Td>
+                <Td num className="font-semibold text-income">
+                  {money(r.collected)}
+                </Td>
                 {methods.length > 1 && (
                   <Td className="text-[11px] text-muted-foreground">
                     {Object.entries(r.byMethod)
@@ -117,13 +141,23 @@ export function MainTreasuryPanel({ period }: { period: string }) {
                       .join(" • ") || "—"}
                   </Td>
                 )}
-                <Td num className="text-expense">{r.paidOut ? money(r.paidOut) : "—"}</Td>
-                <Td num className="text-destructive">{r.shortage ? money(r.shortage) : "—"}</Td>
-                <Td num className="text-income">{r.surplus ? money(r.surplus) : "—"}</Td>
-                <Td num className="font-bold">{money(r.net)}</Td>
+                <Td num className="text-expense">
+                  {r.paidOut ? money(r.paidOut) : "—"}
+                </Td>
+                <Td num className="text-destructive">
+                  {r.shortage ? money(r.shortage) : "—"}
+                </Td>
+                <Td num className="text-income">
+                  {r.surplus ? money(r.surplus) : "—"}
+                </Td>
+                <Td num className="font-bold">
+                  {money(r.net)}
+                </Td>
                 <Td className="text-[11px]">
                   {r.openShift ? (
-                    <span className="rounded-full bg-income/10 px-2 py-0.5 text-income">مفتوحة (رقم {r.openShift.number})</span>
+                    <span className="rounded-full bg-income/10 px-2 py-0.5 text-income">
+                      مفتوحة (رقم {r.openShift.number})
+                    </span>
                   ) : r.key.startsWith("u:") ? (
                     <span className="text-muted-foreground">مقفولة</span>
                   ) : (
@@ -132,20 +166,35 @@ export function MainTreasuryPanel({ period }: { period: string }) {
                 </Td>
               </tr>
             ))}
-            {!sum.collectors.length && <EmptyRow cols={methods.length > 1 ? 9 : 8} text={`مفيش تحصيل ${spanLabel}.`} />}
+            {!sum.collectors.length && (
+              <EmptyRow cols={methods.length > 1 ? 9 : 8} text={`مفيش تحصيل ${spanLabel}.`} />
+            )}
             {sum.collectors.length > 0 && (
               <tr className="border-t-2 bg-muted/40 font-bold">
                 <Td>الإجمالي</Td>
                 <Td num>{totals.count}</Td>
-                <Td num className="text-income">{money(totals.collected)}</Td>
+                <Td num className="text-income">
+                  {money(totals.collected)}
+                </Td>
                 {methods.length > 1 && (
                   <Td className="text-[11px] text-muted-foreground">
-                    {methods.map((m) => `${listLabel(db.lists.paymentMethods, m)} ${money(sum.byMethod[m] ?? 0)}`).join(" • ")}
+                    {methods
+                      .map(
+                        (m) =>
+                          `${listLabel(db.lists.paymentMethods, m)} ${money(sum.byMethod[m] ?? 0)}`,
+                      )
+                      .join(" • ")}
                   </Td>
                 )}
-                <Td num className="text-expense">{money(totals.paidOut)}</Td>
-                <Td num className="text-destructive">{money(totals.short)}</Td>
-                <Td num className="text-income">{money(totals.surplus)}</Td>
+                <Td num className="text-expense">
+                  {money(totals.paidOut)}
+                </Td>
+                <Td num className="text-destructive">
+                  {money(totals.short)}
+                </Td>
+                <Td num className="text-income">
+                  {money(totals.surplus)}
+                </Td>
                 <Td num>{money(totals.net)}</Td>
                 <Td />
               </tr>

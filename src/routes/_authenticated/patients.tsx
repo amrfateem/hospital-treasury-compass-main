@@ -4,7 +4,15 @@ import { FolderOpen, HandCoins, Loader2, UserRoundPlus, Users } from "lucide-rea
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { PageHeader, StatCard } from "@/components/hospital/ui";
-import { EmptyRow, FilterBar, HeadRow, SearchBox, TableCard, Td, Th } from "@/components/hospital/kit";
+import {
+  EmptyRow,
+  FilterBar,
+  HeadRow,
+  SearchBox,
+  TableCard,
+  Td,
+  Th,
+} from "@/components/hospital/kit";
 import { PatientDialog } from "@/components/hospital/patients/PatientDialog";
 import { PatientFileSheet, patientMoneyKey } from "@/components/hospital/patients/PatientFileSheet";
 import { dateLabel, egp, int, money } from "@/lib/hospital/format";
@@ -18,7 +26,10 @@ export const Route = createFileRoute("/_authenticated/patients")({
   head: () => ({
     meta: [
       { title: "ملفات المرضى والمبالغ المتبقية | مستشفى الرحمة التخصصي" },
-      { name: "description", content: "بحث في ملفات المرضى، إيصالات كل مريض، المدفوع والمتبقي عليه، وتحصيل المتبقي." },
+      {
+        name: "description",
+        content: "بحث في ملفات المرضى، إيصالات كل مريض، المدفوع والمتبقي عليه، وتحصيل المتبقي.",
+      },
       { property: "og:title", content: "ملفات المرضى والمبالغ المتبقية | مستشفى الرحمة التخصصي" },
       { property: "og:description", content: "ملف كل مريض مربوط بإيصالاته والمتبقي عليه." },
       { property: "og:type", content: "website" },
@@ -60,7 +71,10 @@ function PatientsPage() {
     enabled: ids.length > 0,
     placeholderData: keepPreviousData,
   });
-  const debtors = useQuery({ queryKey: [...patientMoneyKey, version, "debtors"], queryFn: () => getPatientDebtors() });
+  const debtors = useQuery({
+    queryKey: [...patientMoneyKey, version, "debtors"],
+    queryFn: () => getPatientDebtors(),
+  });
   const totalRemaining = (debtors.data ?? []).reduce((s, d) => s + d.remaining, 0);
 
   return (
@@ -78,15 +92,47 @@ function PatientsPage() {
         }
       />
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
-        <StatCard label="مرضى عليهم مبالغ متبقية" value={debtors.data ? int(debtors.data.length) : "…"} icon={Users} tone="copper" />
-        <StatCard label="إجمالي المتبقي على المرضى" value={debtors.data ? egp(totalRemaining) : "…"} icon={HandCoins} tone="expense" />
-        <StatCard label="نتائج البحث الحالية" value={list.data ? int(list.data.length) : "…"} icon={FolderOpen} hint="تُعرض أحدث ٥٠ ملفًا مطابقًا" />
+        <StatCard
+          label="مرضى عليهم مبالغ متبقية"
+          value={debtors.data ? int(debtors.data.length) : "…"}
+          icon={Users}
+          tone="copper"
+        />
+        <StatCard
+          label="إجمالي المتبقي على المرضى"
+          value={debtors.data ? egp(totalRemaining) : "…"}
+          icon={HandCoins}
+          tone="expense"
+        />
+        <StatCard
+          label="نتائج البحث الحالية"
+          value={list.data ? int(list.data.length) : "…"}
+          icon={FolderOpen}
+          hint="تُعرض أحدث ٥٠ ملفًا مطابقًا"
+        />
       </div>
       <FilterBar>
-        <SearchBox value={q} onChange={setQ} placeholder="ابحث بالاسم أو رقم الملف أو التليفون أو الرقم القومي" className="md:max-w-md" />
+        <SearchBox
+          value={q}
+          onChange={setQ}
+          placeholder="ابحث بالاسم أو رقم الملف أو التليفون أو الرقم القومي"
+          className="md:max-w-md"
+        />
         <div className="flex gap-1.5" role="tablist" aria-label="عرض">
-          {([["all", "كل الملفات"], ["debtors", "عليهم متبقي"]] as const).map(([k, label]) => (
-            <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => setView(k)} className={cn("chip-filter", view === k && "chip-filter-active")}>
+          {(
+            [
+              ["all", "كل الملفات"],
+              ["debtors", "عليهم متبقي"],
+            ] as const
+          ).map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              role="tab"
+              aria-selected={view === k}
+              onClick={() => setView(k)}
+              className={cn("chip-filter", view === k && "chip-filter-active")}
+            >
               {label}
             </button>
           ))}
@@ -118,8 +164,12 @@ function PatientsPage() {
                   <Td className="num">{p.phone || "—"}</Td>
                   <Td num>{m ? int(m.receipts) : "…"}</Td>
                   <Td num>{m ? money(m.billed) : "…"}</Td>
-                  <Td num className="text-income">{m ? money(m.paidAtDesk + m.collected) : "…"}</Td>
-                  <Td num className={cn(m && m.remaining > 0 && "font-bold text-expense")}>{m ? money(m.remaining) : "…"}</Td>
+                  <Td num className="text-income">
+                    {m ? money(m.paidAtDesk + m.collected) : "…"}
+                  </Td>
+                  <Td num className={cn(m && m.remaining > 0 && "font-bold text-expense")}>
+                    {m ? money(m.remaining) : "…"}
+                  </Td>
                   <Td>
                     <Button size="sm" variant="outline" onClick={() => setOpenId(p.id)}>
                       <FolderOpen /> فتح الملف
@@ -129,7 +179,14 @@ function PatientsPage() {
               );
             })}
             {!list.isLoading && !list.data?.length && (
-              <EmptyRow cols={8} text={query ? "لا يوجد ملف بهذا البحث." : "لا توجد ملفات مرضى بعد — تُفتح تلقائيًا مع أول إيصال، أو أضف ملفًا جديدًا."} />
+              <EmptyRow
+                cols={8}
+                text={
+                  query
+                    ? "لا يوجد ملف بهذا البحث."
+                    : "لا توجد ملفات مرضى بعد — تُفتح تلقائيًا مع أول إيصال، أو أضف ملفًا جديدًا."
+                }
+              />
             )}
             {list.isLoading && <EmptyRow cols={8} text="جارٍ التحميل..." />}
           </tbody>
@@ -149,7 +206,13 @@ function PatientsPage() {
           </thead>
           <tbody>
             {(debtors.data ?? [])
-              .filter((d) => !query || d.name.includes(query) || d.phone?.includes(query) || d.mrn?.includes(query))
+              .filter(
+                (d) =>
+                  !query ||
+                  d.name.includes(query) ||
+                  d.phone?.includes(query) ||
+                  d.mrn?.includes(query),
+              )
               .map((d) => (
                 <tr key={d.patientId} className="border-b last:border-0 hover:bg-muted/40">
                   <Td className="num font-mono text-xs">{d.mrn ?? "—"}</Td>
@@ -157,7 +220,9 @@ function PatientsPage() {
                   <Td className="num">{d.phone || "—"}</Td>
                   <Td>{d.lastDate ? dateLabel(d.lastDate) : "—"}</Td>
                   <Td num>{money(d.billed)}</Td>
-                  <Td num className="font-bold text-expense">{money(d.remaining)}</Td>
+                  <Td num className="font-bold text-expense">
+                    {money(d.remaining)}
+                  </Td>
                   <Td>
                     <Button size="sm" variant="outline" onClick={() => setOpenId(d.patientId)}>
                       <FolderOpen /> فتح الملف
@@ -165,7 +230,9 @@ function PatientsPage() {
                   </Td>
                 </tr>
               ))}
-            {debtors.data && !debtors.data.length && <EmptyRow cols={7} text="لا يوجد مرضى عليهم مبالغ متبقية." />}
+            {debtors.data && !debtors.data.length && (
+              <EmptyRow cols={7} text="لا يوجد مرضى عليهم مبالغ متبقية." />
+            )}
           </tbody>
         </TableCard>
       )}
@@ -179,7 +246,11 @@ function PatientsPage() {
           if (editing === "new") setOpenId(p.id);
         }}
       />
-      <PatientFileSheet patientId={openId} onOpenChange={(o) => !o && (setOpenId(null), void list.refetch())} onEdit={(p) => setEditing(p)} />
+      <PatientFileSheet
+        patientId={openId}
+        onOpenChange={(o) => !o && (setOpenId(null), void list.refetch())}
+        onEdit={(p) => setEditing(p)}
+      />
     </div>
   );
 }

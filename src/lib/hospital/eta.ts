@@ -133,7 +133,12 @@ export function validateEInvoice(
   if (!RIN.test(issuer.taxId.replace(/\D/g, "")))
     out.push("رقم التسجيل الضريبي للمستشفى غير مكتمل (٩ أرقام) — من الإعدادات.");
   if (!eta.activityCode.trim()) out.push("كود النشاط الضريبي للمستشفى غير محدد.");
-  if (!eta.governate.trim() || !eta.regionCity.trim() || !eta.street.trim() || !eta.buildingNumber.trim())
+  if (
+    !eta.governate.trim() ||
+    !eta.regionCity.trim() ||
+    !eta.street.trim() ||
+    !eta.buildingNumber.trim()
+  )
     out.push("عنوان فرع المستشفى (المحافظة، المدينة، الشارع، رقم المبنى) غير مكتمل.");
   if (!inv.receiver.name.trim()) out.push("اكتب اسم المستلم.");
   const total = eInvoiceTotals(inv).total;
@@ -141,14 +146,18 @@ export function validateEInvoice(
     out.push("رقم التسجيل الضريبي للجهة المستلمة يجب أن يكون ٩ أرقام.");
   if (inv.receiver.type === "P" && (inv.receiver.id || total >= PERSON_ID_THRESHOLD)) {
     if (!NATIONAL_ID.test(inv.receiver.id.replace(/\D/g, "")))
-      out.push(`الرقم القومي للمريض (١٤ رقمًا) مطلوب للفواتير من ${PERSON_ID_THRESHOLD.toLocaleString("ar-EG")} ج.م.`);
+      out.push(
+        `الرقم القومي للمريض (١٤ رقمًا) مطلوب للفواتير من ${PERSON_ID_THRESHOLD.toLocaleString("ar-EG")} ج.م.`,
+      );
   }
   if (inv.receiver.type === "F" && !inv.receiver.id.trim()) out.push("اكتب رقم جواز سفر المستلم.");
   if (!inv.lines.length) out.push("الفاتورة بلا بنود.");
   inv.lines.forEach((l, i) => {
     if (!l.description.trim()) out.push(`البند ${i + 1}: بلا وصف.`);
     if (!(l.itemCode || eta.defaultItemCode).trim())
-      out.push(`البند ${i + 1}: لا يوجد كود صنف (EGS) — أضف كودًا افتراضيًا في إعدادات الفاتورة الإلكترونية.`);
+      out.push(
+        `البند ${i + 1}: لا يوجد كود صنف (EGS) — أضف كودًا افتراضيًا في إعدادات الفاتورة الإلكترونية.`,
+      );
     if (!(l.qty > 0) || !(l.unitPrice >= 0)) out.push(`البند ${i + 1}: الكمية أو السعر غير صحيح.`);
   });
   return out;
@@ -174,7 +183,14 @@ export function etaDocument(
         rate: l.taxType === "vat14" ? ETA_VAT_RATE : 0,
       },
       ...(totals.whtRate > 0
-        ? [{ taxType: "T4", amount: whtAmount, subType: ETA_WHT_SUBTYPES[inv.whtType], rate: totals.whtRate * 100 }]
+        ? [
+            {
+              taxType: "T4",
+              amount: whtAmount,
+              subType: ETA_WHT_SUBTYPES[inv.whtType],
+              rate: totals.whtRate * 100,
+            },
+          ]
         : []),
     ];
     return {
@@ -197,7 +213,13 @@ export function etaDocument(
   });
   const sum = (k: "salesTotal" | "netTotal" | "total") => r5(lines.reduce((s, l) => s + l[k], 0));
   const taxTotal = (t: string) =>
-    r5(lines.reduce((s, l) => s + l.taxableItems.filter((x) => x.taxType === t).reduce((a, x) => a + x.amount, 0), 0));
+    r5(
+      lines.reduce(
+        (s, l) =>
+          s + l.taxableItems.filter((x) => x.taxType === t).reduce((a, x) => a + x.amount, 0),
+        0,
+      ),
+    );
   return {
     issuer: {
       address: {
@@ -213,7 +235,13 @@ export function etaDocument(
       name: issuer.name,
     },
     receiver: {
-      address: { country: "EG", governate: "", regionCity: "", street: inv.receiver.address ?? "", buildingNumber: "" },
+      address: {
+        country: "EG",
+        governate: "",
+        regionCity: "",
+        street: inv.receiver.address ?? "",
+        buildingNumber: "",
+      },
       type: inv.receiver.type,
       id: inv.receiver.id.replace(inv.receiver.type === "F" ? /\s/g : /\D/g, ""),
       name: inv.receiver.name,
@@ -243,12 +271,21 @@ export function vatPosition(
   supplierVat: { date: string; vat: number; wht: number }[],
   prefix: string,
 ) {
-  const live = eInvoices.filter((e) => e.date.startsWith(prefix) && e.status !== "cancelled" && e.status !== "rejected");
+  const live = eInvoices.filter(
+    (e) => e.date.startsWith(prefix) && e.status !== "cancelled" && e.status !== "rejected",
+  );
   const t = live.map(eInvoiceTotals);
   const output = round2(t.reduce((s, x) => s + x.vat, 0));
   const whtByCustomers = round2(t.reduce((s, x) => s + x.wht, 0));
   const sup = supplierVat.filter((s) => s.date.startsWith(prefix));
   const input = round2(sup.reduce((s, x) => s + x.vat, 0));
   const whtToPay = round2(sup.reduce((s, x) => s + x.wht, 0));
-  return { output, input, net: round2(output - input), whtByCustomers, whtToPay, count: live.length };
+  return {
+    output,
+    input,
+    net: round2(output - input),
+    whtByCustomers,
+    whtToPay,
+    count: live.length,
+  };
 }

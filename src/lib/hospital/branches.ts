@@ -10,7 +10,9 @@ export const branchOfBox = (db: Pick<HospitalDB, "cashboxes">, boxId: string | u
 /** The records of one branch ("all" = the whole hospital). */
 export function dbForBranch(db: HospitalDB, branchId: string): HospitalDB {
   if (!branchId || branchId === "all") return db;
-  const boxes = new Set(db.cashboxes.filter((b) => (b.branchId || MAIN_BRANCH_ID) === branchId).map((b) => b.id));
+  const boxes = new Set(
+    db.cashboxes.filter((b) => (b.branchId || MAIN_BRANCH_ID) === branchId).map((b) => b.id),
+  );
   const inBranch = (boxId: string | undefined) => boxes.has(boxId || MAIN_BOX_ID);
   return {
     ...db,

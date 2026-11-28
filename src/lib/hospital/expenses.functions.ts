@@ -14,7 +14,10 @@ const filters = z.object({
 });
 
 /** Page changes for the same filter reuse the built register (a month is ~2k expenses). */
-let cache: { key: string; ledger: Awaited<ReturnType<typeof import("./expenses.server")["expensesLedger"]>> } | null = null;
+let cache: {
+  key: string;
+  ledger: Awaited<ReturnType<(typeof import("./expenses.server"))["expensesLedger"]>>;
+} | null = null;
 const CACHE_ROWS = 25_000;
 
 /** One page of the expense register with its totals and per-category/per-department breakdown. */

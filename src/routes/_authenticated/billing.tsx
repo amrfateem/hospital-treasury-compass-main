@@ -1,5 +1,22 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { BedDouble, CalendarDays, FileOutput, FileText, HandCoins, ListChecks, Lock, MoreHorizontal, Pencil, Plus, Printer, Receipt, ReceiptText, Trash2, Undo2, Wallet } from "lucide-react";
+import {
+  BedDouble,
+  CalendarDays,
+  FileOutput,
+  FileText,
+  HandCoins,
+  ListChecks,
+  Lock,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Printer,
+  Receipt,
+  ReceiptText,
+  Trash2,
+  Undo2,
+  Wallet,
+} from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -126,8 +143,12 @@ function BillingPage() {
   const discounts = data?.totals.discounts ?? 0;
   const restTotal = data?.totals.rest ?? 0;
   const insurer = data?.totals.insurer ?? 0;
-  const pendingReq = new Set(db.editRequests.filter((r) => r.status === "pending").map((r) => r.invoiceId));
-  const refunded = new Set(db.refunds.filter((r) => r.status !== "rejected").map((r) => r.invoiceId));
+  const pendingReq = new Set(
+    db.editRequests.filter((r) => r.status === "pending").map((r) => r.invoiceId),
+  );
+  const refunded = new Set(
+    db.refunds.filter((r) => r.status !== "rejected").map((r) => r.invoiceId),
+  );
 
   function openNew(k: ReceiptDeskKey) {
     setEditing(null);
@@ -181,7 +202,11 @@ function BillingPage() {
       createdAt: Date.now(),
       createdBy: me?.name,
     };
-    const html = thermalReceiptHtml(db, sample, { ...layoutOf(printer), copies: 1, printedAt: Date.now() });
+    const html = thermalReceiptHtml(db, sample, {
+      ...layoutOf(printer),
+      copies: 1,
+      printedAt: Date.now(),
+    });
     void (async () => {
       if (printer.silent && isNativePrint()) {
         try {
@@ -196,7 +221,9 @@ function BillingPage() {
           return;
         } catch (e) {
           const message = e instanceof Error ? e.message : "خطأ غير معروف";
-          toast.error(`تعذّرت الطباعة المباشرة: ${message}`, { description: "سنفتح نافذة الطباعة كبديل." });
+          toast.error(`تعذّرت الطباعة المباشرة: ${message}`, {
+            description: "سنفتح نافذة الطباعة كبديل.",
+          });
         }
       }
       await printHtml(html, printer.width, printer.page);
@@ -208,8 +235,12 @@ function BillingPage() {
       `${action === "edit" ? `الإيصال ${inv.number} مطبوع. اكتب سبب طلب التعديل` : `اكتب سبب طلب إلغاء الإيصال ${inv.number}`} ليعتمده ${me?.role === "finance" ? "مدير المستشفى" : "المدير المالي"}:`,
     );
     if (reason === null) return;
-    if (!reason.trim()) { toast.error("اكتب سبب الطلب."); return; }
-    if (await requestInvoiceChange(inv.id, action, reason)) toast.success("أُرسل الطلب للاعتماد — لن يتغير الإيصال قبل الموافقة.");
+    if (!reason.trim()) {
+      toast.error("اكتب سبب الطلب.");
+      return;
+    }
+    if (await requestInvoiceChange(inv.id, action, reason))
+      toast.success("أُرسل الطلب للاعتماد — لن يتغير الإيصال قبل الموافقة.");
   }
 
   return (
@@ -284,7 +315,12 @@ function BillingPage() {
                 </span>
               </button>
               {canEdit && (
-                <Button size="sm" variant="secondary" className="h-8" onClick={() => openNew(d.key)}>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="h-8"
+                  onClick={() => openNew(d.key)}
+                >
                   <Plus /> إيصال جديد
                 </Button>
               )}
@@ -304,7 +340,14 @@ function BillingPage() {
                 ["rest", "عليها متبقٍ"],
               ] as const
             ).map(([k, label]) => (
-              <button key={k} type="button" role="tab" aria-selected={show === k} onClick={() => setShow(k)} className={cn("chip-filter", show === k && "chip-filter-active")}>
+              <button
+                key={k}
+                type="button"
+                role="tab"
+                aria-selected={show === k}
+                onClick={() => setShow(k)}
+                className={cn("chip-filter", show === k && "chip-filter-active")}
+              >
                 {label}
               </button>
             ))}
@@ -315,14 +358,36 @@ function BillingPage() {
             </Button>
           )}
         </div>
-        <SearchBox value={query} onChange={setQuery} placeholder="اسم المريض، رقم الملف أو رقم الإيصال" className="sm:w-80" />
+        <SearchBox
+          value={query}
+          onChange={setQuery}
+          placeholder="اسم المريض، رقم الملف أو رقم الإيصال"
+          className="sm:w-80"
+        />
       </div>
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="عدد الإيصالات" value={int(count)} icon={FileText} />
-        <StatCard label="صافي الإيرادات" value={money(total)} icon={Wallet} tone="income" hint={discounts ? `بعد خصومات ${money(discounts)}` : "بالجنيه المصري"} />
-        <StatCard label="المدفوع في الخزينة" value={money(collected)} icon={Receipt} hint={insurer ? `${money(insurer)} على جهات التعاقد` : undefined} />
-        <StatCard label="المتبقي على المرضى" value={money(restTotal)} icon={HandCoins} tone="expense" hint="من إيصالات هذه الفترة" />
+        <StatCard
+          label="صافي الإيرادات"
+          value={money(total)}
+          icon={Wallet}
+          tone="income"
+          hint={discounts ? `بعد خصومات ${money(discounts)}` : "بالجنيه المصري"}
+        />
+        <StatCard
+          label="المدفوع في الخزينة"
+          value={money(collected)}
+          icon={Receipt}
+          hint={insurer ? `${money(insurer)} على جهات التعاقد` : undefined}
+        />
+        <StatCard
+          label="المتبقي على المرضى"
+          value={money(restTotal)}
+          icon={HandCoins}
+          tone="expense"
+          hint="من إيصالات هذه الفترة"
+        />
       </div>
 
       <TableCard minWidth={900}>
@@ -339,41 +404,78 @@ function BillingPage() {
         </thead>
         <tbody>
           {days.map((day) => (
-            <DayRows key={day.date} date={day.date} today={today} count={day.items.length} total={day.total}>
+            <DayRows
+              key={day.date}
+              date={day.date}
+              today={today}
+              count={day.items.length}
+              total={day.total}
+            >
               {day.items.map(({ inv, a, c, rest }) => {
                 const fromStay = !!inv.admissionId;
                 const locked = fromStay || (asks && !canReceptionEdit(inv));
-                const settled = rest > 0 && inv.patientId && owedNow[inv.patientId]?.remaining === 0;
+                const settled =
+                  rest > 0 && inv.patientId && owedNow[inv.patientId]?.remaining === 0;
                 return (
                   <tr key={inv.id} className="border-b last:border-0 hover:bg-muted/50">
                     <Td className="font-mono text-xs">
                       <span dir="ltr">{inv.number}</span>
                       <div className="mt-1 flex flex-wrap gap-1 font-sans">
-                        {inv.printedAt && <span className="rounded bg-muted px-1.5 text-[10px] text-muted-foreground">مطبوع</span>}
-                        {exported.has(inv.id) && <span className="rounded bg-primary/10 px-1.5 text-[10px] text-primary">مُصدَّر</span>}
-                        {pendingReq.has(inv.id) && <span className="rounded bg-copper/15 px-1.5 text-[10px] text-copper">طلب قيد الاعتماد</span>}
-                        {fromStay && <span className="rounded bg-primary/10 px-1.5 text-[10px] text-primary">فاتورة خروج مقيم</span>}
-                        {refunded.has(inv.id) && <span className="rounded bg-expense/10 px-1.5 text-[10px] text-expense">عليه مرتجع</span>}
+                        {inv.printedAt && (
+                          <span className="rounded bg-muted px-1.5 text-[10px] text-muted-foreground">
+                            مطبوع
+                          </span>
+                        )}
+                        {exported.has(inv.id) && (
+                          <span className="rounded bg-primary/10 px-1.5 text-[10px] text-primary">
+                            مُصدَّر
+                          </span>
+                        )}
+                        {pendingReq.has(inv.id) && (
+                          <span className="rounded bg-copper/15 px-1.5 text-[10px] text-copper">
+                            طلب قيد الاعتماد
+                          </span>
+                        )}
+                        {fromStay && (
+                          <span className="rounded bg-primary/10 px-1.5 text-[10px] text-primary">
+                            فاتورة خروج مقيم
+                          </span>
+                        )}
+                        {refunded.has(inv.id) && (
+                          <span className="rounded bg-expense/10 px-1.5 text-[10px] text-expense">
+                            عليه مرتجع
+                          </span>
+                        )}
                       </div>
                     </Td>
                     <Td>
                       <p className="font-semibold">
                         {inv.patientName}
                         {inv.patientMrn && (
-                          <span className="num mr-1.5 text-[11px] font-normal text-muted-foreground" dir="ltr">
+                          <span
+                            className="num mr-1.5 text-[11px] font-normal text-muted-foreground"
+                            dir="ltr"
+                          >
                             {inv.patientMrn}
                           </span>
                         )}
                       </p>
                       <p className="line-clamp-1 text-xs text-muted-foreground">
-                        {[...(a.days ? [`إقامة ${int(a.days)} يوم`] : []), ...inv.items.map((i) => i.description)].join("، ")}
+                        {[
+                          ...(a.days ? [`إقامة ${int(a.days)} يوم`] : []),
+                          ...inv.items.map((i) => i.description),
+                        ].join("، ")}
                       </p>
                     </Td>
                     <Td>
                       <DeptBadge id={inv.department} />
                       {(c.clinic || c.referredBy || c.doctor) && (
                         <p className="mt-1 text-[11px] text-muted-foreground">
-                          {[c.clinic && `عيادة ${c.clinic}`, c.referredBy && `محوَّل من ${c.referredBy}`, c.doctor && `د. ${c.doctor}`]
+                          {[
+                            c.clinic && `عيادة ${c.clinic}`,
+                            c.referredBy && `محوَّل من ${c.referredBy}`,
+                            c.doctor && `د. ${c.doctor}`,
+                          ]
                             .filter(Boolean)
                             .join(" — ")}
                         </p>
@@ -384,7 +486,9 @@ function BillingPage() {
                       <p className="font-bold text-income">{money(a.paidNow)}</p>
                       <p className="text-[11px] font-normal text-muted-foreground">
                         {listLabel(db.lists.paymentMethods, inv.paymentMethod)}
-                        {inv.payer ? ` • ${listLabel(db.lists.payers, inv.payer.payerId)} ${int(a.coverage)}٪` : ""}
+                        {inv.payer
+                          ? ` • ${listLabel(db.lists.payers, inv.payer.payerId)} ${int(a.coverage)}٪`
+                          : ""}
                       </p>
                     </Td>
                     <Td num>
@@ -394,37 +498,69 @@ function BillingPage() {
                           {settled ? " — سُدِّد" : ""}
                         </span>
                       ) : a.credit > 0 ? (
-                        <span className="text-[11px] text-muted-foreground">آجل {money(a.credit)}</span>
+                        <span className="text-[11px] text-muted-foreground">
+                          آجل {money(a.credit)}
+                        </span>
                       ) : (
                         <span className="text-muted-foreground">—</span>
                       )}
                     </Td>
                     <Td>
                       <div className="flex justify-end gap-1">
-                        <Button size="sm" className="px-2" aria-label="طباعة على طابعة الإيصالات" onClick={() => printReceipt(inv)}>
+                        <Button
+                          size="sm"
+                          className="px-2"
+                          aria-label="طباعة على طابعة الإيصالات"
+                          onClick={() => printReceipt(inv)}
+                        >
                           <ReceiptText /> طباعة
                         </Button>
                         {canEdit && locked && !fromStay && (
-                          <Button variant="ghost" size="sm" className="px-2" disabled={pendingReq.has(inv.id)} onClick={() => askChange(inv, "edit")} aria-label="طلب تعديل من المدير">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="px-2"
+                            disabled={pendingReq.has(inv.id)}
+                            onClick={() => askChange(inv, "edit")}
+                            aria-label="طلب تعديل من المدير"
+                          >
                             <Lock /> طلب تعديل
                           </Button>
                         )}
                         {canEdit && !locked && (
-                          <Button variant="ghost" size="icon" aria-label="تعديل الإيصال" onClick={() => { setEditing(inv); setOpen(true); }}>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label="تعديل الإيصال"
+                            onClick={() => {
+                              setEditing(inv);
+                              setOpen(true);
+                            }}
+                          >
                             <Pencil />
                           </Button>
                         )}
                         <DropdownMenu dir="rtl">
                           <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" aria-label={`خيارات أخرى للإيصال ${inv.number}`}>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`خيارات أخرى للإيصال ${inv.number}`}
+                            >
                               <MoreHorizontal />
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            <DropdownMenuItem disabled={!!job} onSelect={() => setJob({ inv, format: "a4" })}>
+                            <DropdownMenuItem
+                              disabled={!!job}
+                              onSelect={() => setJob({ inv, format: "a4" })}
+                            >
                               <Printer /> طباعة A4
                             </DropdownMenuItem>
-                            <DropdownMenuItem disabled={!!job} onSelect={() => setJob({ inv, format: "a5" })}>
+                            <DropdownMenuItem
+                              disabled={!!job}
+                              onSelect={() => setJob({ inv, format: "a5" })}
+                            >
                               <Printer /> طباعة A5
                             </DropdownMenuItem>
                             {canAdd && a.paidNow > 0 && (
@@ -450,7 +586,11 @@ function BillingPage() {
                                       void askChange(inv, "delete");
                                       return;
                                     }
-                                    if (window.confirm(`حذف الإيصال ${inv.number}؟ سيُحذف قيده من الخزينة أيضًا.`)) {
+                                    if (
+                                      window.confirm(
+                                        `حذف الإيصال ${inv.number}؟ سيُحذف قيده من الخزينة أيضًا.`,
+                                      )
+                                    ) {
                                       void deletePatientInvoice(inv.id).then((ok) => {
                                         if (ok) toast.success("تم حذف الإيصال وقيده.");
                                       });
@@ -471,7 +611,16 @@ function BillingPage() {
             </DayRows>
           ))}
           {!count && (
-            <EmptyRow cols={7} text={show === "rest" ? "لا توجد إيصالات عليها متبقٍ في هذه الفترة." : show === "today" ? "لا توجد إيصالات اليوم بعد." : "لا توجد إيصالات في هذه الفترة."} />
+            <EmptyRow
+              cols={7}
+              text={
+                show === "rest"
+                  ? "لا توجد إيصالات عليها متبقٍ في هذه الفترة."
+                  : show === "today"
+                    ? "لا توجد إيصالات اليوم بعد."
+                    : "لا توجد إيصالات في هذه الفترة."
+              }
+            />
           )}
         </tbody>
       </TableCard>
@@ -510,9 +659,26 @@ function BillingPage() {
 const weekday = new Intl.DateTimeFormat("ar-EG", { weekday: "long" });
 
 /** One header row per day (newest first) so the desk sees today's receipts together. */
-function DayRows({ date, today, count, total, children }: { date: string; today: string; count: number; total: number; children: React.ReactNode }) {
+function DayRows({
+  date,
+  today,
+  count,
+  total,
+  children,
+}: {
+  date: string;
+  today: string;
+  count: number;
+  total: number;
+  children: React.ReactNode;
+}) {
   const yesterday = isoDate(new Date(Date.now() - 86_400_000));
-  const name = date === today ? "اليوم" : date === yesterday ? "أمس" : weekday.format(new Date(`${date}T12:00:00`));
+  const name =
+    date === today
+      ? "اليوم"
+      : date === yesterday
+        ? "أمس"
+        : weekday.format(new Date(`${date}T12:00:00`));
   return (
     <>
       <tr className="day-row border-b">
@@ -522,7 +688,8 @@ function DayRows({ date, today, count, total, children }: { date: string; today:
             <b>{name}</b>
             <span className="num text-muted-foreground">{dateLabel(date)}</span>
             <span className="mr-auto text-muted-foreground">
-              <span className="num">{int(count)}</span> إيصال — <b className="num text-foreground">{money(total)}</b> ج.م
+              <span className="num">{int(count)}</span> إيصال —{" "}
+              <b className="num text-foreground">{money(total)}</b> ج.م
             </span>
           </span>
         </td>

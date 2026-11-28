@@ -13,7 +13,9 @@ export const getLegacyOverview = createServerFn({ method: "POST" })
 
 export const getLegacyPatientHistory = createServerFn({ method: "POST" })
   .middleware([requireAuth])
-  .inputValidator((d: { patientId: string }) => z.object({ patientId: z.string().min(1).max(100) }).parse(d))
+  .inputValidator((d: { patientId: string }) =>
+    z.object({ patientId: z.string().min(1).max(100) }).parse(d),
+  )
   .handler(async ({ context, data }) => {
     if (!can(context.me, "patients", "view")) throw new Error("غير مسموح.");
     if (!data.patientId.startsWith("legacy-")) return [];
@@ -24,7 +26,15 @@ export const getLegacyPatientHistory = createServerFn({ method: "POST" })
 export const searchLegacyRecords = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: { kind: string; q: string }) =>
-    z.object({ kind: z.string().regex(/^[a-z_]+$/).max(60), q: z.string().max(100) }).parse(d),
+    z
+      .object({
+        kind: z
+          .string()
+          .regex(/^[a-z_]+$/)
+          .max(60),
+        q: z.string().max(100),
+      })
+      .parse(d),
   )
   .handler(async ({ context, data }) => {
     if (context.me.role !== "admin") throw new Error("هذه الصفحة لمدير المستشفى فقط.");
@@ -34,7 +44,17 @@ export const searchLegacyRecords = createServerFn({ method: "POST" })
 
 export const getLegacyDetails = createServerFn({ method: "POST" })
   .middleware([requireAuth])
-  .inputValidator((d: { table: string; id: string }) => z.object({ table: z.string().regex(/^[a-z_]+$/).max(60), id: z.string().min(1).max(100) }).parse(d))
+  .inputValidator((d: { table: string; id: string }) =>
+    z
+      .object({
+        table: z
+          .string()
+          .regex(/^[a-z_]+$/)
+          .max(60),
+        id: z.string().min(1).max(100),
+      })
+      .parse(d),
+  )
   .handler(async ({ context, data }) => {
     if (context.me.role !== "admin") throw new Error("تفاصيل النقل لمدير المستشفى فقط.");
     const { legacyDetails } = await import("./legacy-import.server");

@@ -18,9 +18,14 @@ describe("active migration with original dates and amounts", () => {
     expect(next.transactions).toHaveLength(4);
     expect(boxBalance("main", next.transactions, next.transfers)).toBe(100);
     const journal = buildJournal(next, "2026-11-25");
-    const cashDebit = journal.flatMap((j) => j.lines).filter((l) => l.account === "1100-main").reduce((n, l) => n + l.debit - l.credit, 0);
+    const cashDebit = journal
+      .flatMap((j) => j.lines)
+      .filter((l) => l.account === "1100-main")
+      .reduce((n, l) => n + l.debit - l.credit, 0);
     expect(cashDebit).toBe(100);
-    expect(journal.every((j) => j.lines.reduce((n, l) => n + l.debit - l.credit, 0) === 0)).toBe(true);
+    expect(journal.every((j) => j.lines.reduce((n, l) => n + l.debit - l.credit, 0) === 0)).toBe(
+      true,
+    );
   });
   it("keeps 2022 receipt and expense dates, full receipt time and source numbers", () => {
     const data = plan().document;
@@ -40,7 +45,12 @@ describe("active migration with original dates and amounts", () => {
     const next = runOp(emptyDB(), "importLegacyData", { document: data }, ctx);
     const first = next.patientInvoices[0];
     if (!first) throw new Error("missing receipt");
-    const edited = { ...next, patientInvoices: [{ ...first, notes: "edited", items: [{ description: "service", qty: 1, unitPrice: 80 }] }] };
+    const edited = {
+      ...next,
+      patientInvoices: [
+        { ...first, notes: "edited", items: [{ description: "service", qty: 1, unitPrice: 80 }] },
+      ],
+    };
     const again = runOp(edited, "importLegacyData", { document: data }, { ...ctx, now: 2000 });
     expect(again.patientInvoices).toHaveLength(1);
     expect(again.patientInvoices[0]?.items[0]?.unitPrice).toBe(80);
@@ -57,29 +67,63 @@ describe("active migration with original dates and amounts", () => {
     expect(next.patientInvoices[0]?.paymentMethod).toBe("legacy-unknown");
   });
   it("allows only the director to post the migration", () => {
-    expect(() => runOp(emptyDB(), "importLegacyData", { document: plan().document }, { ...ctx, actor: { ...admin, role: "finance" } })).toThrow();
+    expect(() =>
+      runOp(
+        emptyDB(),
+        "importLegacyData",
+        { document: plan().document },
+        { ...ctx, actor: { ...admin, role: "finance" } },
+      ),
+    ).toThrow();
   });
   it("refuses additions inside a closed fiscal year", () => {
     let db = runOp(emptyDB(), "importLegacyData", { document: plan().document }, ctx);
     db = runOp(db, "closeFiscalYear", { year: 2022 }, { ...ctx, now: 2000 });
     const tables = parseLegacyBackup(fixtureDump());
-    tables.set("revenues", [row(14, { 0: "99", 1: "8", 2: "99", 4: "7", 5: "25", 6: "6", 9: "2022-12-30 10:00:00" })]);
-    expect(() => runOp(db, "importLegacyData", { document: buildLegacyPlan(tables).document }, { ...ctx, now: 3000 })).toThrow(/2022/);
+    tables.set("revenues", [
+      row(14, { 0: "99", 1: "8", 2: "99", 4: "7", 5: "25", 6: "6", 9: "2022-12-30 10:00:00" }),
+    ]);
+    expect(() =>
+      runOp(
+        db,
+        "importLegacyData",
+        { document: buildLegacyPlan(tables).document },
+        { ...ctx, now: 3000 },
+      ),
+    ).toThrow(/2022/);
   });
   it("refuses additions on a closed treasury day", () => {
     let db = runOp(emptyDB(), "importLegacyData", { document: plan().document }, ctx);
-    db = runOp(db, "closeCashDay", { id: "close-test", date: "2022-08-02", boxId: "main", counted: 0 }, { ...ctx, now: 2000 });
+    db = runOp(
+      db,
+      "closeCashDay",
+      { id: "close-test", date: "2022-08-02", boxId: "main", counted: 0 },
+      { ...ctx, now: 2000 },
+    );
     const tables = parseLegacyBackup(fixtureDump());
-    tables.set("revenues", [row(14, { 0: "99", 1: "8", 2: "99", 4: "7", 5: "25", 6: "6", 9: "2022-08-02 10:00:00" })]);
-    expect(() => runOp(db, "importLegacyData", { document: buildLegacyPlan(tables).document }, { ...ctx, now: 3000 })).toThrow();
+    tables.set("revenues", [
+      row(14, { 0: "99", 1: "8", 2: "99", 4: "7", 5: "25", 6: "6", 9: "2022-08-02 10:00:00" }),
+    ]);
+    expect(() =>
+      runOp(
+        db,
+        "importLegacyData",
+        { document: buildLegacyPlan(tables).document },
+        { ...ctx, now: 3000 },
+      ),
+    ).toThrow();
   });
   it("rejects invalid dates and unparsed INSERTs rather than inventing or dropping data", () => {
     expect(sourceDate("2022-02-30")).toBeNull();
     expect(sourceDate("0000-00-00")).toBeNull();
     expect(sourceTime("2022-08-02 16:24:05")).toBe(Date.parse("2022-08-02T16:24:05Z"));
-    expect(() => parseLegacyBackup(fixtureDump() + '\nINSERT INTO bad VALUES("1"),("2");')).toThrow();
+    expect(() =>
+      parseLegacyBackup(fixtureDump() + '\nINSERT INTO bad VALUES("1"),("2");'),
+    ).toThrow();
     const patient = fixtureRows.patients[0];
     if (!patient) throw new Error("missing fixture");
-    expect(() => parseLegacyBackup(fixtureDump() + "\n" + statement("patients", patient))).toThrow();
+    expect(() =>
+      parseLegacyBackup(fixtureDump() + "\n" + statement("patients", patient)),
+    ).toThrow();
   });
 });

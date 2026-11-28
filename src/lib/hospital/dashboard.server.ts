@@ -56,7 +56,9 @@ export async function dashboardData(me: Me, today: string, period: string): Prom
     },
     totals: dashboardTotals(entries, today),
     depts,
-    recent: [...db.transactions].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt).slice(0, 8),
+    recent: [...db.transactions]
+      .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt)
+      .slice(0, 8),
     alerts: can(me, "approvals", "view")
       ? controlAlerts(db, `${period}-01`, `${period}-31`, today)
           .filter((a) => a.level === "high")

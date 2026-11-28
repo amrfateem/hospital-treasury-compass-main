@@ -29,7 +29,9 @@ export const requireAuth = createMiddleware({ type: "function" }).server(async (
     }
     const host = hostName(getRequestHeader("host"));
     const local = localNames();
-    const same = !!originName && (originName === host || (local.has(originName) && (local.has(host) || !host)));
+    const same =
+      !!originName &&
+      (originName === host || (local.has(originName) && (local.has(host) || !host)));
     if (!same) {
       console.error("[alrahma] origin refused", { origin, host: getRequestHeader("host") });
       throw new Error("طلب من مصدر غير معروف.");

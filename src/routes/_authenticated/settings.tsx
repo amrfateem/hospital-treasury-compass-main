@@ -33,7 +33,17 @@ import {
   type HospitalSettings,
 } from "@/lib/hospital/store";
 
-const TABS = ["users", "departments", "lists", "boxes", "branches", "hospital", "tax", "backup", "reset"] as const;
+const TABS = [
+  "users",
+  "departments",
+  "lists",
+  "boxes",
+  "branches",
+  "hospital",
+  "tax",
+  "backup",
+  "reset",
+] as const;
 type Tab = (typeof TABS)[number];
 
 export const Route = createFileRoute("/_authenticated/settings")({

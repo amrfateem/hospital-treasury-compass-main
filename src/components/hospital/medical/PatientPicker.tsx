@@ -39,14 +39,24 @@ export function PatientPicker({
         <span className="truncate font-semibold">
           {value.fullName} <span className="num text-xs text-muted-foreground">{value.mrn}</span>
         </span>
-        <button type="button" aria-label="تغيير المريض" onClick={() => onChange(null)} className="text-muted-foreground hover:text-foreground">
+        <button
+          type="button"
+          aria-label="تغيير المريض"
+          onClick={() => onChange(null)}
+          className="text-muted-foreground hover:text-foreground"
+        >
           <X className="size-4" />
         </button>
       </div>
     );
   return (
     <div className="relative">
-      <Input aria-label="ابحث عن المريض" placeholder="اسم المريض أو رقم الملف أو التليفون" value={q} onChange={(e) => setQ(e.target.value)} />
+      <Input
+        aria-label="ابحث عن المريض"
+        placeholder="اسم المريض أو رقم الملف أو التليفون"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+      />
       {debounced.length >= 2 && (
         <div className="absolute inset-x-0 top-10 z-20 max-h-60 overflow-y-auto rounded-md border bg-popover p-1 shadow-md">
           {found.isLoading && <p className="p-2 text-xs text-muted-foreground">جارٍ البحث...</p>}
@@ -61,10 +71,17 @@ export function PatientPicker({
               className="flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-start text-sm hover:bg-muted"
             >
               <span>{p.fullName}</span>
-              <span className="num text-xs text-muted-foreground">{p.mrn}{p.phone ? ` • ${p.phone}` : ""}</span>
+              <span className="num text-xs text-muted-foreground">
+                {p.mrn}
+                {p.phone ? ` • ${p.phone}` : ""}
+              </span>
             </button>
           ))}
-          {found.data && !found.data.length && <p className="p-2 text-xs text-muted-foreground">مفيش ملف بالاسم ده — افتح ملف للمريض من صفحة ملفات المرضى.</p>}
+          {found.data && !found.data.length && (
+            <p className="p-2 text-xs text-muted-foreground">
+              مفيش ملف بالاسم ده — افتح ملف للمريض من صفحة ملفات المرضى.
+            </p>
+          )}
           {found.isError && <p className="p-2 text-xs text-destructive">تعذّر البحث.</p>}
         </div>
       )}

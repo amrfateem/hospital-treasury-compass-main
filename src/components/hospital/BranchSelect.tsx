@@ -1,8 +1,22 @@
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useHospitalDB } from "@/lib/hospital/store";
 
 /** Branch filter for reports; hidden while the hospital has a single branch. */
-export function BranchSelect({ value, onChange, className }: { value: string; onChange: (v: string) => void; className?: string }) {
+export function BranchSelect({
+  value,
+  onChange,
+  className,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  className?: string;
+}) {
   const { branches } = useHospitalDB();
   if (branches.length < 2) return null;
   return (
@@ -13,7 +27,9 @@ export function BranchSelect({ value, onChange, className }: { value: string; on
       <SelectContent dir="rtl">
         <SelectItem value="all">كل الفروع (المجمّع)</SelectItem>
         {branches.map((b) => (
-          <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+          <SelectItem key={b.id} value={b.id}>
+            {b.name}
+          </SelectItem>
         ))}
       </SelectContent>
     </Select>

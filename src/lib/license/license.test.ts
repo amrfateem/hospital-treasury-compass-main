@@ -38,12 +38,15 @@ describe("offline licence", () => {
     expect(parseSerial(good, pub)).toMatchObject({ valid: true, payload: { device: id } });
 
     // Signed by another key: the shipped public key must refuse it.
-    const otherKey = generateKeyPairSync("ed25519").privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+    const otherKey = generateKeyPairSync("ed25519")
+      .privateKey.export({ type: "pkcs8", format: "pem" })
+      .toString();
     const forged = buildSerial({ v: 1, device: id, customer: "X", exp: null }, otherKey);
     expect(parseSerial(forged, pub)?.valid).toBe(false);
 
     const middle = Math.floor(good.length / 2);
-    const tampered = good.slice(0, middle) + (good[middle] === "A" ? "B" : "A") + good.slice(middle + 1);
+    const tampered =
+      good.slice(0, middle) + (good[middle] === "A" ? "B" : "A") + good.slice(middle + 1);
     expect(parseSerial(tampered, pub)?.valid ?? false).toBe(false);
 
     const expired = buildSerial({ v: 1, device: id, customer: "X", exp: "2020-01-01" }, priv);

@@ -10,7 +10,9 @@ export function toCsv(headers: string[], rows: unknown[][]) {
 }
 
 export function downloadCsv(name: string, headers: string[], rows: unknown[][]) {
-  const url = URL.createObjectURL(new Blob([toCsv(headers, rows)], { type: "text/csv;charset=utf-8" }));
+  const url = URL.createObjectURL(
+    new Blob([toCsv(headers, rows)], { type: "text/csv;charset=utf-8" }),
+  );
   const a = document.createElement("a");
   a.href = url;
   a.download = `${name}.csv`;

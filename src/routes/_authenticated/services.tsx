@@ -26,7 +26,8 @@ export const Route = createFileRoute("/_authenticated/services")({
       { title: "خدمات الأقسام وأسعارها | مستشفى الرحمة التخصصي" },
       {
         name: "description",
-        content: "إضافة وتعديل خدمات كل قسم بالمستشفى وأسعارها ومجموعاتها لتظهر مباشرة في الإيصالات.",
+        content:
+          "إضافة وتعديل خدمات كل قسم بالمستشفى وأسعارها ومجموعاتها لتظهر مباشرة في الإيصالات.",
       },
       { property: "og:title", content: "خدمات الأقسام وأسعارها | مستشفى الرحمة التخصصي" },
       {
@@ -82,19 +83,28 @@ function ServicesPage() {
   const [draft, setDraft] = useState<ServiceDraft>({ department: "" });
 
   const depts = useMemo(
-    () => sortDepartments(db.departments).filter((d) => d.active || services.some((s) => s.department === d.id)),
+    () =>
+      sortDepartments(db.departments).filter(
+        (d) => d.active || services.some((s) => s.department === d.id),
+      ),
     [db.departments, services],
   );
   const counts = useMemo(() => {
     const m = new Map<string, number>();
-    for (const s of services) m.set(s.department ?? "shared", (m.get(s.department ?? "shared") ?? 0) + 1);
+    for (const s of services)
+      m.set(s.department ?? "shared", (m.get(s.department ?? "shared") ?? 0) + 1);
     return m;
   }, [services]);
 
   const shown = services.filter(
     (s) =>
       (scope === "all" || (scope === "shared" ? !s.department : s.department === scope)) &&
-      matches(query, s.name, s.group, s.department ? findDepartment(db.departments, s.department).name : ""),
+      matches(
+        query,
+        s.name,
+        s.group,
+        s.department ? findDepartment(db.departments, s.department).name : "",
+      ),
   );
   const grouped = useMemo(() => {
     const m = new Map<string, ServiceItem[]>();
@@ -109,7 +119,11 @@ function ServicesPage() {
   }, [shown, scope, db.departments]);
 
   const scopeName =
-    scope === "all" ? "كل الخدمات" : scope === "shared" ? "خدمات عامة لكل الأقسام" : findDepartment(db.departments, scope).name;
+    scope === "all"
+      ? "كل الخدمات"
+      : scope === "shared"
+        ? "خدمات عامة لكل الأقسام"
+        : findDepartment(db.departments, scope).name;
   const avg = shown.length ? shown.reduce((t, s) => t + s.price, 0) / shown.length : 0;
 
   function openNew(group?: string, department?: string) {
@@ -175,7 +189,9 @@ function ServicesPage() {
               return (
                 <div key={g.id} className="pt-2">
                   <p className="px-3 pb-1 text-[11px] font-semibold text-copper">{g.name}</p>
-                  {list.map((d) => scopeBtn(d.id, d.name, findDepartment(db.departments, d.id).dot))}
+                  {list.map((d) =>
+                    scopeBtn(d.id, d.name, findDepartment(db.departments, d.id).dot),
+                  )}
                 </div>
               );
             })}
@@ -185,7 +201,11 @@ function ServicesPage() {
         <section className="min-w-0">
           <div className="mb-4 grid grid-cols-3 gap-3">
             <StatCard label="عدد الخدمات" value={int(shown.length)} icon={ListChecks} />
-            <StatCard label="المجموعات" value={int(new Set(shown.map((s) => s.group || NO_GROUP)).size)} icon={Layers} />
+            <StatCard
+              label="المجموعات"
+              value={int(new Set(shown.map((s) => s.group || NO_GROUP)).size)}
+              icon={Layers}
+            />
             <StatCard label="متوسط السعر" value={money(avg)} icon={Tag} hint="بالجنيه المصري" />
           </div>
 
@@ -194,14 +214,22 @@ function ServicesPage() {
               <h2 className="text-xl font-bold">{scopeName}</h2>
               {scope === "shared" ? (
                 <p className="text-xs text-muted-foreground">
-                  لا تختلط بخدمات الأقسام في الإيصال — تظهر فقط عند الضغط على «خدمات عامة». لنقل خدمة لقسمها: تعديل ← القسم.
+                  لا تختلط بخدمات الأقسام في الإيصال — تظهر فقط عند الضغط على «خدمات عامة». لنقل
+                  خدمة لقسمها: تعديل ← القسم.
                 </p>
               ) : scope !== "all" ? (
-                <p className="text-xs text-muted-foreground">هذه الخدمات فقط تظهر عند اختيار هذا القسم في الإيصال.</p>
+                <p className="text-xs text-muted-foreground">
+                  هذه الخدمات فقط تظهر عند اختيار هذا القسم في الإيصال.
+                </p>
               ) : null}
             </div>
             <div className="flex flex-col gap-2 sm:flex-row">
-              <SearchBox value={query} onChange={setQuery} placeholder="بحث عن خدمة أو مجموعة" className="sm:w-64" />
+              <SearchBox
+                value={query}
+                onChange={setQuery}
+                placeholder="بحث عن خدمة أو مجموعة"
+                className="sm:w-64"
+              />
               {canEdit && scope !== "all" && (
                 <Button variant="secondary" onClick={() => openNew()}>
                   <Plus /> خدمة لهذا القسم
@@ -215,16 +243,17 @@ function ServicesPage() {
               <div key={title} className="ledger-card overflow-hidden">
                 <div className="flex items-center justify-between gap-2 border-b bg-secondary/60 px-4 py-2">
                   <h3 className="font-bold text-secondary-foreground">
-                    {title} <span className="num text-xs font-normal text-muted-foreground">({int(items.length)})</span>
+                    {title}{" "}
+                    <span className="num text-xs font-normal text-muted-foreground">
+                      ({int(items.length)})
+                    </span>
                   </h3>
                   {canEdit && (
                     <Button
                       variant="ghost"
                       size="sm"
                       className="h-7"
-                      onClick={() =>
-                        openNew(items[0]?.group, items[0]?.department ?? "all")
-                      }
+                      onClick={() => openNew(items[0]?.group, items[0]?.department ?? "all")}
                     >
                       <Plus /> إضافة هنا
                     </Button>
@@ -232,7 +261,10 @@ function ServicesPage() {
                 </div>
                 <ul className="divide-y">
                   {items.map((s) => (
-                    <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
+                    <li
+                      key={s.id}
+                      className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2"
+                    >
                       <div className="min-w-0 flex-1">
                         <p className="font-semibold">{s.name}</p>
                         <p className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
@@ -250,7 +282,9 @@ function ServicesPage() {
                           {s.doctorShare && s.doctorShare.value > 0 && (
                             <span className="rounded-full bg-primary/10 px-2 py-0.5 font-semibold text-primary">
                               حق الطبيب:{" "}
-                              {s.doctorShare.mode === "percent" ? `${s.doctorShare.value}٪` : `${s.doctorShare.value} ج.م`}
+                              {s.doctorShare.mode === "percent"
+                                ? `${s.doctorShare.value}٪`
+                                : `${s.doctorShare.value} ج.م`}
                             </span>
                           )}
                         </p>
@@ -258,10 +292,25 @@ function ServicesPage() {
                       <PriceCell svc={s} editable={canEdit} />
                       {canEdit && (
                         <div className="flex gap-0.5">
-                          <Button variant="ghost" size="icon" className="size-8" aria-label={`تعديل ${s.name}`} onClick={() => { setEditing(s); setOpen(true); }}>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-8"
+                            aria-label={`تعديل ${s.name}`}
+                            onClick={() => {
+                              setEditing(s);
+                              setOpen(true);
+                            }}
+                          >
                             <Pencil />
                           </Button>
-                          <Button variant="ghost" size="icon" className="size-8" aria-label={`نسخ ${s.name}`} onClick={() => duplicate(s)}>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-8"
+                            aria-label={`نسخ ${s.name}`}
+                            onClick={() => duplicate(s)}
+                          >
                             <Copy />
                           </Button>
                           <Button
@@ -270,7 +319,9 @@ function ServicesPage() {
                             className="size-8 text-muted-foreground hover:text-destructive"
                             aria-label={`حذف ${s.name}`}
                             onClick={() =>
-                              window.confirm(`حذف خدمة "${s.name}" من قائمة الأسعار؟ الإيصالات القديمة لن تتأثر.`) &&
+                              window.confirm(
+                                `حذف خدمة "${s.name}" من قائمة الأسعار؟ الإيصالات القديمة لن تتأثر.`,
+                              ) &&
                               deleteListItem("services", s.id) &&
                               toast.success(`تم حذف ${s.name}.`)
                             }

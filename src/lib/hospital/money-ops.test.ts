@@ -20,7 +20,8 @@ function moneyOpsFromSource() {
   const helpers = new Set<string>();
   for (let i = 0; i < fns.length - 1; i++) {
     const body = ops.slice(fns[i]!.start, fns[i + 1]!.start);
-    if (/transactions:|patientInvoices:/.test(body) && /\.\.\.db/.test(body)) helpers.add(fns[i]!.name);
+    if (/transactions:|patientInvoices:/.test(body) && /\.\.\.db/.test(body))
+      helpers.add(fns[i]!.name);
   }
 
   const entries: { name: string; body: string }[] = [];
@@ -43,7 +44,9 @@ function moneyOpsFromSource() {
       )
       .map((e) => e.name),
   );
-  const dispatched = [...new Set([...store.matchAll(/dispatch\("([A-Za-z0-9_]+)"/g)].map((x) => x[1]!))];
+  const dispatched = [
+    ...new Set([...store.matchAll(/dispatch\("([A-Za-z0-9_]+)"/g)].map((x) => x[1]!)),
+  ];
   const listed = new Set([...store.matchAll(/^ {2}"([A-Za-z0-9_]+)",$/gm)].map((x) => x[1]!));
   return {
     expected: dispatched.filter((n) => needsLedger.has(n)).sort(),
@@ -61,6 +64,6 @@ describe("money ops on the device", () => {
   it("routes every listed op through the server, never a local run", () => {
     const store = readFileSync(new URL("./store.ts", import.meta.url), "utf8");
     expect(store).toContain("if (MONEY_OPS.has(name))");
-    expect(store).toContain('if (MONEY_OPS.has(e.op as OpName)) continue;');
+    expect(store).toContain("if (MONEY_OPS.has(e.op as OpName)) continue;");
   });
 });

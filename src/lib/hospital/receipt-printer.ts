@@ -48,7 +48,9 @@ function read(): ReceiptPrinterPrefs {
       printer: typeof p.printer === "string" ? p.printer : "",
       silent: p.silent ?? DEFAULT_PRINTER.silent,
       printableMm: Number.isFinite(Number(p.printableMm)) ? Math.max(0, Number(p.printableMm)) : 0,
-      offsetMm: Number.isFinite(Number(p.offsetMm)) ? Math.min(6, Math.max(-6, Number(p.offsetMm))) : 0,
+      offsetMm: Number.isFinite(Number(p.offsetMm))
+        ? Math.min(6, Math.max(-6, Number(p.offsetMm)))
+        : 0,
       fontScale: p.fontScale === "small" || p.fontScale === "large" ? p.fontScale : "normal",
       page: p.page === "exact" ? "exact" : "roll",
     };

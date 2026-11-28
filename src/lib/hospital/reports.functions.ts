@@ -54,8 +54,10 @@ export const getFinancialStatements = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const [{ buildJournal, incomeStatement, balanceSheet, trialBalance, dailyCashFlow }, { dbForBranch }] =
-      await Promise.all([import("./ledger"), import("./branches")]);
+    const [
+      { buildJournal, incomeStatement, balanceSheet, trialBalance, dailyCashFlow },
+      { dbForBranch },
+    ] = await Promise.all([import("./ledger"), import("./branches")]);
     const { db } = await board(context.me);
     const entries = buildJournal(dbForBranch(db, data.branch), data.to);
     // The balance sheet is always consolidated: cash moves between branches as transfers.
@@ -92,7 +94,9 @@ export const getCostCenters = createServerFn({ method: "POST" })
       db.departments.map((d) => d.id),
     );
     const shared = new Set(
-      db.departments.filter((d) => d.group === "admin" || d.group === "services" || d.id === "general").map((d) => d.id),
+      db.departments
+        .filter((d) => d.group === "admin" || d.group === "services" || d.id === "general")
+        .map((d) => d.id),
     );
     return { ...report, alloc: allocateSharedCosts(report.rows, shared) };
   });
@@ -101,7 +105,9 @@ export const getCostCenters = createServerFn({ method: "POST" })
 export const getCostCenterLines = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) =>
-    z.object({ dept: z.string().max(60), from: z.string().max(10), to: z.string().max(10) }).parse(d),
+    z
+      .object({ dept: z.string().max(60), from: z.string().max(10), to: z.string().max(10) })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     const [{ buildJournal, costCenterLines }, { dbForBranch }] = await Promise.all([
@@ -109,7 +115,12 @@ export const getCostCenterLines = createServerFn({ method: "POST" })
       import("./branches"),
     ]);
     const { db } = await board(context.me);
-    return costCenterLines(buildJournal(dbForBranch(db, "all"), data.to), data.dept, data.from, data.to);
+    return costCenterLines(
+      buildJournal(dbForBranch(db, "all"), data.to),
+      data.dept,
+      data.from,
+      data.to,
+    );
   });
 
 /** The year's profit split by month and cost centre (same numbers as the income statement). */
@@ -141,35 +152,60 @@ export const getRevenueReport = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const [{ revenueReport }, { revenueExpenseReport }, { buildJournal, chartOfAccounts }, { dbForBranch }] =
-      await Promise.all([import("./reports"), import("./income-expense"), import("./ledger"), import("./branches")]);
+    const [
+      { revenueReport },
+      { revenueExpenseReport },
+      { buildJournal, chartOfAccounts },
+      { dbForBranch },
+    ] = await Promise.all([
+      import("./reports"),
+      import("./income-expense"),
+      import("./ledger"),
+      import("./branches"),
+    ]);
     const { db } = await board(context.me);
     const branch = dbForBranch(db, "all");
     const entries = buildJournal(branch, data.to);
     const accounts = chartOfAccounts(db);
     return {
-      report: revenueReport(db, { from: data.from, to: data.to, department: data.department, method: data.method }),
-      ledgerRevenue: revenueExpenseReport(entries, accounts, data.from, data.to, (id) => id).revenue.total,
+      report: revenueReport(db, {
+        from: data.from,
+        to: data.to,
+        department: data.department,
+        method: data.method,
+      }),
+      ledgerRevenue: revenueExpenseReport(entries, accounts, data.from, data.to, (id) => id).revenue
+        .total,
     };
   });
 
 /** Income, expenses and petty spending by account and centre, plus its two cross-checks. */
 export const getRevenueExpenses = createServerFn({ method: "POST" })
   .middleware([requireAuth])
-  .inputValidator((d: unknown) => z.object({ from: z.string().max(10), to: z.string().max(10) }).parse(d))
+  .inputValidator((d: unknown) =>
+    z.object({ from: z.string().max(10), to: z.string().max(10) }).parse(d),
+  )
   .handler(async ({ data, context }) => {
-    const [{ revenueExpenseReport }, { buildJournal, chartOfAccounts, incomeStatement, dailyCashFlow }, { dbForBranch }, { findDepartment }] =
-      await Promise.all([
-        import("./income-expense"),
-        import("./ledger"),
-        import("./branches"),
-        import("./constants"),
-      ]);
+    const [
+      { revenueExpenseReport },
+      { buildJournal, chartOfAccounts, incomeStatement, dailyCashFlow },
+      { dbForBranch },
+      { findDepartment },
+    ] = await Promise.all([
+      import("./income-expense"),
+      import("./ledger"),
+      import("./branches"),
+      import("./constants"),
+    ]);
     const { db } = await board(context.me);
     const entries = buildJournal(dbForBranch(db, "all"), data.to);
     return {
-      report: revenueExpenseReport(entries, chartOfAccounts(db), data.from, data.to, (id) =>
-        findDepartment(db.departments, id).name,
+      report: revenueExpenseReport(
+        entries,
+        chartOfAccounts(db),
+        data.from,
+        data.to,
+        (id) => findDepartment(db.departments, id).name,
       ),
       income: incomeStatement(entries, data.from, data.to),
       cash: dailyCashFlow(entries, data.from, data.to),
@@ -181,11 +217,8 @@ export const getFiscalBudgetActuals = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) => z.object({ year: z.number().int().min(2000).max(2100) }).parse(d))
   .handler(async ({ data, context }) => {
-    const [{ buildJournal, typeOf, incomeStatement }, { yearProfit }, { dbForBranch }] = await Promise.all([
-      import("./ledger"),
-      import("./profits"),
-      import("./branches"),
-    ]);
+    const [{ buildJournal, typeOf, incomeStatement }, { yearProfit }, { dbForBranch }] =
+      await Promise.all([import("./ledger"), import("./profits"), import("./branches")]);
     const { db } = await board(context.me);
     const entries = buildJournal(dbForBranch(db, "all"), `${data.year}-12-31`);
     return {
@@ -199,16 +232,29 @@ export const getFiscalBudgetActuals = createServerFn({ method: "POST" })
 export const getBudgetActuals = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) =>
-    z.object({ year: z.number().int().min(2000).max(2100), months: z.array(z.number().int().min(1).max(12)).max(12) }).parse(d),
+    z
+      .object({
+        year: z.number().int().min(2000).max(2100),
+        months: z.array(z.number().int().min(1).max(12)).max(12),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const [{ costCenters }, { dbForBranch }] = await Promise.all([import("./finance"), import("./branches")]);
+    const [{ costCenters }, { dbForBranch }] = await Promise.all([
+      import("./finance"),
+      import("./branches"),
+    ]);
     const { db } = await board(context.me);
     const b = dbForBranch(db, "all");
     const map = new Map<string, { dept: string; revenue: number; expense: number }>();
     for (const m of data.months) {
       const r = costCenters(
-        { invoices: b.patientInvoices, supplierInvoices: b.supplierInvoices, transactions: b.transactions, assets: b.assets },
+        {
+          invoices: b.patientInvoices,
+          supplierInvoices: b.supplierInvoices,
+          transactions: b.transactions,
+          assets: b.assets,
+        },
         `${data.year}-${String(m).padStart(2, "0")}`,
       );
       for (const x of r.rows) {
@@ -221,18 +267,21 @@ export const getBudgetActuals = createServerFn({ method: "POST" })
     return [...map.values()];
   });
 
-/** Monthly and annual closing for the chosen period, computed from the server's ledger. */export const getClosing = createServerFn({ method: "POST" })
-  .middleware([requireAuth])
-  .inputValidator((d: unknown) => z.object({ period: z.string().max(10), year: z.number().int().min(2000).max(2100) }).parse(d))
-  .handler(async ({ data, context }) => {
-    const [{ monthlyClosing, annualClosing }, { sortDepartments }] = await Promise.all([
-      import("./finance"),
-      import("./constants"),
-    ]);
-    const { db } = await board(context.me);
-    const order = sortDepartments(db.departments).map((d) => d.id);
-    return {
-      monthly: monthlyClosing(db.transactions, data.period, order),
-      annual: annualClosing(db.transactions, data.year, order),
-    };
-  });
+/** Monthly and annual closing for the chosen period, computed from the server's ledger. */ export const getClosing =
+  createServerFn({ method: "POST" })
+    .middleware([requireAuth])
+    .inputValidator((d: unknown) =>
+      z.object({ period: z.string().max(10), year: z.number().int().min(2000).max(2100) }).parse(d),
+    )
+    .handler(async ({ data, context }) => {
+      const [{ monthlyClosing, annualClosing }, { sortDepartments }] = await Promise.all([
+        import("./finance"),
+        import("./constants"),
+      ]);
+      const { db } = await board(context.me);
+      const order = sortDepartments(db.departments).map((d) => d.id);
+      return {
+        monthly: monthlyClosing(db.transactions, data.period, order),
+        annual: annualClosing(db.transactions, data.year, order),
+      };
+    });

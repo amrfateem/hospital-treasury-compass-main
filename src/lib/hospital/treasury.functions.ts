@@ -15,7 +15,10 @@ const filters = z.object({
 });
 
 /** Page changes reuse the ledger built for the same filters and version (a month is ~2k rows). */
-let ledgerCache: { key: string; ledger: Awaited<ReturnType<typeof import("./treasury.server")["treasuryLedger"]>> } | null = null;
+let ledgerCache: {
+  key: string;
+  ledger: Awaited<ReturnType<(typeof import("./treasury.server"))["treasuryLedger"]>>;
+} | null = null;
 const CACHE_ROWS = 25_000;
 
 /** One page of the treasury ledger, with the opening and the period totals. */
@@ -31,7 +34,13 @@ export const getTreasury = createServerFn({ method: "POST" })
       const boxName = (id: string) => db.cashboxes.find((b) => b.id === id)?.name ?? "الخزينة";
       ledger = treasuryLedger(
         db,
-        { period: data.period, dept: data.dept, kind: data.kind, query: data.query, scope: data.scope },
+        {
+          period: data.period,
+          dept: data.dept,
+          kind: data.kind,
+          query: data.query,
+          scope: data.scope,
+        },
         boxName,
         periodOf(new Date()),
       );
@@ -56,7 +65,14 @@ export const getTreasury = createServerFn({ method: "POST" })
 export const getBoxSummary = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) =>
-    z.object({ boxId: z.string().max(60), from: z.string().max(10), to: z.string().max(10), today: z.string().max(10) }).parse(d),
+    z
+      .object({
+        boxId: z.string().max(60),
+        from: z.string().max(10),
+        to: z.string().max(10),
+        today: z.string().max(10),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     const [{ boxTreasurySummary }, { ICU_BOX_ID }] = await Promise.all([
@@ -67,6 +83,7 @@ export const getBoxSummary = createServerFn({ method: "POST" })
     return {
       summary: boxTreasurySummary(db, { from: data.from, to: data.to }, data.boxId),
       today: boxTreasurySummary(db, { from: data.today, to: data.today }, data.boxId),
-      icuBalance: boxTreasurySummary(db, { from: "0000-01-01", to: "9999-12-31" }, ICU_BOX_ID).balance,
+      icuBalance: boxTreasurySummary(db, { from: "0000-01-01", to: "9999-12-31" }, ICU_BOX_ID)
+        .balance,
     };
   });

@@ -93,7 +93,9 @@ function AuthedLayout() {
     return (
       <FullScreen>
         <p className="font-semibold">تعذّر الاتصال بسيرفر المستشفى.</p>
-        <p className="mt-1 text-sm text-muted-foreground">تأكد من تشغيل السيرفر والشبكة ثم أعد المحاولة.</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          تأكد من تشغيل السيرفر والشبكة ثم أعد المحاولة.
+        </p>
         <Button className="mt-4" onClick={() => void loadHospital()}>
           <RefreshCw /> إعادة المحاولة
         </Button>

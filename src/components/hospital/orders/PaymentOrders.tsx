@@ -71,7 +71,9 @@ export function PaymentOrders() {
   useEffect(() => {
     if (!printing) return;
     const id = requestAnimationFrame(() => {
-      void pdf.run(`أمر-صرف-${printing.number}.pdf`, "تم تصدير أمر الصرف.").finally(() => setPrinting(null));
+      void pdf
+        .run(`أمر-صرف-${printing.number}.pdf`, "تم تصدير أمر الصرف.")
+        .finally(() => setPrinting(null));
     });
     return () => cancelAnimationFrame(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -105,7 +107,12 @@ export function PaymentOrders() {
             ))}
           </SelectContent>
         </Select>
-        <SearchBox value={query} onChange={setQuery} placeholder="رقم الأمر، المستفيد أو السبب" className="md:flex-1" />
+        <SearchBox
+          value={query}
+          onChange={setQuery}
+          placeholder="رقم الأمر، المستفيد أو السبب"
+          className="md:flex-1"
+        />
         {canAdd && (
           <Button onClick={() => setEditing("new")}>
             <Plus /> أمر صرف جديد
@@ -164,7 +171,13 @@ export function PaymentOrders() {
                 <div className="flex flex-wrap justify-end gap-1">
                   {o.status === "pending" && approver(o) && (
                     <>
-                      <Button size="sm" variant="secondary" onClick={() => decidePaymentOrder(o.id, true) && toast.success("تم اعتماد أمر الصرف.")}>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() =>
+                          decidePaymentOrder(o.id, true) && toast.success("تم اعتماد أمر الصرف.")
+                        }
+                      >
                         <Check /> اعتماد
                       </Button>
                       <Button
@@ -174,7 +187,8 @@ export function PaymentOrders() {
                         className="text-destructive"
                         onClick={() => {
                           const note = window.prompt("سبب الرفض:") ?? undefined;
-                          if (note !== undefined && decidePaymentOrder(o.id, false, note)) toast.success("تم رفض أمر الصرف.");
+                          if (note !== undefined && decidePaymentOrder(o.id, false, note))
+                            toast.success("تم رفض أمر الصرف.");
                         }}
                       >
                         <X />
@@ -192,16 +206,30 @@ export function PaymentOrders() {
                       variant="ghost"
                       aria-label="إلغاء الصرف"
                       title="إلغاء الصرف"
-                      onClick={() => window.confirm("إلغاء صرف هذا الأمر وحذف المصروف من الخزينة؟") && unpayPaymentOrder(o.id)}
+                      onClick={() =>
+                        window.confirm("إلغاء صرف هذا الأمر وحذف المصروف من الخزينة؟") &&
+                        unpayPaymentOrder(o.id)
+                      }
                     >
                       <Undo2 />
                     </Button>
                   )}
-                  <Button size="icon" variant="ghost" aria-label="طباعة أمر الصرف" onClick={() => setPrinting(o)} disabled={pdf.busy}>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    aria-label="طباعة أمر الصرف"
+                    onClick={() => setPrinting(o)}
+                    disabled={pdf.busy}
+                  >
                     <FileDown />
                   </Button>
                   {o.status === "pending" && canEdit && (
-                    <Button size="icon" variant="ghost" aria-label="تعديل" onClick={() => setEditing(o)}>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label="تعديل"
+                      onClick={() => setEditing(o)}
+                    >
                       <Pencil />
                     </Button>
                   )}
@@ -211,7 +239,9 @@ export function PaymentOrders() {
                       variant="ghost"
                       aria-label="حذف"
                       className="text-muted-foreground hover:text-destructive"
-                      onClick={() => window.confirm(`حذف أمر الصرف ${o.number}؟`) && deletePaymentOrder(o.id)}
+                      onClick={() =>
+                        window.confirm(`حذف أمر الصرف ${o.number}؟`) && deletePaymentOrder(o.id)
+                      }
                     >
                       <Trash2 />
                     </Button>
@@ -257,7 +287,9 @@ export function PaymentOrders() {
             <strong>سبب الصرف: </strong>
             {printing.description}
           </p>
-          <SignatureBlock roles={["طالب الصرف", "المراجع الداخلي", "المدير المالي", "مدير المستشفى", "المستلم"]} />
+          <SignatureBlock
+            roles={["طالب الصرف", "المراجع الداخلي", "المدير المالي", "مدير المستشفى", "المستلم"]}
+          />
         </OfficialDocument>
       )}
     </div>
@@ -298,20 +330,40 @@ function OrderDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent dir="rtl" className="sm:max-w-lg">
         <DialogHeader className="text-right sm:text-right">
-          <DialogTitle className="font-display text-2xl">{order ? "تعديل أمر صرف" : "أمر صرف جديد"}</DialogTitle>
+          <DialogTitle className="font-display text-2xl">
+            {order ? "تعديل أمر صرف" : "أمر صرف جديد"}
+          </DialogTitle>
           <DialogDescription>لا يُصرف أي مبلغ إلا بعد اعتماد الأمر من المختص.</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <FieldRow label="التاريخ" htmlFor="po-date">
-              <Input id="po-date" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} required />
+              <Input
+                id="po-date"
+                type="date"
+                value={f.date}
+                onChange={(e) => setF({ ...f, date: e.target.value })}
+                required
+              />
             </FieldRow>
             <FieldRow label="المبلغ (ج.م)" htmlFor="po-amount">
-              <Input id="po-amount" type="number" min="0" step="0.01" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} />
+              <Input
+                id="po-amount"
+                type="number"
+                min="0"
+                step="0.01"
+                value={f.amount}
+                onChange={(e) => setF({ ...f, amount: e.target.value })}
+              />
             </FieldRow>
           </div>
           <FieldRow label="المستفيد" htmlFor="po-ben">
-            <Input id="po-ben" value={f.beneficiary} onChange={(e) => setF({ ...f, beneficiary: e.target.value })} placeholder="اسم الشخص أو الجهة" />
+            <Input
+              id="po-ben"
+              value={f.beneficiary}
+              onChange={(e) => setF({ ...f, beneficiary: e.target.value })}
+              placeholder="اسم الشخص أو الجهة"
+            />
           </FieldRow>
           <div className="grid gap-4 sm:grid-cols-2">
             <FieldRow label="القسم">
@@ -333,7 +385,11 @@ function OrderDialog({
             </FieldRow>
           </div>
           <FieldRow label="سبب الصرف" htmlFor="po-desc">
-            <Input id="po-desc" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
+            <Input
+              id="po-desc"
+              value={f.description}
+              onChange={(e) => setF({ ...f, description: e.target.value })}
+            />
           </FieldRow>
           <DialogFooter className="gap-2 sm:justify-start">
             <Button type="submit">حفظ</Button>
@@ -364,12 +420,19 @@ function PayDialog({ order, onClose }: { order: PaymentOrder | null; onClose: ()
         <DialogHeader className="text-right sm:text-right">
           <DialogTitle className="font-display text-2xl">صرف أمر {order?.number}</DialogTitle>
           <DialogDescription>
-            {order ? `${egp(order.amount)} إلى ${order.beneficiary} — يُسجَّل تلقائيًا كمصروف.` : ""}
+            {order
+              ? `${egp(order.amount)} إلى ${order.beneficiary} — يُسجَّل تلقائيًا كمصروف.`
+              : ""}
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
           <FieldRow label="تاريخ الصرف" htmlFor="pay-date">
-            <Input id="pay-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <Input
+              id="pay-date"
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+            />
           </FieldRow>
           <FieldRow label="من خزينة">
             <BoxSelect value={boxId} onChange={setBoxId} />

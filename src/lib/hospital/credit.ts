@@ -22,7 +22,9 @@ export function addMonths(iso: string, months: number) {
   if (!validIso(iso)) return iso;
   const [y, m, d] = iso.split("-").map(Number) as [number, number, number];
   const target = new Date(Date.UTC(y, m - 1 + months, 1));
-  const last = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  const last = new Date(
+    Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0),
+  ).getUTCDate();
   target.setUTCDate(Math.min(d, last));
   return target.toISOString().slice(0, 10);
 }
@@ -38,12 +40,18 @@ export function makeInstallments(total: number, count: number, firstDue: string)
 }
 
 /** Problems with a schedule (sum must equal the credit amount, dates on/after the receipt). */
-export function installmentProblem(total: number, list: Installment[] | undefined, date: string): string | null {
+export function installmentProblem(
+  total: number,
+  list: Installment[] | undefined,
+  date: string,
+): string | null {
   if (!list?.length) return null;
-  if (list.some((i) => !(i.amount > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(i.due))) return "كل قسط يحتاج تاريخ استحقاق ومبلغ أكبر من صفر.";
+  if (list.some((i) => !(i.amount > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(i.due)))
+    return "كل قسط يحتاج تاريخ استحقاق ومبلغ أكبر من صفر.";
   if (list.some((i) => i.due < date)) return "تاريخ استحقاق القسط لا يكون قبل تاريخ الفاتورة.";
   const sum = round2(list.reduce((s, i) => s + i.amount, 0));
-  if (Math.abs(sum - round2(total)) > 0.01) return `مجموع الأقساط (${sum}) لا يساوي المبلغ الآجل (${round2(total)}).`;
+  if (Math.abs(sum - round2(total)) > 0.01)
+    return `مجموع الأقساط (${sum}) لا يساوي المبلغ الآجل (${round2(total)}).`;
   return null;
 }
 
@@ -60,7 +68,10 @@ export interface CreditDebt {
 }
 
 /** Every debt on an account, with its payment schedule. */
-export function accountDebts(db: DB, account: Pick<CreditAccount, "id" | "termsDays">): CreditDebt[] {
+export function accountDebts(
+  db: DB,
+  account: Pick<CreditAccount, "id" | "termsDays">,
+): CreditDebt[] {
   const terms = Math.max(0, account.termsDays ?? 0);
   const sched = (amount: number, date: string, list?: Installment[]) =>
     list?.length ? list : [{ due: addDays(date, terms), amount }];
@@ -120,7 +131,11 @@ function daysBetween(a: string, b: string) {
 }
 
 /** Installments with what is paid on each (oldest due first), as of `today`. */
-export function dueSchedule(db: DB, account: Pick<CreditAccount, "id" | "termsDays">, today: string): DueRow[] {
+export function dueSchedule(
+  db: DB,
+  account: Pick<CreditAccount, "id" | "termsDays">,
+  today: string,
+): DueRow[] {
   const rows: DueRow[] = accountDebts(db, account)
     .flatMap((d) =>
       d.schedule.map((s) => ({
@@ -167,7 +182,16 @@ export function accountSummary(db: DB, account: CreditAccount, today: string): A
   for (const r of rows) {
     if (r.remaining <= 0) continue;
     maxLate = Math.max(maxLate, r.lateDays);
-    const k = r.lateDays === 0 ? "current" : r.lateDays <= 30 ? "d30" : r.lateDays <= 60 ? "d60" : r.lateDays <= 90 ? "d90" : "over90";
+    const k =
+      r.lateDays === 0
+        ? "current"
+        : r.lateDays <= 30
+          ? "d30"
+          : r.lateDays <= 60
+            ? "d60"
+            : r.lateDays <= 90
+              ? "d90"
+              : "over90";
     aging[k] = round2(aging[k] + r.remaining);
   }
   const next = rows.find((r) => r.remaining > 0 && r.due >= today);
@@ -194,10 +218,23 @@ export interface StatementRow {
 }
 
 /** Account statement (كشف حساب): debts and collections with a running balance. */
-export function creditStatement(db: DB, account: Pick<CreditAccount, "id" | "termsDays">, from = "0000-00-00", to = "9999-12-31") {
+export function creditStatement(
+  db: DB,
+  account: Pick<CreditAccount, "id" | "termsDays">,
+  from = "0000-00-00",
+  to = "9999-12-31",
+) {
   type R = Omit<StatementRow, "balance"> & { at: number };
   const all: R[] = [
-    ...accountDebts(db, account).map((d) => ({ id: d.id, date: d.date, number: d.number, description: d.description, debit: d.amount, credit: 0, at: 0 })),
+    ...accountDebts(db, account).map((d) => ({
+      id: d.id,
+      date: d.date,
+      number: d.number,
+      description: d.description,
+      debit: d.amount,
+      credit: 0,
+      at: 0,
+    })),
     ...collectionsOf(db, account.id).map((t) => ({
       id: t.id,
       date: t.date,
@@ -218,14 +255,27 @@ export function creditStatement(db: DB, account: Pick<CreditAccount, "id" | "ter
       continue;
     }
     if (r.date > to) continue;
-    rows.push({ id: r.id, date: r.date, number: r.number, description: r.description, debit: r.debit, credit: r.credit, balance: bal });
+    rows.push({
+      id: r.id,
+      date: r.date,
+      number: r.number,
+      description: r.description,
+      debit: r.debit,
+      credit: r.credit,
+      balance: bal,
+    });
   }
   const closing = rows.length ? rows[rows.length - 1]!.balance : opening;
   return { opening, rows, closing };
 }
 
 /** Balance an account would reach with `extra` more debt — for the credit-limit check. */
-export function balanceWith(db: DB, account: CreditAccount, extra: number, excludeInvoiceId?: string) {
+export function balanceWith(
+  db: DB,
+  account: CreditAccount,
+  extra: number,
+  excludeInvoiceId?: string,
+) {
   const d = db.patientInvoices.filter((i) => i.id !== excludeInvoiceId);
   const s = accountSummary({ ...db, patientInvoices: d }, account, "9999-12-31");
   return round2(s.balance + extra);

@@ -40,8 +40,22 @@ function upsertInvoice(inv: PatientInvoice) {
        patient_phone=excluded.patient_phone, department=excluded.department,
        total=excluded.total, paid=excluded.paid, credit=excluded.credit, insurer=excluded.insurer,
        discount=excluded.discount, payment_method=excluded.payment_method, data=excluded.data`,
-    c.id, c.number, c.date, c.createdAt, c.patientId, c.patientName, c.mrn, c.phone, c.department,
-    c.total, c.paid, c.credit, c.insurer, c.discount, c.method, JSON.stringify(inv),
+    c.id,
+    c.number,
+    c.date,
+    c.createdAt,
+    c.patientId,
+    c.patientName,
+    c.mrn,
+    c.phone,
+    c.department,
+    c.total,
+    c.paid,
+    c.credit,
+    c.insurer,
+    c.discount,
+    c.method,
+    JSON.stringify(inv),
   );
 }
 
@@ -52,8 +66,17 @@ function upsertTransaction(t: Transaction) {
      ON CONFLICT(id) DO UPDATE SET date=excluded.date, created_at=excluded.created_at, kind=excluded.kind,
        amount=excluded.amount, box_id=excluded.box_id, department=excluded.department, source=excluded.source,
        receipt_id=excluded.receipt_id, description=excluded.description, data=excluded.data`,
-    t.id, t.date, t.createdAt, t.kind, t.amount, t.boxId ?? null, t.department, t.source,
-    t.receiptId ?? "", t.description, JSON.stringify(t),
+    t.id,
+    t.date,
+    t.createdAt,
+    t.kind,
+    t.amount,
+    t.boxId ?? null,
+    t.department,
+    t.source,
+    t.receiptId ?? "",
+    t.description,
+    JSON.stringify(t),
   );
 }
 
@@ -113,4 +136,5 @@ export function rebuildMoneyProjection(db: HospitalDB) {
   );
 }
 
-export const moneyProjectionReady = () => !!get<{ value: string }>("SELECT value FROM meta WHERE key = ?", META_KEY);
+export const moneyProjectionReady = () =>
+  !!get<{ value: string }>("SELECT value FROM meta WHERE key = ?", META_KEY);

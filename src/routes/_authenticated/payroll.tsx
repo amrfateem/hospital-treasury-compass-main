@@ -160,13 +160,16 @@ function PayrollPage() {
     }
     setExporting(true);
     try {
-      await withPrintDocument(() => {
-        if (!docRef.current) throw new Error("document not mounted");
-        return exportOfficialPdf(
-          docRef.current,
-          `بيان-الأجور-${annual ? year : period}${dept === "all" ? "" : `-${dept}`}.pdf`,
-        );
-      }, () => !!docRef.current);
+      await withPrintDocument(
+        () => {
+          if (!docRef.current) throw new Error("document not mounted");
+          return exportOfficialPdf(
+            docRef.current,
+            `بيان-الأجور-${annual ? year : period}${dept === "all" ? "" : `-${dept}`}.pdf`,
+          );
+        },
+        () => !!docRef.current,
+      );
       toast.success("تم تصدير بيان الأجور بالترويسة الرسمية.");
     } catch (err) {
       console.error(err);

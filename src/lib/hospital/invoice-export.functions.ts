@@ -9,7 +9,9 @@ const EXPORT_CAP = 5000;
 const filters = z.object({
   from: z.string().max(10),
   to: z.string().max(10),
-  desks: z.array(z.enum(["clinics", "er", "lab", "radiology", "surgery", "icu", "pharmacy", "other"])).max(20),
+  desks: z
+    .array(z.enum(["clinics", "er", "lab", "radiology", "surgery", "icu", "pharmacy", "other"]))
+    .max(20),
   method: z.string().max(60),
   payer: z.string().max(60),
   status: z.enum(["all", "new", "exported"]),
@@ -38,15 +40,16 @@ export const getExportCounts = createServerFn({ method: "POST" })
     return out;
   });
 
-/** Receipts of one month, optionally for one payer (the e-invoice picker and claims). */export const getInvoicesForPeriod = createServerFn({ method: "POST" })
-  .middleware([requireAuth])
-  .inputValidator((d: unknown) =>
-    z.object({ period: z.string().max(7), payerId: z.string().max(60).optional() }).parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    const { db } = await board(context.me);
-    return db.patientInvoices
-      .filter((i) => i.date.startsWith(data.period))
-      .filter((i) => !data.payerId || i.payer?.payerId === data.payerId)
-      .sort((a, b) => b.date.localeCompare(a.date));
-  });
+/** Receipts of one month, optionally for one payer (the e-invoice picker and claims). */ export const getInvoicesForPeriod =
+  createServerFn({ method: "POST" })
+    .middleware([requireAuth])
+    .inputValidator((d: unknown) =>
+      z.object({ period: z.string().max(7), payerId: z.string().max(60).optional() }).parse(d),
+    )
+    .handler(async ({ data, context }) => {
+      const { db } = await board(context.me);
+      return db.patientInvoices
+        .filter((i) => i.date.startsWith(data.period))
+        .filter((i) => !data.payerId || i.payer?.payerId === data.payerId)
+        .sort((a, b) => b.date.localeCompare(a.date));
+    });

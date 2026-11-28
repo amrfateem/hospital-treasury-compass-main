@@ -1,17 +1,39 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { CheckCircle2, Coins, FileDown, FileSpreadsheet, Scale, TrendingDown, TrendingUp, TriangleAlert, Wallet } from "lucide-react";
+import {
+  CheckCircle2,
+  Coins,
+  FileDown,
+  FileSpreadsheet,
+  Scale,
+  TrendingDown,
+  TrendingUp,
+  TriangleAlert,
+  Wallet,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader, StatCard } from "@/components/hospital/ui";
-import { EmptyRow, FilterBar, HeadRow, TableCard, Td, Th, usePdfExport } from "@/components/hospital/kit";
+import {
+  EmptyRow,
+  FilterBar,
+  HeadRow,
+  TableCard,
+  Td,
+  Th,
+  usePdfExport,
+} from "@/components/hospital/kit";
 import { OfficialDocument, SignatureBlock } from "@/components/hospital/OfficialDocument";
 import { RangePicker, thisMonth, type Range } from "@/components/hospital/accounting/RangePicker";
 import { findDepartment } from "@/lib/hospital/constants";
 import { dateLabel, isoDate, money, monthLabel } from "@/lib/hospital/format";
-import { revenueExpenseCsv, type Group, type RevenueExpenseReport } from "@/lib/hospital/income-expense";
+import {
+  revenueExpenseCsv,
+  type Group,
+  type RevenueExpenseReport,
+} from "@/lib/hospital/income-expense";
 import { CashDetails } from "@/components/hospital/finance/CashDetails";
 import { getRevenueExpenses } from "@/lib/hospital/reports.functions";
 import { useHospitalDB, useHospitalSession } from "@/lib/hospital/store";
@@ -23,10 +45,14 @@ export const Route = createFileRoute("/_authenticated/revenues-expenses")({
       { title: "إدارة الإيرادات والمصروفات والنثريات | مستشفى الرحمة التخصصي" },
       {
         name: "description",
-        content: "كل إيراد ومصروف ونثرية بالتفصيل حسب الحساب والقسم والشهر، مطابقة لقائمة الدخل ومربوطة بالمستند الأصلي.",
+        content:
+          "كل إيراد ومصروف ونثرية بالتفصيل حسب الحساب والقسم والشهر، مطابقة لقائمة الدخل ومربوطة بالمستند الأصلي.",
       },
       { property: "og:title", content: "الإيرادات والمصروفات والنثريات | مستشفى الرحمة التخصصي" },
-      { property: "og:description", content: "تفصيل الإيرادات والمصروفات والنثريات ونتيجة النشاط لأي فترة." },
+      {
+        property: "og:description",
+        content: "تفصيل الإيرادات والمصروفات والنثريات ونتيجة النشاط لأي فترة.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -65,12 +91,15 @@ function RevenuesExpensesPage() {
   const income = data?.income ?? { totalRevenue: 0, totalExpenses: 0, net: 0 };
   const cash = data?.cash ?? { opening: 0, inflow: 0, outflow: 0, closing: 0, rows: [] };
   const matchesIncome =
-    Math.abs(income.totalRevenue - report.revenue.total) < 0.01 && Math.abs(income.totalExpenses - report.totalExpenses) < 0.01;
+    Math.abs(income.totalRevenue - report.revenue.total) < 0.01 &&
+    Math.abs(income.totalExpenses - report.totalExpenses) < 0.01;
   const pdf = usePdfExport();
   const scope = `من ${dateLabel(range.from)} إلى ${dateLabel(range.to)}`;
 
   function exportCsv() {
-    const url = URL.createObjectURL(new Blob([revenueExpenseCsv(report, centerName)], { type: "text/csv;charset=utf-8" }));
+    const url = URL.createObjectURL(
+      new Blob([revenueExpenseCsv(report, centerName)], { type: "text/csv;charset=utf-8" }),
+    );
     const a = document.createElement("a");
     a.href = url;
     a.download = `الإيرادات-والمصروفات-${range.from}-${range.to}.csv`;
@@ -90,7 +119,13 @@ function RevenuesExpensesPage() {
             <Button variant="outline" onClick={exportCsv}>
               <FileSpreadsheet /> Excel
             </Button>
-            <Button variant="outline" disabled={pdf.busy} onClick={() => pdf.run(`${TAB_TITLE[tab]}-${range.from}-${range.to}.pdf`, "تم تصدير التقرير.")}>
+            <Button
+              variant="outline"
+              disabled={pdf.busy}
+              onClick={() =>
+                pdf.run(`${TAB_TITLE[tab]}-${range.from}-${range.to}.pdf`, "تم تصدير التقرير.")
+              }
+            >
               <FileDown /> {pdf.busy ? "جارٍ التصدير..." : "تصدير PDF"}
             </Button>
           </>
@@ -101,15 +136,37 @@ function RevenuesExpensesPage() {
       </FilterBar>
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="إجمالي الإيرادات" value={money(report.revenue.total)} icon={TrendingUp} tone="income" hint={`${report.revenue.lines.length} قيد`} />
-        <StatCard label="المصروفات (بدون النثريات)" value={money(report.expenses.total)} icon={TrendingDown} tone="expense" hint={`${report.expenses.lines.length} قيد`} />
-        <StatCard label="النثريات" value={money(report.petty.total)} icon={Coins} tone="copper" hint={`${report.petty.lines.length} عملية صرف`} />
+        <StatCard
+          label="إجمالي الإيرادات"
+          value={money(report.revenue.total)}
+          icon={TrendingUp}
+          tone="income"
+          hint={`${report.revenue.lines.length} قيد`}
+        />
+        <StatCard
+          label="المصروفات (بدون النثريات)"
+          value={money(report.expenses.total)}
+          icon={TrendingDown}
+          tone="expense"
+          hint={`${report.expenses.lines.length} قيد`}
+        />
+        <StatCard
+          label="النثريات"
+          value={money(report.petty.total)}
+          icon={Coins}
+          tone="copper"
+          hint={`${report.petty.lines.length} عملية صرف`}
+        />
         <StatCard
           label={report.net >= 0 ? "صافي الربح" : "صافي الخسارة"}
           value={money(report.net)}
           icon={Scale}
           tone={report.net >= 0 ? "primary" : "expense"}
-          hint={report.revenue.total ? `هامش ${money((report.net / report.revenue.total) * 100)}%` : "ج.م"}
+          hint={
+            report.revenue.total
+              ? `هامش ${money((report.net / report.revenue.total) * 100)}%`
+              : "ج.م"
+          }
         />
       </div>
 
@@ -119,14 +176,26 @@ function RevenuesExpensesPage() {
           matchesIncome ? "border-income/30 bg-income/5" : "border-destructive/40 bg-destructive/5",
         )}
       >
-        <span className={cn("flex items-center gap-1.5 font-semibold", matchesIncome ? "text-income" : "text-destructive")}>
-          {matchesIncome ? <CheckCircle2 className="size-4" /> : <TriangleAlert className="size-4" />}
-          {matchesIncome ? "مطابق لقائمة الدخل لنفس الفترة" : "غير مطابق لقائمة الدخل — راجع القيود"}
+        <span
+          className={cn(
+            "flex items-center gap-1.5 font-semibold",
+            matchesIncome ? "text-income" : "text-destructive",
+          )}
+        >
+          {matchesIncome ? (
+            <CheckCircle2 className="size-4" />
+          ) : (
+            <TriangleAlert className="size-4" />
+          )}
+          {matchesIncome
+            ? "مطابق لقائمة الدخل لنفس الفترة"
+            : "غير مطابق لقائمة الدخل — راجع القيود"}
         </span>
         <span className="text-muted-foreground">
           <Wallet className="ml-1 inline size-4" />
-          النقدية والبنوك: أول المدة <b className="num text-foreground">{money(cash.opening)}</b> + داخل{" "}
-          <b className="num text-income">{money(cash.inflow)}</b> − خارج <b className="num text-expense">{money(cash.outflow)}</b> = آخر المدة{" "}
+          النقدية والبنوك: أول المدة <b className="num text-foreground">{money(cash.opening)}</b> +
+          داخل <b className="num text-income">{money(cash.inflow)}</b> − خارج{" "}
+          <b className="num text-expense">{money(cash.outflow)}</b> = آخر المدة{" "}
           <b className="num text-foreground">{money(cash.closing)}</b>
         </span>
         <Link to="/financial-reports" className="drill-link text-xs">
@@ -144,26 +213,63 @@ function RevenuesExpensesPage() {
 
         <TabsContent value="summary" className="grid gap-6">
           <div className="grid gap-6 lg:grid-cols-3">
-            <GroupCard title="الإيرادات حسب الحساب" rows={report.revenue.byAccount} total={report.revenue.total} tone="income" />
-            <GroupCard title="المصروفات حسب الحساب" rows={report.expenses.byAccount} total={report.expenses.total} tone="expense" />
-            <GroupCard title="النثريات حسب البند" rows={report.petty.byAccount} total={report.petty.total} tone="expense" />
+            <GroupCard
+              title="الإيرادات حسب الحساب"
+              rows={report.revenue.byAccount}
+              total={report.revenue.total}
+              tone="income"
+            />
+            <GroupCard
+              title="المصروفات حسب الحساب"
+              rows={report.expenses.byAccount}
+              total={report.expenses.total}
+              tone="expense"
+            />
+            <GroupCard
+              title="النثريات حسب البند"
+              rows={report.petty.byAccount}
+              total={report.petty.total}
+              tone="expense"
+            />
           </div>
           <CentersTable report={report} />
           <MonthsTable months={report.months} />
         </TabsContent>
 
         <TabsContent value="revenue">
-          <CashDetails tab="revenue" from={range.from} to={range.to} ledgerTotal={report.revenue.total} />
+          <CashDetails
+            tab="revenue"
+            from={range.from}
+            to={range.to}
+            ledgerTotal={report.revenue.total}
+          />
         </TabsContent>
         <TabsContent value="expenses">
-          <CashDetails tab="expenses" from={range.from} to={range.to} ledgerTotal={report.expenses.total} />
+          <CashDetails
+            tab="expenses"
+            from={range.from}
+            to={range.to}
+            ledgerTotal={report.expenses.total}
+          />
         </TabsContent>
         <TabsContent value="petty">
-          <CashDetails tab="petty" from={range.from} to={range.to} ledgerTotal={report.petty.total} />
+          <CashDetails
+            tab="petty"
+            from={range.from}
+            to={range.to}
+            ledgerTotal={report.petty.total}
+          />
         </TabsContent>
       </Tabs>
 
-      <OfficialDocument ref={pdf.ref} settings={db.settings} title={TAB_TITLE[tab]} subtitle={scope} issuedOn={dateLabel(isoDate(new Date()))} orientation="landscape">
+      <OfficialDocument
+        ref={pdf.ref}
+        settings={db.settings}
+        title={TAB_TITLE[tab]}
+        subtitle={scope}
+        issuedOn={dateLabel(isoDate(new Date()))}
+        orientation="landscape"
+      >
         {tab === "summary" ? (
           <table className="doc-table">
             <thead>
@@ -175,16 +281,28 @@ function RevenuesExpensesPage() {
               </tr>
             </thead>
             <tbody>
-              <DocGroup title="الإيرادات" rows={report.revenue.byAccount} total={report.revenue.total} />
-              <DocGroup title="المصروفات" rows={report.expenses.byAccount} total={report.expenses.total} />
+              <DocGroup
+                title="الإيرادات"
+                rows={report.revenue.byAccount}
+                total={report.revenue.total}
+              />
+              <DocGroup
+                title="المصروفات"
+                rows={report.expenses.byAccount}
+                total={report.expenses.total}
+              />
               <DocGroup title="النثريات" rows={report.petty.byAccount} total={report.petty.total} />
               <tr className="doc-total" data-pdf-break>
-                <td colSpan={2} className="text-start">إجمالي المصروفات شاملة النثريات</td>
+                <td colSpan={2} className="text-start">
+                  إجمالي المصروفات شاملة النثريات
+                </td>
                 <td>{money(report.totalExpenses)}</td>
                 <td />
               </tr>
               <tr className="doc-total" data-pdf-break>
-                <td colSpan={2} className="text-start">{report.net >= 0 ? "صافي الربح" : "صافي الخسارة"}</td>
+                <td colSpan={2} className="text-start">
+                  {report.net >= 0 ? "صافي الربح" : "صافي الخسارة"}
+                </td>
                 <td>{money(report.net)}</td>
                 <td />
               </tr>
@@ -203,7 +321,12 @@ function RevenuesExpensesPage() {
               </tr>
             </thead>
             <tbody>
-              {(tab === "revenue" ? report.revenue : tab === "expenses" ? report.expenses : report.petty).lines.map((l) => (
+              {(tab === "revenue"
+                ? report.revenue
+                : tab === "expenses"
+                  ? report.expenses
+                  : report.petty
+              ).lines.map((l) => (
                 <tr key={l.id} data-pdf-break>
                   <td>{dateLabel(l.date)}</td>
                   <td dir="ltr">{l.number}</td>
@@ -214,8 +337,19 @@ function RevenuesExpensesPage() {
                 </tr>
               ))}
               <tr className="doc-total" data-pdf-break>
-                <td colSpan={5} className="text-start">الإجمالي</td>
-                <td>{money((tab === "revenue" ? report.revenue : tab === "expenses" ? report.expenses : report.petty).total)}</td>
+                <td colSpan={5} className="text-start">
+                  الإجمالي
+                </td>
+                <td>
+                  {money(
+                    (tab === "revenue"
+                      ? report.revenue
+                      : tab === "expenses"
+                        ? report.expenses
+                        : report.petty
+                    ).total,
+                  )}
+                </td>
               </tr>
             </tbody>
           </table>
@@ -226,7 +360,17 @@ function RevenuesExpensesPage() {
   );
 }
 
-function GroupCard({ title, rows, total, tone }: { title: string; rows: Group[]; total: number; tone: "income" | "expense" }) {
+function GroupCard({
+  title,
+  rows,
+  total,
+  tone,
+}: {
+  title: string;
+  rows: Group[];
+  total: number;
+  tone: "income" | "expense";
+}) {
   return (
     <section className="ledger-card overflow-hidden">
       <h2 className="border-b bg-secondary/60 px-4 py-3 font-bold">{title}</h2>
@@ -240,10 +384,17 @@ function GroupCard({ title, rows, total, tone }: { title: string; rows: Group[];
                   {g.count} قيد • {Math.round(g.share * 100)}٪
                 </span>
               </span>
-              <span className={cn("num font-semibold", g.total < 0 && "text-destructive")}>{money(g.total)}</span>
+              <span className={cn("num font-semibold", g.total < 0 && "text-destructive")}>
+                {money(g.total)}
+              </span>
             </li>
           ))}
-          <li className={cn("flex items-center justify-between bg-muted/40 px-4 py-2.5 font-bold", tone === "income" ? "text-income" : "text-expense")}>
+          <li
+            className={cn(
+              "flex items-center justify-between bg-muted/40 px-4 py-2.5 font-bold",
+              tone === "income" ? "text-income" : "text-expense",
+            )}
+          >
             <span>الإجمالي</span>
             <span className="num">{money(total)}</span>
           </li>
@@ -257,7 +408,10 @@ function GroupCard({ title, rows, total, tone }: { title: string; rows: Group[];
 
 function CentersTable({ report }: { report: RevenueExpenseReport }) {
   const rows = useMemo(() => {
-    const map = new Map<string, { id: string; label: string; revenue: number; expenses: number; petty: number }>();
+    const map = new Map<
+      string,
+      { id: string; label: string; revenue: number; expenses: number; petty: number }
+    >();
     const add = (gs: Group[], k: "revenue" | "expenses" | "petty") => {
       for (const g of gs) {
         const r = map.get(g.id) ?? { id: g.id, label: g.label, revenue: 0, expenses: 0, petty: 0 };
@@ -289,10 +443,18 @@ function CentersTable({ report }: { report: RevenueExpenseReport }) {
             return (
               <tr key={r.id} className="border-b last:border-0 hover:bg-muted/50">
                 <Td className="font-medium">{r.label}</Td>
-                <Td num className="text-income">{money(r.revenue)}</Td>
-                <Td num className="text-expense">{money(r.expenses)}</Td>
-                <Td num className="text-expense">{money(r.petty)}</Td>
-                <Td num className={cn("font-bold", net < 0 && "text-destructive")}>{money(net)}</Td>
+                <Td num className="text-income">
+                  {money(r.revenue)}
+                </Td>
+                <Td num className="text-expense">
+                  {money(r.expenses)}
+                </Td>
+                <Td num className="text-expense">
+                  {money(r.petty)}
+                </Td>
+                <Td num className={cn("font-bold", net < 0 && "text-destructive")}>
+                  {money(net)}
+                </Td>
               </tr>
             );
           })}
@@ -309,7 +471,8 @@ function CentersTable({ report }: { report: RevenueExpenseReport }) {
         </tbody>
       </TableCard>
       <p className="mt-2 text-xs text-muted-foreground">
-        بنود من غير قسم (زي الإهلاك العام أو قيود عامة) بتظهر في سطر «بدون مركز تكلفة» — والتوزيع على الأقسام موجود في صفحة مراكز التكلفة.
+        بنود من غير قسم (زي الإهلاك العام أو قيود عامة) بتظهر في سطر «بدون مركز تكلفة» — والتوزيع
+        على الأقسام موجود في صفحة مراكز التكلفة.
       </p>
     </section>
   );
@@ -334,10 +497,16 @@ function MonthsTable({ months }: { months: RevenueExpenseReport["months"] }) {
           {months.map((m) => (
             <tr key={m.period} className="border-b last:border-0 hover:bg-muted/50">
               <Td>{monthLabel(m.period)}</Td>
-              <Td num className="text-income">{money(m.revenue)}</Td>
-              <Td num className="text-expense">{money(m.expenses)}</Td>
+              <Td num className="text-income">
+                {money(m.revenue)}
+              </Td>
+              <Td num className="text-expense">
+                {money(m.expenses)}
+              </Td>
               <Td num>{money(m.petty)}</Td>
-              <Td num className={cn("font-bold", m.net < 0 && "text-destructive")}>{money(m.net)}</Td>
+              <Td num className={cn("font-bold", m.net < 0 && "text-destructive")}>
+                {money(m.net)}
+              </Td>
             </tr>
           ))}
         </tbody>
@@ -350,7 +519,9 @@ function DocGroup({ title, rows, total }: { title: string; rows: Group[]; total:
   return (
     <>
       <tr className="doc-subtotal" data-pdf-break>
-        <td colSpan={4} className="text-start">{title}</td>
+        <td colSpan={4} className="text-start">
+          {title}
+        </td>
       </tr>
       {rows.map((g) => (
         <tr key={g.id} data-pdf-break>
@@ -361,7 +532,9 @@ function DocGroup({ title, rows, total }: { title: string; rows: Group[]; total:
         </tr>
       ))}
       <tr className="doc-subtotal" data-pdf-break>
-        <td colSpan={2} className="text-start">إجمالي {title}</td>
+        <td colSpan={2} className="text-start">
+          إجمالي {title}
+        </td>
         <td>{money(total)}</td>
         <td />
       </tr>

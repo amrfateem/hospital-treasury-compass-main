@@ -1,7 +1,11 @@
 import { FolderOpen, Loader2, Minus, Plus, Search, Stethoscope, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { findPatientsForBilling, openPatientFromBilling, type PatientRefLite } from "@/lib/medical/medical.functions";
+import {
+  findPatientsForBilling,
+  openPatientFromBilling,
+  type PatientRefLite,
+} from "@/lib/medical/medical.functions";
 import { getPatientMoney } from "@/lib/medical/patient-money.functions";
 import { Button } from "@/components/ui/button";
 import {
@@ -58,7 +62,11 @@ type ItemDraft = {
   doctorId?: string | undefined;
 };
 /** A price-list entry; pharmacy entries are store items (sold out of stock). */
-type CatalogEntry = ServiceItem & { stockItemId?: string | undefined; balance?: number | undefined; unit?: string | undefined };
+type CatalogEntry = ServiceItem & {
+  stockItemId?: string | undefined;
+  balance?: number | undefined;
+  unit?: string | undefined;
+};
 const emptyItem = (): ItemDraft => ({ description: "", qty: "1", unitPrice: "" });
 const NONE = "__none__";
 const SHARED = "__shared__";
@@ -109,7 +117,13 @@ export function InvoiceDialog({
   const [creditAmt, setCreditAmt] = useState("");
   const [creditCount, setCreditCount] = useState("1");
   const [creditFirst, setCreditFirst] = useState("");
-  const [stay, setStay] = useState({ admitDate: "", dischargeDate: "", room: "", roomRate: "", supervisionRate: "" });
+  const [stay, setStay] = useState({
+    admitDate: "",
+    dischargeDate: "",
+    room: "",
+    roomRate: "",
+    supervisionRate: "",
+  });
   const [catalogQuery, setCatalogQuery] = useState("");
   const [catalogGroup, setCatalogGroup] = useState("all");
   const [error, setError] = useState("");
@@ -135,20 +149,32 @@ export function InvoiceDialog({
 
   useEffect(() => {
     if (!open) return;
-    const d = invoice ? deskOf(invoice.department) : RECEIPT_DESKS.find((x) => x.key === defaultDesk)!;
+    const d = invoice
+      ? deskOf(invoice.department)
+      : RECEIPT_DESKS.find((x) => x.key === defaultDesk)!;
     setDeskKey(d.key);
     setOtherDept(invoice && d.key === "other" ? invoice.department : "");
     setPatientName(invoice?.patientName ?? "");
     setPatientPhone(invoice?.patientPhone ?? "");
-    setPatient(invoice?.patientId ? { id: invoice.patientId, mrn: invoice.patientMrn ?? "" } : null);
+    setPatient(
+      invoice?.patientId ? { id: invoice.patientId, mrn: invoice.patientMrn ?? "" } : null,
+    );
     setSuggestions([]);
     setSaving(false);
     const ownRest = invoice?.credit?.accountId.startsWith("pt-");
     setPaid(ownRest ? String(invoiceAmounts(invoice!).paidNow) : "");
     setDate(invoice?.date ?? isoDate(new Date()));
     setPaymentMethod(invoice?.paymentMethod ?? lists.paymentMethods[0]?.id ?? "cash");
-    setBankId(invoice?.boxId && db.cashboxes.find((b) => b.id === invoice.boxId && isBank(b)) ? invoice.boxId : "");
-    setCashBoxId(invoice?.boxId && db.cashboxes.some((b) => b.id === invoice.boxId && isCashBox(b)) ? invoice.boxId : "");
+    setBankId(
+      invoice?.boxId && db.cashboxes.find((b) => b.id === invoice.boxId && isBank(b))
+        ? invoice.boxId
+        : "",
+    );
+    setCashBoxId(
+      invoice?.boxId && db.cashboxes.some((b) => b.id === invoice.boxId && isCashBox(b))
+        ? invoice.boxId
+        : "",
+    );
     setItems(
       invoice?.items.length
         ? invoice.items.map((i) => ({
@@ -244,9 +270,13 @@ export function InvoiceDialog({
   /** Lines picked from the previous department's price list don't belong to the new one. */
   function dropForeignLines(nextDept: string) {
     const prevNames = new Set(
-      lists.services.filter((s) => s.department && s.department === department).map((s) => s.name.trim()),
+      lists.services
+        .filter((s) => s.department && s.department === department)
+        .map((s) => s.name.trim()),
     );
-    const nextNames = new Set(lists.services.filter((s) => s.department === nextDept).map((s) => s.name.trim()));
+    const nextNames = new Set(
+      lists.services.filter((s) => s.department === nextDept).map((s) => s.name.trim()),
+    );
     const kept = items.filter((i) => {
       const n = i.description.trim();
       // Drugs sold from the pharmacy store don't belong to another department's receipt.
@@ -255,7 +285,8 @@ export function InvoiceDialog({
     });
     const removed = items.filter((i) => i.description.trim()).length - kept.length;
     setItems(kept.length ? kept : [emptyItem()]);
-    if (removed > 0) toast.info(`أُزيلت ${removed} خدمة من القسم السابق — اختر خدمات القسم الجديد.`);
+    if (removed > 0)
+      toast.info(`أُزيلت ${removed} خدمة من القسم السابق — اختر خدمات القسم الجديد.`);
   }
 
   const parsed = items.map((i) => ({
@@ -289,9 +320,16 @@ export function InvoiceDialog({
   const rest = paidTyped ? remainingAfterPayment(dueFromPatient, paidValue) : 0;
   const amounts = invoiceAmounts({
     ...amountsInput,
-    credit: creditId !== NONE ? { amount: Number(creditAmt) || 0 } : rest > 0 ? { amount: rest } : undefined,
+    credit:
+      creditId !== NONE
+        ? { amount: Number(creditAmt) || 0 }
+        : rest > 0
+          ? { amount: rest }
+          : undefined,
   });
-  const creditAccounts = db.creditAccounts.filter((a) => !a.id.startsWith("pt-") && (a.active || a.id === creditId));
+  const creditAccounts = db.creditAccounts.filter(
+    (a) => !a.id.startsWith("pt-") && (a.active || a.id === creditId),
+  );
   const creditCountN = Math.max(1, Math.floor(Number(creditCount) || 1));
   const creditInput =
     creditId !== NONE && Number(creditAmt) > 0
@@ -299,7 +337,13 @@ export function InvoiceDialog({
           accountId: creditId,
           amount: Number(creditAmt),
           installments:
-            creditCountN > 1 ? makeInstallments(Number(creditAmt), creditCountN, creditFirst || addMonths(date || isoDate(new Date()), 1)) : undefined,
+            creditCountN > 1
+              ? makeInstallments(
+                  Number(creditAmt),
+                  creditCountN,
+                  creditFirst || addMonths(date || isoDate(new Date()), 1),
+                )
+              : undefined,
         }
       : undefined;
 
@@ -312,7 +356,8 @@ export function InvoiceDialog({
     return db.stockItems
       .filter((i) => i.department === "pharmacy" && i.active)
       .map((i) => {
-        const mine = invoice?.items.filter((x) => x.stockItemId === i.id).reduce((s, x) => s + x.qty, 0) ?? 0;
+        const mine =
+          invoice?.items.filter((x) => x.stockItemId === i.id).reduce((s, x) => s + x.qty, 0) ?? 0;
         return {
           id: i.id,
           name: i.name,
@@ -326,10 +371,17 @@ export function InvoiceDialog({
       });
   }, [desk.pharmacy, db.stockItems, db.stockMoves, lists.stockCategories, invoice, today]);
   const { own: deskServices, shared: sharedServices } = useMemo(
-    () => servicesForDesk(lists.services, { department: department || null, clinicDept, stay: !!desk.stay }),
+    () =>
+      servicesForDesk(lists.services, {
+        department: department || null,
+        clinicDept,
+        stay: !!desk.stay,
+      }),
     [lists.services, department, clinicDept, desk.stay],
   );
-  const sectionServices: CatalogEntry[] = desk.pharmacy ? [...pharmacyItems, ...deskServices] : deskServices;
+  const sectionServices: CatalogEntry[] = desk.pharmacy
+    ? [...pharmacyItems, ...deskServices]
+    : deskServices;
   const catalogFor = (it: ItemDraft) =>
     findDeskService(it.description, sectionServices, sharedServices) as CatalogEntry | undefined;
   /** The line is an intervention that earns the requesting / performing doctor a share. */
@@ -342,14 +394,20 @@ export function InvoiceDialog({
     const groups = new Map<string, CatalogEntry[]>();
     for (const s of sectionServices) {
       const base = s.group ?? "خدمات القسم";
-      const g = clinicDept && s.department === clinicDept ? `${findDepartment(departments, clinicDept).name} — ${base}` : base;
+      const g =
+        clinicDept && s.department === clinicDept
+          ? `${findDepartment(departments, clinicDept).name} — ${base}`
+          : base;
       groups.set(g, [...(groups.get(g) ?? []), s]);
     }
     return [...groups.entries()];
   }, [sectionServices, clinicDept, departments]);
   const catalog = useMemo(() => {
     const q = catalogQuery.trim();
-    if (catalogGroup === SHARED && !q) return [[SHARED_LABEL, sharedServices as CatalogEntry[]] as const].filter(([, l]) => l.length > 0);
+    if (catalogGroup === SHARED && !q)
+      return [[SHARED_LABEL, sharedServices as CatalogEntry[]] as const].filter(
+        ([, l]) => l.length > 0,
+      );
     return allGroups
       .filter(([g]) => q || catalogGroup === "all" || g === catalogGroup)
       .map(([g, svcs]) => [g, svcs.filter((s) => matches(q, s.name, g))] as const)
@@ -363,15 +421,25 @@ export function InvoiceDialog({
     }
     const at = items.findIndex((i) => i.description.trim() === svc.name);
     if (at >= 0) {
-      setItems(items.map((it, i) => (i === at ? { ...it, qty: String((Number(it.qty) || 0) + 1) } : it)));
+      setItems(
+        items.map((it, i) => (i === at ? { ...it, qty: String((Number(it.qty) || 0) + 1) } : it)),
+      );
       return;
     }
-    const row: ItemDraft = { description: svc.name, qty: "1", unitPrice: svc.price ? String(svc.price) : "", kind: svc.kind, stockItemId: svc.stockItemId };
+    const row: ItemDraft = {
+      description: svc.name,
+      qty: "1",
+      unitPrice: svc.price ? String(svc.price) : "",
+      kind: svc.kind,
+      stockItemId: svc.stockItemId,
+    };
     const emptyIdx = items.findIndex((i) => !i.description.trim() && !i.unitPrice);
     setItems(emptyIdx >= 0 ? items.map((it, i) => (i === emptyIdx ? row : it)) : [...items, row]);
   }
   const qtyOf = (name: string) =>
-    items.filter((i) => i.description.trim() === name).reduce((s, i) => s + (Number(i.qty) || 0), 0);
+    items
+      .filter((i) => i.description.trim() === name)
+      .reduce((s, i) => s + (Number(i.qty) || 0), 0);
   const setItem = (idx: number, k: keyof ItemDraft, v: string) =>
     setItems(items.map((it, i) => (i === idx ? { ...it, [k]: v } : it)));
 
@@ -379,10 +447,20 @@ export function InvoiceDialog({
     (d) =>
       CLINICAL_GROUPS.includes(d.group) &&
       d.active &&
-      !["clinics", "inpatient", "surgery", "anesthesia", "dialysis", "endoscopy", "physio"].includes(d.id),
+      ![
+        "clinics",
+        "inpatient",
+        "surgery",
+        "anesthesia",
+        "dialysis",
+        "endoscopy",
+        "physio",
+      ].includes(d.id),
   );
   /** Operating theatre: the surgical specialty whose operations are added to the list. */
-  const specialties = departments.filter((d) => d.group === "surgical" && d.active && !["surgery", "anesthesia"].includes(d.id));
+  const specialties = departments.filter(
+    (d) => d.group === "surgical" && d.active && !["surgery", "anesthesia"].includes(d.id),
+  );
   /** Clinics desk: a clinic with its own doctors lists only them, so each receipt lands on the right doctor. */
   const doctorsOf = (clinic: string) => doctors.filter((d) => d.active && d.department === clinic);
   const clinicDoctors = desk.clinic && clinicId !== NONE ? doctorsOf(clinicId) : [];
@@ -393,7 +471,11 @@ export function InvoiceDialog({
     else if (own.length && !own.some((d) => d.id === doctorId)) setDoctorId(NONE);
   }
   const activeDoctors = doctors
-    .filter((d) => (clinicDoctors.length ? d.active && d.department === clinicId : d.active) || d.id === doctorId)
+    .filter(
+      (d) =>
+        (clinicDoctors.length ? d.active && d.department === clinicId : d.active) ||
+        d.id === doctorId,
+    )
     .sort(
       (a, b) =>
         Number(b.department === department || b.department === clinicId) -
@@ -426,7 +508,8 @@ export function InvoiceDialog({
       return setError("أكمل بيانات كل الخدمات (البيان والكمية والسعر) أو احذف الصف الناقص.");
     if (payer && !(Number(payerPct) >= 0 && Number(payerPct) <= 100))
       return setError("نسبة التغطية يجب أن تكون بين ٠ و١٠٠.");
-    if (creditId !== NONE && !(Number(creditAmt) > 0)) return setError("اكتب المبلغ الآجل أو اختر «بدون آجل».");
+    if (creditId !== NONE && !(Number(creditAmt) > 0))
+      return setError("اكتب المبلغ الآجل أو اختر «بدون آجل».");
     if (paidTyped && paidValue < 0) return setError("المبلغ المدفوع لا يكون بالسالب.");
     if (paidTyped && paidValue > dueFromPatient + 0.001)
       return setError(`المدفوع أكبر من المطلوب من المريض (${egp(dueFromPatient)}).`);
@@ -435,7 +518,9 @@ export function InvoiceDialog({
     if (!linked) {
       setSaving(true);
       try {
-        const p = await openPatientFromBilling({ data: { fullName: patientName.trim(), phone: patientPhone.trim() || null } });
+        const p = await openPatientFromBilling({
+          data: { fullName: patientName.trim(), phone: patientPhone.trim() || null },
+        });
         linked = { id: p.id, mrn: p.mrn };
         setPatient(linked);
       } catch {
@@ -490,7 +575,8 @@ export function InvoiceDialog({
           <DialogDescription>
             {invoice ? (
               <>
-                رقم الإيصال <span dir="ltr">{invoice.number}</span> — يُحدَّث قيده في الخزينة تلقائيًا.
+                رقم الإيصال <span dir="ltr">{invoice.number}</span> — يُحدَّث قيده في الخزينة
+                تلقائيًا.
               </>
             ) : (
               "اختر القسم ثم أضف الخدمات من قائمة أسعاره — يُسجَّل الإيصال كإيراد للقسم في الخزينة."
@@ -499,7 +585,11 @@ export function InvoiceDialog({
         </DialogHeader>
 
         {/* Section picker */}
-        <div role="tablist" aria-label="قسم الإيصال" className="grid grid-cols-4 gap-2 lg:grid-cols-8">
+        <div
+          role="tablist"
+          aria-label="قسم الإيصال"
+          className="grid grid-cols-4 gap-2 lg:grid-cols-8"
+        >
           {RECEIPT_DESKS.map((d) => {
             const Icon = DESK_ICONS[d.key];
             const active = d.key === deskKey;
@@ -519,7 +609,12 @@ export function InvoiceDialog({
               >
                 <Icon className="size-5" />
                 <span className="text-sm font-semibold">{d.label}</span>
-                <span className={cn("hidden text-[10px] leading-tight lg:block", active ? "text-primary-foreground/80" : "text-muted-foreground")}>
+                <span
+                  className={cn(
+                    "hidden text-[10px] leading-tight lg:block",
+                    active ? "text-primary-foreground/80" : "text-muted-foreground",
+                  )}
+                >
                   {d.hint}
                 </span>
               </button>
@@ -541,9 +636,19 @@ export function InvoiceDialog({
                 />
                 {patient ? (
                   <span className="patient-link">
-                    <FolderOpen className="size-3.5" /> ملف <span dir="ltr" className="num">{patient.mrn}</span>
-                    {prevRemaining > 0 && <span className="text-expense">— متبقٍ عليه سابقًا {egp(prevRemaining)}</span>}
-                    <button type="button" onClick={() => setPatient(null)} aria-label="فك الربط بملف المريض" className="mr-auto rounded p-0.5 hover:bg-muted">
+                    <FolderOpen className="size-3.5" /> ملف{" "}
+                    <span dir="ltr" className="num">
+                      {patient.mrn}
+                    </span>
+                    {prevRemaining > 0 && (
+                      <span className="text-expense">— متبقٍ عليه سابقًا {egp(prevRemaining)}</span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setPatient(null)}
+                      aria-label="فك الربط بملف المريض"
+                      className="mr-auto rounded p-0.5 hover:bg-muted"
+                    >
                       <X className="size-3.5" />
                     </button>
                   </span>
@@ -551,9 +656,19 @@ export function InvoiceDialog({
                   suggestions.length > 0 && (
                     <div role="listbox" aria-label="ملفات مرضى مطابقة" className="patient-suggest">
                       {suggestions.map((p) => (
-                        <button key={p.id} type="button" role="option" aria-selected={false} onClick={() => pickPatient(p)} className="patient-suggest-item">
+                        <button
+                          key={p.id}
+                          type="button"
+                          role="option"
+                          aria-selected={false}
+                          onClick={() => pickPatient(p)}
+                          className="patient-suggest-item"
+                        >
                           <span className="font-semibold">{p.fullName}</span>
-                          <span className="num text-xs text-muted-foreground" dir="ltr">{p.mrn}{p.phone ? ` · ${p.phone}` : ""}</span>
+                          <span className="num text-xs text-muted-foreground" dir="ltr">
+                            {p.mrn}
+                            {p.phone ? ` · ${p.phone}` : ""}
+                          </span>
                         </button>
                       ))}
                     </div>
@@ -561,7 +676,12 @@ export function InvoiceDialog({
                 )}
               </FieldRow>
               <FieldRow label="رقم التليفون (اختياري)" htmlFor="pi-phone">
-                <Input id="pi-phone" value={patientPhone} onChange={(e) => setPatientPhone(e.target.value)} inputMode="tel" />
+                <Input
+                  id="pi-phone"
+                  value={patientPhone}
+                  onChange={(e) => setPatientPhone(e.target.value)}
+                  inputMode="tel"
+                />
               </FieldRow>
               {desk.key === "other" && (
                 <FieldRow label="القسم (مركز التكلفة)">
@@ -616,11 +736,26 @@ export function InvoiceDialog({
               )}
               {desk.referral && (
                 <FieldRow label="الطبيب / الجهة المحوِّلة (اختياري)" htmlFor="pi-ref">
-                  <Input id="pi-ref" value={referredBy} onChange={(e) => setReferredBy(e.target.value)} placeholder="مثال: د. أحمد — عيادة الباطنة" />
+                  <Input
+                    id="pi-ref"
+                    value={referredBy}
+                    onChange={(e) => setReferredBy(e.target.value)}
+                    placeholder="مثال: د. أحمد — عيادة الباطنة"
+                  />
                 </FieldRow>
               )}
               {activeDoctors.length > 0 && (
-                <FieldRow label={desk.stay ? "الطبيب المشرف" : desk.surgery ? "الجراح" : clinicDoctors.length ? "طبيب العيادة" : "الطبيب المعالج"}>
+                <FieldRow
+                  label={
+                    desk.stay
+                      ? "الطبيب المشرف"
+                      : desk.surgery
+                        ? "الجراح"
+                        : clinicDoctors.length
+                          ? "طبيب العيادة"
+                          : "الطبيب المعالج"
+                  }
+                >
                   <Select value={doctorId} onValueChange={setDoctorId}>
                     <SelectTrigger aria-label="الطبيب">
                       <SelectValue />
@@ -647,7 +782,11 @@ export function InvoiceDialog({
                     <SelectContent dir="rtl">
                       <SelectItem value={NONE}>بدون طبيب تخدير محدد</SelectItem>
                       {[...activeDoctors]
-                        .sort((a, b) => Number(b.department === "anesthesia") - Number(a.department === "anesthesia"))
+                        .sort(
+                          (a, b) =>
+                            Number(b.department === "anesthesia") -
+                            Number(a.department === "anesthesia"),
+                        )
                         .map((d) => (
                           <SelectItem key={d.id} value={d.id}>
                             د. {d.name} — {d.specialty}
@@ -658,7 +797,13 @@ export function InvoiceDialog({
                 </FieldRow>
               )}
               <FieldRow label="التاريخ" htmlFor="pi-date">
-                <Input id="pi-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+                <Input
+                  id="pi-date"
+                  type="date"
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  required
+                />
               </FieldRow>
               <FieldRow label="طريقة الدفع">
                 <Select value={paymentMethod} onValueChange={setPaymentMethod}>
@@ -675,7 +820,10 @@ export function InvoiceDialog({
                 </Select>
               </FieldRow>
               <FieldRow label="الخزينة اللي استلمت الفلوس">
-                <Select value={receiptBox} onValueChange={(v) => setCashBoxId(v === boxForDepartment(department) ? "" : v)}>
+                <Select
+                  value={receiptBox}
+                  onValueChange={(v) => setCashBoxId(v === boxForDepartment(department) ? "" : v)}
+                >
                   <SelectTrigger aria-label="الخزينة">
                     <SelectValue />
                   </SelectTrigger>
@@ -689,44 +837,77 @@ export function InvoiceDialog({
                   </SelectContent>
                 </Select>
               </FieldRow>
-              {picksBank && department !== "icu" && db.cashboxes.some((b) => isBank(b) && b.active) && (
-                <FieldRow label="حساب بنكي بدل النقدية (اختياري)">
-                  <Select value={bankId || "__none"} onValueChange={(v) => setBankId(v === "__none" ? "" : v)}>
-                    <SelectTrigger aria-label="حساب بنكي">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent dir="rtl">
-                      <SelectItem value="__none">بدون — الخزينة النقدية</SelectItem>
-                      {db.cashboxes
-                        .filter((b) => isBank(b) && b.active)
-                        .map((b) => (
-                          <SelectItem key={b.id} value={b.id}>
-                            {b.name}
-                          </SelectItem>
-                        ))}
-                    </SelectContent>
-                  </Select>
-                </FieldRow>
-              )}
+              {picksBank &&
+                department !== "icu" &&
+                db.cashboxes.some((b) => isBank(b) && b.active) && (
+                  <FieldRow label="حساب بنكي بدل النقدية (اختياري)">
+                    <Select
+                      value={bankId || "__none"}
+                      onValueChange={(v) => setBankId(v === "__none" ? "" : v)}
+                    >
+                      <SelectTrigger aria-label="حساب بنكي">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent dir="rtl">
+                        <SelectItem value="__none">بدون — الخزينة النقدية</SelectItem>
+                        {db.cashboxes
+                          .filter((b) => isBank(b) && b.active)
+                          .map((b) => (
+                            <SelectItem key={b.id} value={b.id}>
+                              {b.name}
+                            </SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
+                  </FieldRow>
+                )}
             </div>
 
             {desk.stay && (
               <fieldset className="grid gap-3 rounded-lg border bg-muted/40 p-3 sm:grid-cols-3">
                 <legend className="px-1 text-sm font-semibold">الإقامة بالعناية</legend>
                 <FieldRow label="تاريخ الدخول" htmlFor="st-in">
-                  <Input id="st-in" type="date" value={stay.admitDate} onChange={(e) => setStay({ ...stay, admitDate: e.target.value })} />
+                  <Input
+                    id="st-in"
+                    type="date"
+                    value={stay.admitDate}
+                    onChange={(e) => setStay({ ...stay, admitDate: e.target.value })}
+                  />
                 </FieldRow>
                 <FieldRow label="تاريخ الخروج" htmlFor="st-out">
-                  <Input id="st-out" type="date" value={stay.dischargeDate} onChange={(e) => setStay({ ...stay, dischargeDate: e.target.value })} />
+                  <Input
+                    id="st-out"
+                    type="date"
+                    value={stay.dischargeDate}
+                    onChange={(e) => setStay({ ...stay, dischargeDate: e.target.value })}
+                  />
                 </FieldRow>
                 <FieldRow label="رقم السرير" htmlFor="st-bed">
-                  <Input id="st-bed" value={stay.room} onChange={(e) => setStay({ ...stay, room: e.target.value })} />
+                  <Input
+                    id="st-bed"
+                    value={stay.room}
+                    onChange={(e) => setStay({ ...stay, room: e.target.value })}
+                  />
                 </FieldRow>
                 <FieldRow label="سعر يوم الإقامة" htmlFor="st-rr">
-                  <Input id="st-rr" type="number" min="0" step="0.01" value={stay.roomRate} onChange={(e) => setStay({ ...stay, roomRate: e.target.value })} />
+                  <Input
+                    id="st-rr"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={stay.roomRate}
+                    onChange={(e) => setStay({ ...stay, roomRate: e.target.value })}
+                  />
                 </FieldRow>
                 <FieldRow label="الإشراف الطبي / يوم" htmlFor="st-sr">
-                  <Input id="st-sr" type="number" min="0" step="0.01" value={stay.supervisionRate} onChange={(e) => setStay({ ...stay, supervisionRate: e.target.value })} />
+                  <Input
+                    id="st-sr"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={stay.supervisionRate}
+                    onChange={(e) => setStay({ ...stay, supervisionRate: e.target.value })}
+                  />
                 </FieldRow>
                 <div className="flex items-end">
                   <p className="w-full rounded-md bg-card px-3 py-2 text-sm">
@@ -739,11 +920,15 @@ export function InvoiceDialog({
 
             <div className="rounded-lg border p-3">
               <p className="mb-2 text-sm font-semibold">
-                خدمات الإيصال <span className="font-normal text-muted-foreground">— {deptName}</span>
+                خدمات الإيصال{" "}
+                <span className="font-normal text-muted-foreground">— {deptName}</span>
               </p>
               <div className="space-y-2">
                 {items.map((it, idx) => (
-                  <div key={idx} className="grid grid-cols-[4rem_1fr_auto] items-center gap-2 border-b pb-2 last:border-0 sm:grid-cols-[1fr_4.5rem_6.5rem_auto] sm:border-0 sm:pb-0">
+                  <div
+                    key={idx}
+                    className="grid grid-cols-[4rem_1fr_auto] items-center gap-2 border-b pb-2 last:border-0 sm:grid-cols-[1fr_4.5rem_6.5rem_auto] sm:border-0 sm:pb-0"
+                  >
                     <Input
                       aria-label="بيان الخدمة"
                       placeholder="بيان الخدمة"
@@ -752,7 +937,8 @@ export function InvoiceDialog({
                       value={it.description}
                       onChange={(e) => {
                         const v = e.target.value;
-                        const svc = findDeskService(v, sectionServices, sharedServices) as CatalogEntry | undefined;
+                        const svc = findDeskService(v, sectionServices, sharedServices) as
+                          CatalogEntry | undefined;
                         setItems(
                           items.map((row, i) =>
                             i === idx
@@ -768,7 +954,13 @@ export function InvoiceDialog({
                         );
                       }}
                     />
-                    <Input aria-label="الكمية" type="number" min="1" value={it.qty} onChange={(e) => setItem(idx, "qty", e.target.value)} />
+                    <Input
+                      aria-label="الكمية"
+                      type="number"
+                      min="1"
+                      value={it.qty}
+                      onChange={(e) => setItem(idx, "qty", e.target.value)}
+                    />
                     {(() => {
                       const svc = catalogFor(it);
                       const locked = svc ? !svc.variablePrice : !canManual;
@@ -804,10 +996,17 @@ export function InvoiceDialog({
                         <Select
                           value={it.doctorId ?? NONE}
                           onValueChange={(v) =>
-                            setItems(items.map((row, i) => (i === idx ? { ...row, doctorId: v === NONE ? undefined : v } : row)))
+                            setItems(
+                              items.map((row, i) =>
+                                i === idx ? { ...row, doctorId: v === NONE ? undefined : v } : row,
+                              ),
+                            )
                           }
                         >
-                          <SelectTrigger aria-label={`طبيب ${it.description}`} className="h-8 w-auto min-w-48 bg-card text-xs">
+                          <SelectTrigger
+                            aria-label={`طبيب ${it.description}`}
+                            className="h-8 w-auto min-w-48 bg-card text-xs"
+                          >
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent dir="rtl">
@@ -833,7 +1032,11 @@ export function InvoiceDialog({
                       size="icon"
                       aria-label="حذف الخدمة"
                       disabled={items.length === 1 && !it.description}
-                      onClick={() => setItems(items.length === 1 ? [emptyItem()] : items.filter((_, i) => i !== idx))}
+                      onClick={() =>
+                        setItems(
+                          items.length === 1 ? [emptyItem()] : items.filter((_, i) => i !== idx),
+                        )
+                      }
                     >
                       <Trash2 />
                     </Button>
@@ -846,7 +1049,13 @@ export function InvoiceDialog({
                 ))}
               </datalist>
               {canManual && (
-                <Button type="button" variant="ghost" size="sm" className="mt-2" onClick={() => setItems([...items, emptyItem()])}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="mt-2"
+                  onClick={() => setItems([...items, emptyItem()])}
+                >
                   <Plus /> سطر يدوي
                 </Button>
               )}
@@ -878,37 +1087,93 @@ export function InvoiceDialog({
                     </Select>
                   </FieldRow>
                   <FieldRow label="نسبة تغطية الجهة (٪)" htmlFor="pi-pct">
-                    <Input id="pi-pct" type="number" min="0" max="100" disabled={!payer} value={payerPct} onChange={(e) => setPayerPct(e.target.value)} />
+                    <Input
+                      id="pi-pct"
+                      type="number"
+                      min="0"
+                      max="100"
+                      disabled={!payer}
+                      value={payerPct}
+                      onChange={(e) => setPayerPct(e.target.value)}
+                    />
                   </FieldRow>
                 </>
               )}
               {creditAccounts.length > 0 && (
                 <>
                   <FieldRow label="جزء آجل على حساب (تقسيط / شركة متعاقدة)">
-                    <Select value={creditId} onValueChange={(v) => { setCreditId(v); if (v !== NONE && !creditAmt) setCreditAmt(String(amounts.patientShare)); }}>
-                      <SelectTrigger aria-label="الحساب الآجل"><SelectValue /></SelectTrigger>
+                    <Select
+                      value={creditId}
+                      onValueChange={(v) => {
+                        setCreditId(v);
+                        if (v !== NONE && !creditAmt) setCreditAmt(String(amounts.patientShare));
+                      }}
+                    >
+                      <SelectTrigger aria-label="الحساب الآجل">
+                        <SelectValue />
+                      </SelectTrigger>
                       <SelectContent dir="rtl">
                         <SelectItem value={NONE}>بدون آجل — يُدفع كله الآن</SelectItem>
                         {creditAccounts.map((a) => (
-                          <SelectItem key={a.id} value={a.id}>{a.name}{a.kind === "company" ? " (شركة)" : ""}</SelectItem>
+                          <SelectItem key={a.id} value={a.id}>
+                            {a.name}
+                            {a.kind === "company" ? " (شركة)" : ""}
+                          </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                   </FieldRow>
                   {creditId !== NONE && (
                     <div className="grid grid-cols-3 gap-2">
-                      <FieldRow label="المبلغ الآجل" htmlFor="pi-cr"><Input id="pi-cr" type="number" min="0" value={creditAmt} onChange={(e) => setCreditAmt(e.target.value)} /></FieldRow>
-                      <FieldRow label="عدد الأقساط" htmlFor="pi-crn"><Input id="pi-crn" type="number" min="1" max="60" value={creditCount} onChange={(e) => setCreditCount(e.target.value)} /></FieldRow>
-                      <FieldRow label="أول قسط" htmlFor="pi-crf"><Input id="pi-crf" type="date" disabled={creditCountN <= 1} value={creditFirst || addMonths(date || isoDate(new Date()), 1)} onChange={(e) => setCreditFirst(e.target.value)} /></FieldRow>
+                      <FieldRow label="المبلغ الآجل" htmlFor="pi-cr">
+                        <Input
+                          id="pi-cr"
+                          type="number"
+                          min="0"
+                          value={creditAmt}
+                          onChange={(e) => setCreditAmt(e.target.value)}
+                        />
+                      </FieldRow>
+                      <FieldRow label="عدد الأقساط" htmlFor="pi-crn">
+                        <Input
+                          id="pi-crn"
+                          type="number"
+                          min="1"
+                          max="60"
+                          value={creditCount}
+                          onChange={(e) => setCreditCount(e.target.value)}
+                        />
+                      </FieldRow>
+                      <FieldRow label="أول قسط" htmlFor="pi-crf">
+                        <Input
+                          id="pi-crf"
+                          type="date"
+                          disabled={creditCountN <= 1}
+                          value={creditFirst || addMonths(date || isoDate(new Date()), 1)}
+                          onChange={(e) => setCreditFirst(e.target.value)}
+                        />
+                      </FieldRow>
                     </div>
                   )}
                 </>
               )}
               <FieldRow label="خصم (ج.م)" htmlFor="pi-disc">
-                <Input id="pi-disc" type="number" min="0" step="0.01" value={discount} onChange={(e) => setDiscount(e.target.value)} />
+                <Input
+                  id="pi-disc"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={discount}
+                  onChange={(e) => setDiscount(e.target.value)}
+                />
               </FieldRow>
               <FieldRow label="ملاحظات (اختياري)" htmlFor="pi-notes">
-                <Textarea id="pi-notes" rows={1} value={notes} onChange={(e) => setNotes(e.target.value)} />
+                <Textarea
+                  id="pi-notes"
+                  rows={1}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                />
               </FieldRow>
               {creditId === NONE && (
                 <div className="grid gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3 sm:col-span-2 sm:grid-cols-3">
@@ -929,7 +1194,13 @@ export function InvoiceDialog({
                         className="bg-card"
                       />
                       {paidTyped && (
-                        <Button type="button" size="sm" variant="ghost" className="h-9 shrink-0 px-2 text-xs" onClick={() => setPaid("")}>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          className="h-9 shrink-0 px-2 text-xs"
+                          onClick={() => setPaid("")}
+                        >
                           دفع كامل
                         </Button>
                       )}
@@ -937,8 +1208,19 @@ export function InvoiceDialog({
                   </FieldRow>
                   <div className="text-sm" aria-live="polite">
                     <p className="text-xs text-muted-foreground">المتبقي على المريض (تلقائي)</p>
-                    <p className={cn("num text-lg font-bold", rest > 0 ? "text-expense" : "text-income")}>{rest > 0 ? egp(rest) : "لا يوجد"}</p>
-                    {rest > 0 && <p className="text-[11px] text-muted-foreground">يظهر في صفحة المرضى ويُحصَّل لاحقًا</p>}
+                    <p
+                      className={cn(
+                        "num text-lg font-bold",
+                        rest > 0 ? "text-expense" : "text-income",
+                      )}
+                    >
+                      {rest > 0 ? egp(rest) : "لا يوجد"}
+                    </p>
+                    {rest > 0 && (
+                      <p className="text-[11px] text-muted-foreground">
+                        يظهر في صفحة المرضى ويُحصَّل لاحقًا
+                      </p>
+                    )}
                   </div>
                 </div>
               )}
@@ -967,18 +1249,24 @@ export function InvoiceDialog({
               )}
               {amounts.credit > 0 && creditId !== NONE && (
                 <>
-                  <span className="text-muted-foreground">آجل على الحساب{creditCountN > 1 ? ` (${int(creditCountN)} أقساط)` : ""}</span>
+                  <span className="text-muted-foreground">
+                    آجل على الحساب{creditCountN > 1 ? ` (${int(creditCountN)} أقساط)` : ""}
+                  </span>
                   <span className="num text-left">{egp(amounts.credit)}</span>
                 </>
               )}
               {amounts.credit > 0 && creditId === NONE && (
                 <>
                   <span className="font-semibold text-expense">المتبقي على المريض</span>
-                  <span className="num text-left font-bold text-expense">{egp(amounts.credit)}</span>
+                  <span className="num text-left font-bold text-expense">
+                    {egp(amounts.credit)}
+                  </span>
                 </>
               )}
               <span className="font-semibold">يُحصَّل من المريض الآن</span>
-              <span className="num text-left text-lg font-bold text-income">{egp(amounts.paidNow)}</span>
+              <span className="num text-left text-lg font-bold text-income">
+                {egp(amounts.paidNow)}
+              </span>
             </div>
 
             {error && <p className="text-sm font-medium text-destructive">{error}</p>}
@@ -994,18 +1282,35 @@ export function InvoiceDialog({
           </div>
 
           {/* Price list of the section */}
-          <aside className="flex max-h-[70vh] flex-col overflow-hidden rounded-lg border bg-muted/30 lg:sticky lg:top-0" aria-label="قائمة أسعار القسم">
+          <aside
+            className="flex max-h-[70vh] flex-col overflow-hidden rounded-lg border bg-muted/30 lg:sticky lg:top-0"
+            aria-label="قائمة أسعار القسم"
+          >
             <div className="border-b bg-card p-3">
-              <p className="mb-2 text-sm font-semibold">قائمة أسعار {desk.key === "other" ? deptName : desk.label}</p>
+              <p className="mb-2 text-sm font-semibold">
+                قائمة أسعار {desk.key === "other" ? deptName : desk.label}
+              </p>
               <div className="relative">
                 <Search className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input value={catalogQuery} onChange={(e) => setCatalogQuery(e.target.value)} placeholder="ابحث عن خدمة..." className="h-8 pr-8 text-sm" aria-label="بحث في قائمة الأسعار" />
+                <Input
+                  value={catalogQuery}
+                  onChange={(e) => setCatalogQuery(e.target.value)}
+                  placeholder="ابحث عن خدمة..."
+                  className="h-8 pr-8 text-sm"
+                  aria-label="بحث في قائمة الأسعار"
+                />
               </div>
               {(allGroups.length > 1 || sharedServices.length > 0) && !catalogQuery.trim() && (
-                <div className="mt-2 flex flex-wrap gap-1" role="tablist" aria-label="مجموعات الخدمات">
+                <div
+                  className="mt-2 flex flex-wrap gap-1"
+                  role="tablist"
+                  aria-label="مجموعات الخدمات"
+                >
                   {[
                     ["all", sectionServices.length] as const,
-                    ...(allGroups.length > 1 ? allGroups.map(([g, svcs]) => [g, svcs.length] as const) : []),
+                    ...(allGroups.length > 1
+                      ? allGroups.map(([g, svcs]) => [g, svcs.length] as const)
+                      : []),
                     ...(sharedServices.length ? [[SHARED, sharedServices.length] as const] : []),
                   ].map(([g, n]) => (
                     <button
@@ -1034,12 +1339,28 @@ export function InvoiceDialog({
                     {svcs.map((s) => {
                       const q = qtyOf(s.name);
                       return (
-                        <div key={s.id} className={cn("flex items-center gap-1 rounded-md border bg-card text-sm transition-colors", q > 0 && "border-primary bg-primary/5")}>
-                          <button type="button" onClick={() => addService(s)} aria-label={`إضافة ${s.name} — ${money(s.price)} ج.م`} className="flex min-w-0 flex-1 items-center justify-between gap-2 px-2.5 py-1.5 text-right">
+                        <div
+                          key={s.id}
+                          className={cn(
+                            "flex items-center gap-1 rounded-md border bg-card text-sm transition-colors",
+                            q > 0 && "border-primary bg-primary/5",
+                          )}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => addService(s)}
+                            aria-label={`إضافة ${s.name} — ${money(s.price)} ج.م`}
+                            className="flex min-w-0 flex-1 items-center justify-between gap-2 px-2.5 py-1.5 text-right"
+                          >
                             <span className="truncate">{s.name}</span>
                             <span className="num shrink-0 text-xs text-muted-foreground">
                               {s.stockItemId && (
-                                <span className={cn("ml-1.5", (s.balance ?? 0) > 0 ? "" : "text-destructive")}>
+                                <span
+                                  className={cn(
+                                    "ml-1.5",
+                                    (s.balance ?? 0) > 0 ? "" : "text-destructive",
+                                  )}
+                                >
                                   متاح {int(s.balance ?? 0)} {s.unit}
                                 </span>
                               )}
@@ -1048,7 +1369,9 @@ export function InvoiceDialog({
                           </button>
                           {q > 0 && (
                             <span className="flex shrink-0 items-center gap-0.5 pl-1">
-                              <span className="num min-w-5 rounded bg-primary px-1 text-center text-xs font-bold text-primary-foreground">{int(q)}</span>
+                              <span className="num min-w-5 rounded bg-primary px-1 text-center text-xs font-bold text-primary-foreground">
+                                {int(q)}
+                              </span>
                               <Button
                                 type="button"
                                 variant="ghost"
@@ -1056,11 +1379,15 @@ export function InvoiceDialog({
                                 className="size-6"
                                 aria-label={`إنقاص ${s.name}`}
                                 onClick={() => {
-                                  const at = items.findIndex((i) => i.description.trim() === s.name);
+                                  const at = items.findIndex(
+                                    (i) => i.description.trim() === s.name,
+                                  );
                                   const n = (Number(items[at]!.qty) || 0) - 1;
                                   setItems(
                                     n > 0
-                                      ? items.map((it, i) => (i === at ? { ...it, qty: String(n) } : it))
+                                      ? items.map((it, i) =>
+                                          i === at ? { ...it, qty: String(n) } : it,
+                                        )
                                       : items.length > 1
                                         ? items.filter((_, i) => i !== at)
                                         : [emptyItem()],
@@ -1084,8 +1411,8 @@ export function InvoiceDialog({
                     : catalogQuery
                       ? "لا توجد خدمة بهذا الاسم في هذا القسم."
                       : desk.pharmacy
-                      ? "لا توجد أصناف للصيدلية في المخزن بعد. أضفها من صفحة المخزن العام مع سعر البيع."
-                      : "لا توجد خدمات مسعّرة لهذا القسم بعد. أضفها من صفحة خدمات الأقسام وأسعارها."}
+                        ? "لا توجد أصناف للصيدلية في المخزن بعد. أضفها من صفحة المخزن العام مع سعر البيع."
+                        : "لا توجد خدمات مسعّرة لهذا القسم بعد. أضفها من صفحة خدمات الأقسام وأسعارها."}
                 </p>
               )}
             </div>

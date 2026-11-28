@@ -41,7 +41,11 @@ export const OfficialDocument = forwardRef<
 ) {
   const compact = format === "a5";
   const width = compact ? 620 : orientation === "landscape" ? 1123 : 794;
-  const mounted = useSyncExternalStore(subscribePrint, () => printDocumentOpen, () => false);
+  const mounted = useSyncExternalStore(
+    subscribePrint,
+    () => printDocumentOpen,
+    () => false,
+  );
   if (!mounted) return null;
   return (
     <div

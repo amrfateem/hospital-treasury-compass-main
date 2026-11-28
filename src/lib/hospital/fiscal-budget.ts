@@ -40,7 +40,8 @@ export interface FiscalBudget {
 }
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
-export const lineTotal = (l: FiscalBudgetLine) => r2(l.months.reduce((s, x) => s + (Number(x) || 0), 0));
+export const lineTotal = (l: FiscalBudgetLine) =>
+  r2(l.months.reduce((s, x) => s + (Number(x) || 0), 0));
 
 /** Twelve clean, non-negative monthly amounts. */
 export function cleanMonths(xs: unknown): number[] {
@@ -65,12 +66,24 @@ export interface BudgetTotals {
   operatingSurplus: number;
   /** Opening cash + revenue + financing − expenses − capex. */
   closingCash: number;
-  monthly: { month: number; revenue: number; expense: number; capex: number; financing: number; net: number; cash: number }[];
+  monthly: {
+    month: number;
+    revenue: number;
+    expense: number;
+    capex: number;
+    financing: number;
+    net: number;
+    cash: number;
+  }[];
 }
 
 export function budgetTotals(b: Pick<FiscalBudget, "lines" | "openingCash">): BudgetTotals {
   const sumKind = (k: BudgetLineKind, m?: number) =>
-    r2(b.lines.filter((l) => l.kind === k).reduce((s, l) => s + (m === undefined ? lineTotal(l) : Number(l.months[m]) || 0), 0));
+    r2(
+      b.lines
+        .filter((l) => l.kind === k)
+        .reduce((s, l) => s + (m === undefined ? lineTotal(l) : Number(l.months[m]) || 0), 0),
+    );
   let cash = r2(b.openingCash || 0);
   const monthly = Array.from({ length: 12 }, (_, m) => {
     const revenue = sumKind("revenue", m);
@@ -98,5 +111,8 @@ export function budgetTotals(b: Pick<FiscalBudget, "lines" | "openingCash">): Bu
 
 /** Variance of an actual figure against its plan: amount and % (null when nothing was planned). */
 export function variance(plan: number, actual: number) {
-  return { diff: r2(actual - plan), pct: plan > 0 ? Math.round(((actual - plan) / plan) * 1000) / 10 : null };
+  return {
+    diff: r2(actual - plan),
+    pct: plan > 0 ? Math.round(((actual - plan) / plan) * 1000) / 10 : null,
+  };
 }

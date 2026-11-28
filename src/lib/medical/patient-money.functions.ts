@@ -43,9 +43,13 @@ export const getPatientDebtors = createServerFn({ method: "POST" })
     const { db: full } = await readState();
     const db = viewFor(full, me);
     const accounts = db.creditAccounts.filter((a) => a.id.startsWith("pt-") && a.patientId);
-    const money = patientMoney(db, accounts.map((a) => a.patientId!));
+    const money = patientMoney(
+      db,
+      accounts.map((a) => a.patientId!),
+    );
     const mrn = new Map<string, string>();
-    for (const inv of db.patientInvoices) if (inv.patientId && inv.patientMrn) mrn.set(inv.patientId, inv.patientMrn);
+    for (const inv of db.patientInvoices)
+      if (inv.patientId && inv.patientMrn) mrn.set(inv.patientId, inv.patientMrn);
     return accounts
       .map((a) => ({
         ...money[a.patientId!]!,

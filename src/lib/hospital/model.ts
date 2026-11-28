@@ -10,7 +10,13 @@ import {
   type LedgerDepartment,
 } from "./constants";
 import { DEFAULT_PAYROLL_SETTINGS, type PayrollSettings } from "./payroll-tax";
-import { invoiceAmounts, supplierInvoiceTotals, type DoctorShareRule, type StayInput, type WhtType } from "./finance";
+import {
+  invoiceAmounts,
+  supplierInvoiceTotals,
+  type DoctorShareRule,
+  type StayInput,
+  type WhtType,
+} from "./finance";
 import type { Permissions, Role, Section, StaffControls } from "./permissions";
 import { DEFAULT_SERVICES, SERVICE_CATALOG_VERSION } from "./catalog";
 import { DEFAULT_STOCK_ITEMS, STOCK_CATALOG_VERSION, STOCK_CATEGORIES } from "./stock-catalog";
@@ -26,7 +32,14 @@ export type { FiscalBudget, FiscalBudgetLine } from "./fiscal-budget";
 export type { ProfitPolicy, ProfitPartner } from "./profits";
 export type { EInvoice, EInvoiceLine, EtaSettings } from "./eta";
 export type { BankStatement, BankLine } from "./bank";
-export type { Permissions, Role, Section, PermLevel, GrantableSection, StaffControls } from "./permissions";
+export type {
+  Permissions,
+  Role,
+  Section,
+  PermLevel,
+  GrantableSection,
+  StaffControls,
+} from "./permissions";
 
 /* ---------------- Staff & roles ---------------- */
 export const ROLE_LABELS: Record<Role, string> = {
@@ -665,7 +678,8 @@ export interface PettyRequest {
 }
 
 /* ---------------- Purchase orders & receiving (الطلبيات والاستلام) ---------------- */
-export type PurchaseStatus = "pending" | "approved" | "rejected" | "partial" | "received" | "cancelled";
+export type PurchaseStatus =
+  "pending" | "approved" | "rejected" | "partial" | "received" | "cancelled";
 export const PURCHASE_STATUS_LABELS: Record<PurchaseStatus, string> = {
   pending: "بانتظار اعتماد المدير المالي",
   approved: "معتمدة — بانتظار الاستلام",
@@ -689,7 +703,12 @@ export interface PurchaseReceipt {
   id: string;
   number: string;
   date: string;
-  lines: { lineId: string; qty: number; batchNo?: string | undefined; expiry?: string | undefined }[];
+  lines: {
+    lineId: string;
+    qty: number;
+    batchNo?: string | undefined;
+    expiry?: string | undefined;
+  }[];
   value: number;
   payment: "none" | "credit" | "cash";
   supplierInvoiceId?: string | undefined;
@@ -1032,7 +1051,8 @@ export const MAIN_BRANCH_ID = "main";
 export const DEFAULT_BRANCHES: Branch[] = [{ id: MAIN_BRANCH_ID, name: "الفرع الرئيسي" }];
 
 /* ---------------- Manual journal entries (القيود اليدوية) ---------------- */
-export type ManualEntryKind = "adjustment" | "correction" | "accrual" | "prepayment" | "opening" | "other";
+export type ManualEntryKind =
+  "adjustment" | "correction" | "accrual" | "prepayment" | "opening" | "other";
 export const MANUAL_ENTRY_KINDS: Record<ManualEntryKind, string> = {
   adjustment: "قيد تسوية",
   correction: "قيد تصحيح",
@@ -1336,7 +1356,10 @@ export function normalizeDB(parsed: Partial<HospitalDB> | Record<string, unknown
     creditAccounts: arr("creditAccounts"),
     creditCharges: arr("creditCharges"),
     budgets: arr("budgets"),
-    branches: Array.isArray(p.branches) && p.branches.some((b) => b.id === MAIN_BRANCH_ID) ? p.branches : [...DEFAULT_BRANCHES, ...(Array.isArray(p.branches) ? p.branches : [])],
+    branches:
+      Array.isArray(p.branches) && p.branches.some((b) => b.id === MAIN_BRANCH_ID)
+        ? p.branches
+        : [...DEFAULT_BRANCHES, ...(Array.isArray(p.branches) ? p.branches : [])],
     admissions: arr("admissions"),
     refunds: arr("refunds"),
     advances: arr("advances"),
@@ -1375,7 +1398,9 @@ export function foldDrawers(db: HospitalDB): HospitalDB {
     cashboxes: db.cashboxes.filter((b) => !subs.has(b.id)),
     transactions: fix(db.transactions),
     patientInvoices: fix(db.patientInvoices).map((i) =>
-      i.insurerPaid && subs.has(i.insurerPaid.boxId) ? { ...i, insurerPaid: { ...i.insurerPaid, boxId: MAIN_BOX_ID } } : i,
+      i.insurerPaid && subs.has(i.insurerPaid.boxId)
+        ? { ...i, insurerPaid: { ...i.insurerPaid, boxId: MAIN_BOX_ID } }
+        : i,
     ),
     supplierInvoices: fix(db.supplierInvoices),
     supplierPayments: fix(db.supplierPayments),
@@ -1393,21 +1418,33 @@ export function foldDrawers(db: HospitalDB): HospitalDB {
 /** Bank reconciliation books bank charges under their own expense item. */
 function withBankFees(lists: HospitalLists): HospitalLists {
   if (lists.expenseCategories.some((c) => c.id === "bank-fees")) return lists;
-  return { ...lists, expenseCategories: [...lists.expenseCategories, { id: "bank-fees", name: "رسوم وعمولات بنكية" }] };
+  return {
+    ...lists,
+    expenseCategories: [
+      ...lists.expenseCategories,
+      { id: "bank-fees", name: "رسوم وعمولات بنكية" },
+    ],
+  };
 }
 
 /** Adds catalog services an older save has never received (deleted ones stay deleted). */
 export function withCatalog(lists: HospitalLists, savedVersion: number): HospitalLists {
   if (savedVersion >= SERVICE_CATALOG_VERSION) return lists;
   const have = new Set(lists.services.map((s) => s.id));
-  return { ...lists, services: [...lists.services, ...DEFAULT_SERVICES.filter((s) => !have.has(s.id))] };
+  return {
+    ...lists,
+    services: [...lists.services, ...DEFAULT_SERVICES.filter((s) => !have.has(s.id))],
+  };
 }
 
 /** Adds store categories an older save has never received. */
 export function withStockCategories(lists: HospitalLists, savedVersion: number): HospitalLists {
   if (savedVersion >= STOCK_CATALOG_VERSION) return lists;
   const have = new Set(lists.stockCategories.map((c) => c.id));
-  return { ...lists, stockCategories: [...lists.stockCategories, ...STOCK_CATEGORIES.filter((c) => !have.has(c.id))] };
+  return {
+    ...lists,
+    stockCategories: [...lists.stockCategories, ...STOCK_CATEGORIES.filter((c) => !have.has(c.id))],
+  };
 }
 
 /** Adds the store catalog's consumables an older save has never received (deleted ones stay deleted). */

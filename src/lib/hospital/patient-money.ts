@@ -13,14 +13,23 @@ export interface PatientMoney {
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
-const empty = (): PatientMoney => ({ receipts: 0, billed: 0, paidAtDesk: 0, collected: 0, remaining: 0, lastDate: null });
+const empty = (): PatientMoney => ({
+  receipts: 0,
+  billed: 0,
+  paidAtDesk: 0,
+  collected: 0,
+  remaining: 0,
+  lastDate: null,
+});
 
 /** One pass over receipts, charges and collections for the given patients. */
 export function patientMoney(
   db: Pick<HospitalDB, "patientInvoices" | "transactions" | "creditCharges">,
   patientIds: string[],
 ): Record<string, PatientMoney> {
-  const out: Record<string, PatientMoney> = Object.fromEntries(patientIds.map((id) => [id, empty()]));
+  const out: Record<string, PatientMoney> = Object.fromEntries(
+    patientIds.map((id) => [id, empty()]),
+  );
   const byAccount = new Map(patientIds.map((id) => [patientAccountId(id), id]));
   const owed: Record<string, number> = {};
   for (const inv of db.patientInvoices) {
@@ -43,6 +52,7 @@ export function patientMoney(
     const pid = byAccount.get(t.ref);
     if (pid) out[pid]!.collected = round2(out[pid]!.collected + t.amount);
   }
-  for (const id of patientIds) out[id]!.remaining = round2(Math.max(0, (owed[id] ?? 0) - out[id]!.collected));
+  for (const id of patientIds)
+    out[id]!.remaining = round2(Math.max(0, (owed[id] ?? 0) - out[id]!.collected));
   return out;
 }

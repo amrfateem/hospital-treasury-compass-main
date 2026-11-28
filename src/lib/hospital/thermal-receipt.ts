@@ -90,8 +90,11 @@ export function thermalReceiptHtml(
   const surgery = inv.department === "surgery";
   if (c.clinic) info.push(surgery ? ["التخصص", c.clinic] : ["العيادة", `عيادة ${c.clinic}`]);
   if (c.referredBy) info.push(["المحوِّل", c.referredBy]);
-  if (c.doctor) info.push([inv.stay ? "الطبيب المشرف" : surgery ? "الجراح" : "الطبيب", `د. ${c.doctor}`]);
-  const anesthetist = inv.anesthetistId ? db.doctors.find((d) => d.id === inv.anesthetistId)?.name : "";
+  if (c.doctor)
+    info.push([inv.stay ? "الطبيب المشرف" : surgery ? "الجراح" : "الطبيب", `د. ${c.doctor}`]);
+  const anesthetist = inv.anesthetistId
+    ? db.doctors.find((d) => d.id === inv.anesthetistId)?.name
+    : "";
   if (anesthetist) info.push(["طبيب التخدير", `د. ${anesthetist}`]);
   const deposit = inv.depositApplied ?? 0;
   if (inv.stay) {
@@ -208,11 +211,17 @@ footer p { margin: 4px 0; } .ornament { font-size: ${px(13)}; letter-spacing: 4p
 
 /** The extra @page rule for the print window ("" in roll mode: the printer's paper is used). */
 export function pageRule(mode: ReceiptPageMode, widthMm: number, heightMm: number) {
-  return mode === "exact" ? `@page { size: ${widthMm}mm ${Math.max(40, Math.ceil(heightMm))}mm; margin: 0; }` : "@page { margin: 0; }";
+  return mode === "exact"
+    ? `@page { size: ${widthMm}mm ${Math.max(40, Math.ceil(heightMm))}mm; margin: 0; }`
+    : "@page { margin: 0; }";
 }
 
 /** Prints a standalone HTML page through a hidden iframe (opens the browser print window). */
-export function printHtml(html: string, widthMm: number, mode: ReceiptPageMode = "roll"): Promise<void> {
+export function printHtml(
+  html: string,
+  widthMm: number,
+  mode: ReceiptPageMode = "roll",
+): Promise<void> {
   return new Promise((resolve) => {
     const frame = document.createElement("iframe");
     frame.setAttribute("aria-hidden", "true");
@@ -229,7 +238,10 @@ export function printHtml(html: string, widthMm: number, mode: ReceiptPageMode =
       if (!win || !doc) return resolve();
       const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
       try {
-        await Promise.race([doc.fonts.load("700 12px Tajawal").then(() => doc.fonts.ready), wait(2500)]);
+        await Promise.race([
+          doc.fonts.load("700 12px Tajawal").then(() => doc.fonts.ready),
+          wait(2500),
+        ]);
       } catch {
         /* print with the fallback font */
       }

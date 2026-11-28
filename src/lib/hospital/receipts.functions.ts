@@ -4,7 +4,7 @@ import { requireAuth } from "@/lib/hospital/auth-middleware";
 import { textId } from "@/lib/hospital/id-schema";
 import { isoDate } from "@/lib/hospital/format";
 
-async function viewed(me: Parameters<typeof import("./ops")["viewFor"]>[1]) {
+async function viewed(me: Parameters<(typeof import("./ops"))["viewFor"]>[1]) {
   const [{ readState }, { viewFor }] = await Promise.all([
     import("./state.server"),
     import("./ops"),
@@ -91,11 +91,15 @@ export const getReceipts = createServerFn({ method: "POST" })
 /** Deposits and receipt of one admission (its account sheet). */
 export const getAdmissionAccount = createServerFn({ method: "POST" })
   .middleware([requireAuth])
-  .inputValidator((d: unknown) => z.object({ id: textId, invoiceId: z.string().max(60).optional() }).parse(d))
+  .inputValidator((d: unknown) =>
+    z.object({ id: textId, invoiceId: z.string().max(60).optional() }).parse(d),
+  )
   .handler(async ({ data, context }) => {
     const board = await viewed(context.me);
     return {
       deposits: board.transactions.filter((t) => t.source === "deposit" && t.ref === data.id),
-      invoice: data.invoiceId ? (board.patientInvoices.find((i) => i.id === data.invoiceId) ?? null) : null,
+      invoice: data.invoiceId
+        ? (board.patientInvoices.find((i) => i.id === data.invoiceId) ?? null)
+        : null,
     };
   });

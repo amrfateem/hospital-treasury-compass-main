@@ -75,7 +75,9 @@ export function IssueOrders() {
   useEffect(() => {
     if (!printing) return;
     const id = requestAnimationFrame(() => {
-      void pdf.run(`إذن-صرف-${printing.number}.pdf`, "تم تصدير إذن الصرف.").finally(() => setPrinting(null));
+      void pdf
+        .run(`إذن-صرف-${printing.number}.pdf`, "تم تصدير إذن الصرف.")
+        .finally(() => setPrinting(null));
     });
     return () => cancelAnimationFrame(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -103,7 +105,9 @@ export function IssueOrders() {
   return (
     <div>
       <p className="mb-4 rounded-lg border border-dashed bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
-        أي قسم يطلب أصنافًا من المخزن بطلب صرف، ولا يُسلَّم شيء إلا بعد <b className="text-foreground">موافقة المدير المالي</b>، ثم يسلّمه أمين المخزن ويُخصم من الرصيد بأقرب صلاحية أولًا.
+        أي قسم يطلب أصنافًا من المخزن بطلب صرف، ولا يُسلَّم شيء إلا بعد{" "}
+        <b className="text-foreground">موافقة المدير المالي</b>، ثم يسلّمه أمين المخزن ويُخصم من
+        الرصيد بأقرب صلاحية أولًا.
       </p>
       <FilterBar>
         <MonthYearPicker period={period} onChange={setPeriod} allowAll />
@@ -121,7 +125,12 @@ export function IssueOrders() {
           </SelectContent>
         </Select>
         <DeptSelect value={dept} onChange={setDept} allowAll className="md:w-56" />
-        <SearchBox value={query} onChange={setQuery} placeholder="رقم الطلب أو المستلم" className="md:flex-1" />
+        <SearchBox
+          value={query}
+          onChange={setQuery}
+          placeholder="رقم الطلب أو المستلم"
+          className="md:flex-1"
+        />
         {canAdd && (
           <Button onClick={() => setEditing("new")}>
             <Plus /> طلب صرف من المخزن
@@ -166,7 +175,9 @@ export function IssueOrders() {
                     return (
                       <p key={i}>
                         {it?.name ?? "صنف محذوف"} — <span className="num">{l.qty}</span> {it?.unit}
-                        {st === "approved" && bal < l.qty && <span className="text-destructive"> (المتاح {bal})</span>}
+                        {st === "approved" && bal < l.qty && (
+                          <span className="text-destructive"> (المتاح {bal})</span>
+                        )}
                       </p>
                     );
                   })}
@@ -189,26 +200,55 @@ export function IssueOrders() {
                   <div className="flex flex-wrap justify-end gap-1">
                     {st === "pending" && approver(o) && (
                       <>
-                        <Button size="sm" variant="secondary" onClick={() => decideIssueOrder(o.id, true) && toast.success("تم اعتماد طلب الصرف.")}>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() =>
+                            decideIssueOrder(o.id, true) && toast.success("تم اعتماد طلب الصرف.")
+                          }
+                        >
                           <Check /> اعتماد
                         </Button>
-                        <Button size="icon" variant="ghost" aria-label="رفض" className="text-destructive" onClick={() => reject(o)}>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          aria-label="رفض"
+                          className="text-destructive"
+                          onClick={() => reject(o)}
+                        >
                           <X />
                         </Button>
                       </>
                     )}
                     {st === "approved" && canDeliver && (
-                      <Button size="sm" onClick={() => deliverIssueOrder(o.id, isoDate(new Date())) && toast.success("تم التسليم وخصم الكميات من المخزن.")}>
+                      <Button
+                        size="sm"
+                        onClick={() =>
+                          deliverIssueOrder(o.id, isoDate(new Date())) &&
+                          toast.success("تم التسليم وخصم الكميات من المخزن.")
+                        }
+                      >
                         <PackageCheck /> تسليم
                       </Button>
                     )}
                     {st === "pending" && canEdit && (
-                      <Button size="icon" variant="ghost" aria-label="تعديل" onClick={() => setEditing(o)}>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        aria-label="تعديل"
+                        onClick={() => setEditing(o)}
+                      >
                         <Pencil />
                       </Button>
                     )}
                     {st !== "pending" && st !== "rejected" && (
-                      <Button size="icon" variant="ghost" aria-label="طباعة" onClick={() => setPrinting(o)} disabled={pdf.busy}>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        aria-label="طباعة"
+                        onClick={() => setPrinting(o)}
+                        disabled={pdf.busy}
+                      >
                         <FileDown />
                       </Button>
                     )}
@@ -219,8 +259,11 @@ export function IssueOrders() {
                         aria-label="حذف"
                         className="text-muted-foreground hover:text-destructive"
                         onClick={() =>
-                          window.confirm(st === "issued" ? `حذف إذن الصرف ${o.number}؟ ستعود الكميات للمخزن.` : `حذف الطلب ${o.number}؟`) &&
-                          deleteIssueOrder(o.id)
+                          window.confirm(
+                            st === "issued"
+                              ? `حذف إذن الصرف ${o.number}؟ ستعود الكميات للمخزن.`
+                              : `حذف الطلب ${o.number}؟`,
+                          ) && deleteIssueOrder(o.id)
                         }
                       >
                         <Trash2 />
@@ -235,10 +278,20 @@ export function IssueOrders() {
         </tbody>
       </TableCard>
 
-      <IssueDialog open={editing !== null} order={editing === "new" ? null : editing} onOpenChange={(o) => !o && setEditing(null)} />
+      <IssueDialog
+        open={editing !== null}
+        order={editing === "new" ? null : editing}
+        onOpenChange={(o) => !o && setEditing(null)}
+      />
 
       {printing && (
-        <OfficialDocument ref={pdf.ref} settings={db.settings} title="إذن صرف مخزني" subtitle={<span dir="ltr">{printing.number}</span>} issuedOn={dateLabel(printing.issuedOn ?? printing.date)}>
+        <OfficialDocument
+          ref={pdf.ref}
+          settings={db.settings}
+          title="إذن صرف مخزني"
+          subtitle={<span dir="ltr">{printing.number}</span>}
+          issuedOn={dateLabel(printing.issuedOn ?? printing.date)}
+        >
           <DocInfoGrid
             items={[
               ["القسم المستلم", findDepartment(db.departments, printing.department).name],
@@ -276,7 +329,15 @@ export function IssueOrders() {
   );
 }
 
-function IssueDialog({ open, order, onOpenChange }: { open: boolean; order: IssueOrder | null; onOpenChange: (o: boolean) => void }) {
+function IssueDialog({
+  open,
+  order,
+  onOpenChange,
+}: {
+  open: boolean;
+  order: IssueOrder | null;
+  onOpenChange: (o: boolean) => void;
+}) {
   const db = useHospitalDB();
   const today = isoDate(new Date());
   const [f, setF] = useState({ date: today, department: "", receiver: "", note: "" });
@@ -285,8 +346,18 @@ function IssueDialog({ open, order, onOpenChange }: { open: boolean; order: Issu
     if (!open) return;
     setF(
       order
-        ? { date: order.date, department: order.department, receiver: order.receiver, note: order.note ?? "" }
-        : { date: isoDate(new Date()), department: db.departments.find((d) => d.active && d.id === "nursing")?.id ?? "general", receiver: "", note: "" },
+        ? {
+            date: order.date,
+            department: order.department,
+            receiver: order.receiver,
+            note: order.note ?? "",
+          }
+        : {
+            date: isoDate(new Date()),
+            department: db.departments.find((d) => d.active && d.id === "nursing")?.id ?? "general",
+            receiver: "",
+            note: "",
+          },
     );
     setLines(
       order?.lines.length
@@ -295,7 +366,10 @@ function IssueDialog({ open, order, onOpenChange }: { open: boolean; order: Issu
     );
   }, [open, order, db.departments]);
   const balances = useMemo(
-    () => Object.fromEntries(db.stockItems.map((i) => [i.id, stockStatus(i, db.stockMoves, today).balance])),
+    () =>
+      Object.fromEntries(
+        db.stockItems.map((i) => [i.id, stockStatus(i, db.stockMoves, today).balance]),
+      ),
     [db.stockItems, db.stockMoves, today],
   );
   function submit(e: React.FormEvent) {
@@ -304,7 +378,9 @@ function IssueDialog({ open, order, onOpenChange }: { open: boolean; order: Issu
       saveIssueOrder(
         {
           ...f,
-          lines: lines.filter((l) => l.stockItemId).map((l) => ({ stockItemId: l.stockItemId, qty: Number(l.qty) || 0 })),
+          lines: lines
+            .filter((l) => l.stockItemId)
+            .map((l) => ({ stockItemId: l.stockItemId, qty: Number(l.qty) || 0 })),
         },
         order,
       )
@@ -317,22 +393,39 @@ function IssueDialog({ open, order, onOpenChange }: { open: boolean; order: Issu
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent dir="rtl" className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader className="text-right sm:text-right">
-          <DialogTitle className="font-display text-2xl">{order ? "تعديل طلب صرف" : "طلب صرف من المخزن"}</DialogTitle>
-          <DialogDescription>يُرسل الطلب للمدير المالي للاعتماد، ثم يسلّمه المخزن للقسم.</DialogDescription>
+          <DialogTitle className="font-display text-2xl">
+            {order ? "تعديل طلب صرف" : "طلب صرف من المخزن"}
+          </DialogTitle>
+          <DialogDescription>
+            يُرسل الطلب للمدير المالي للاعتماد، ثم يسلّمه المخزن للقسم.
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <FieldRow label="التاريخ" htmlFor="is-date">
-              <Input id="is-date" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} />
+              <Input
+                id="is-date"
+                type="date"
+                value={f.date}
+                onChange={(e) => setF({ ...f, date: e.target.value })}
+              />
             </FieldRow>
             <FieldRow label="القسم الطالب">
               <DeptSelect value={f.department} onChange={(v) => setF({ ...f, department: v })} />
             </FieldRow>
             <FieldRow label="اسم المستلم" htmlFor="is-rec">
-              <Input id="is-rec" value={f.receiver} onChange={(e) => setF({ ...f, receiver: e.target.value })} />
+              <Input
+                id="is-rec"
+                value={f.receiver}
+                onChange={(e) => setF({ ...f, receiver: e.target.value })}
+              />
             </FieldRow>
             <FieldRow label="ملاحظات" htmlFor="is-note">
-              <Input id="is-note" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
+              <Input
+                id="is-note"
+                value={f.note}
+                onChange={(e) => setF({ ...f, note: e.target.value })}
+              />
             </FieldRow>
           </div>
           <div className="rounded-lg border">
@@ -345,19 +438,52 @@ function IssueDialog({ open, order, onOpenChange }: { open: boolean; order: Issu
                       value={l.stockItemId}
                       balances={balances}
                       preferDept={f.department}
-                      onChange={(v) => setLines((ls) => ls.map((x) => (x.id === l.id ? { ...x, stockItemId: v } : x)))}
+                      onChange={(v) =>
+                        setLines((ls) =>
+                          ls.map((x) => (x.id === l.id ? { ...x, stockItemId: v } : x)),
+                        )
+                      }
                     />
-                    <Input type="number" min="0" step="any" value={l.qty} onChange={(e) => setLines((ls) => ls.map((x) => (x.id === l.id ? { ...x, qty: e.target.value } : x)))} aria-label="الكمية" />
-                    <Button type="button" size="icon" variant="ghost" aria-label="حذف السطر" disabled={lines.length === 1} onClick={() => setLines((ls) => ls.filter((x) => x.id !== l.id))}>
+                    <Input
+                      type="number"
+                      min="0"
+                      step="any"
+                      value={l.qty}
+                      onChange={(e) =>
+                        setLines((ls) =>
+                          ls.map((x) => (x.id === l.id ? { ...x, qty: e.target.value } : x)),
+                        )
+                      }
+                      aria-label="الكمية"
+                    />
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      aria-label="حذف السطر"
+                      disabled={lines.length === 1}
+                      onClick={() => setLines((ls) => ls.filter((x) => x.id !== l.id))}
+                    >
                       <Trash2 />
                     </Button>
                   </div>
-                  {short && <p className="mt-1 text-[11px] text-copper">الكمية أكبر من الرصيد الحالي — يمكن الطلب، لكن التسليم يتم بعد توفر الرصيد.</p>}
+                  {short && (
+                    <p className="mt-1 text-[11px] text-copper">
+                      الكمية أكبر من الرصيد الحالي — يمكن الطلب، لكن التسليم يتم بعد توفر الرصيد.
+                    </p>
+                  )}
                 </div>
               );
             })}
             <div className="px-3 py-2">
-              <Button type="button" size="sm" variant="ghost" onClick={() => setLines((ls) => [...ls, { id: newId(), stockItemId: "", qty: "1" }])}>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() =>
+                  setLines((ls) => [...ls, { id: newId(), stockItemId: "", qty: "1" }])
+                }
+              >
                 <Plus /> صنف آخر
               </Button>
             </div>

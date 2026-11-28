@@ -88,7 +88,12 @@ describe("outpatient / inpatient invoices with insurance split", () => {
         .sort(),
     ).toEqual([320, 80]);
     expect(() =>
-      runOp(db, "collectInsurer", { invoiceId: "i1", date: "2026-12-01", boxId: "main", method: "cash" }, ctx(owner)),
+      runOp(
+        db,
+        "collectInsurer",
+        { invoiceId: "i1", date: "2026-12-01", boxId: "main", method: "cash" },
+        ctx(owner),
+      ),
     ).toThrow(OpError);
   });
 });
@@ -200,7 +205,9 @@ describe("reception permissions (enforced by the same rules on the server)", () 
       OpError,
     );
     // A receipt needs the person's own open shift on the main treasury.
-    expect(() => runOp(emptyDB(), "savePatientInvoice", { id: "i", input: baseInvoice }, ctx(desk))).toThrow(OpError);
+    expect(() =>
+      runOp(emptyDB(), "savePatientInvoice", { id: "i", input: baseInvoice }, ctx(desk)),
+    ).toThrow(OpError);
   });
 
   it("hides payroll and everyone else's treasury entries from reception — only their own shifts show", () => {
@@ -244,8 +251,24 @@ describe("reception permissions (enforced by the same rules on the server)", () 
       },
     ];
     db.shifts = [
-      { id: "s-mine", number: "1", boxId: "main", openedAt: 1, openedBy: "منى", openedById: "u-desk", openingFloat: 0 },
-      { id: "s-other", number: "2", boxId: "main", openedAt: 1, openedBy: "سارة", openedById: "u-other", openingFloat: 0 },
+      {
+        id: "s-mine",
+        number: "1",
+        boxId: "main",
+        openedAt: 1,
+        openedBy: "منى",
+        openedById: "u-desk",
+        openingFloat: 0,
+      },
+      {
+        id: "s-other",
+        number: "2",
+        boxId: "main",
+        openedAt: 1,
+        openedBy: "سارة",
+        openedById: "u-other",
+        openingFloat: 0,
+      },
     ];
     const v = viewFor(db, desk);
     expect(v.employees).toHaveLength(0);
@@ -328,9 +351,28 @@ describe("clinic doctors' percentage", () => {
     { description: "سونار", qty: 1, unitPrice: 200, kind: "procedure" as const },
     { description: "دواء", qty: 2, unitPrice: 50, kind: "other" as const, stockItemId: "s1" },
   ];
-  const rec = (id: string, doctorId: string, date: string) => ({ ...baseInvoice, id, number: id, patientName: "م", date, doctorId, items });
-  const invoices = [rec("r2", "a", "2026-11-20"), rec("r1", "a", "2026-11-03"), rec("r3", "b", "2026-11-05"), rec("r4", "a", "2026-10-30")];
-  const terms = { id: "a", monthlySalary: 0, consultPercent: 40, surgeryFee: 0, supervisionPerDay: 0 };
+  const rec = (id: string, doctorId: string, date: string) => ({
+    ...baseInvoice,
+    id,
+    number: id,
+    patientName: "م",
+    date,
+    doctorId,
+    items,
+  });
+  const invoices = [
+    rec("r2", "a", "2026-11-20"),
+    rec("r1", "a", "2026-11-03"),
+    rec("r3", "b", "2026-11-05"),
+    rec("r4", "a", "2026-10-30"),
+  ];
+  const terms = {
+    id: "a",
+    monthlySalary: 0,
+    consultPercent: 40,
+    surgeryFee: 0,
+    supervisionPerDay: 0,
+  };
 
   it("takes the percentage from consultation lines only by default", () => {
     expect(doctorDues(terms, invoices, [], "2026-11").consult).toBe(240); // 40% × 300 × 2 receipts
@@ -502,10 +544,24 @@ describe("supplier accounts", () => {
     db = runOp(
       db,
       "saveSupplierPayment",
-      { id: "sp", input: { supplierName: "شركة الدواء", date: "2026-11-10", amount: 400, boxId: "main", method: "cash" } },
+      {
+        id: "sp",
+        input: {
+          supplierName: "شركة الدواء",
+          date: "2026-11-10",
+          amount: 400,
+          boxId: "main",
+          method: "cash",
+        },
+      },
       ctx(owner),
     );
-    const clerk: Actor = { id: "u-c", name: "محاسب", role: "auditor", perms: { supplierAccounts: "edit" } };
+    const clerk: Actor = {
+      id: "u-c",
+      name: "محاسب",
+      role: "auditor",
+      perms: { supplierAccounts: "edit" },
+    };
     expect(() => runOp(db, "deleteSupplierPayment", { id: "sp" }, ctx(clerk))).toThrow(OpError);
     db = runOp(db, "deleteSupplierPayment", { id: "sp" }, ctx(financeMgr));
     expect(db.supplierPayments).toHaveLength(0);
@@ -518,9 +574,25 @@ export type _Fixture = PatientInvoice;
 
 describe("cost centers count every operating expense", () => {
   it("adds registered expenses, petty cash and paid payment orders to the department's costs", () => {
-    const tx = (source: string, amount: number) => ({ date: "2026-11-10", department: "lab", kind: "out" as const, amount, source });
+    const tx = (source: string, amount: number) => ({
+      date: "2026-11-10",
+      department: "lab",
+      kind: "out" as const,
+      amount,
+      source,
+    });
     const r = costCenters(
-      { invoices: [], supplierInvoices: [], assets: [], transactions: [tx("expense", 300), tx("petty", 50), tx("payment-order", 1000), tx("supplier", 999)] },
+      {
+        invoices: [],
+        supplierInvoices: [],
+        assets: [],
+        transactions: [
+          tx("expense", 300),
+          tx("petty", 50),
+          tx("payment-order", 1000),
+          tx("supplier", 999),
+        ],
+      },
       "2026-11",
     );
     expect(r.rows[0]).toMatchObject({ dept: "lab", other: 1350, expenses: 1350 });

@@ -86,7 +86,17 @@ export async function startOfficialPdf() {
       const c = document.createElement("canvas");
       c.width = bodyCanvas.width;
       c.height = Math.max(1, to - from);
-      c.getContext("2d")!.drawImage(bodyCanvas, 0, from, c.width, c.height, 0, 0, c.width, c.height);
+      c.getContext("2d")!.drawImage(
+        bodyCanvas,
+        0,
+        from,
+        c.width,
+        c.height,
+        0,
+        0,
+        c.width,
+        c.height,
+      );
       doc.addImage(
         c.toDataURL("image/jpeg", 0.95),
         "JPEG",

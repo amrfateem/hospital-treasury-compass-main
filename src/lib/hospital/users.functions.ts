@@ -7,7 +7,12 @@ import type { StaffRow } from "./users.server";
 
 export type { StaffRow };
 
-function checkStaffInput(i: { username?: string; fullName: string; role: Role; password?: string }) {
+function checkStaffInput(i: {
+  username?: string;
+  fullName: string;
+  role: Role;
+  password?: string;
+}) {
   if (i.username !== undefined && !USERNAME_RE.test(normalizeUsername(i.username)))
     throw new Error("اسم المستخدم: حروف إنجليزية صغيرة وأرقام (٣ إلى ٣٠ حرفًا) بدون مسافات.");
   if (!i.fullName.trim()) throw new Error("اكتب الاسم بالكامل.");
@@ -21,10 +26,12 @@ export function authErrorAr(message: string | undefined, fallback: string): stri
   const m = (message ?? "").toLowerCase();
   if (m.includes("weak") || m.includes("pwned") || m.includes("easy to guess"))
     return "كلمة المرور ضعيفة أو مشهورة وسهل تخمينها — اختر كلمة مرور أقوى (اخلط حروفًا وأرقامًا ورموزًا).";
-  if (m.includes("at least") && m.includes("characters")) return "كلمة المرور قصيرة — يجب ألا تقل عن ٨ أحرف.";
+  if (m.includes("at least") && m.includes("characters"))
+    return "كلمة المرور قصيرة — يجب ألا تقل عن ٨ أحرف.";
   if (m.includes("already") && (m.includes("registered") || m.includes("exists")))
     return "اسم المستخدم مستخدم بالفعل.";
-  if (m.includes("rate limit") || m.includes("too many")) return "محاولات كثيرة — انتظر دقيقة وحاول مرة أخرى.";
+  if (m.includes("rate limit") || m.includes("too many"))
+    return "محاولات كثيرة — انتظر دقيقة وحاول مرة أخرى.";
   return fallback;
 }
 

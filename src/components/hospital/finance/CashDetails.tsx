@@ -21,7 +21,12 @@ import {
 } from "@/components/hospital/kit";
 import { StatusBadge } from "@/components/hospital/orders/StatusBadge";
 import { findDepartment, GENERAL_DEPT_ID } from "@/lib/hospital/constants";
-import { expenseDetails, pettyDetails, revenueDetails, totalsOf } from "@/lib/hospital/cash-details";
+import {
+  expenseDetails,
+  pettyDetails,
+  revenueDetails,
+  totalsOf,
+} from "@/lib/hospital/cash-details";
 import { dateLabel, money } from "@/lib/hospital/format";
 import {
   findBox,
@@ -74,7 +79,14 @@ export function CashDetails({
   const petty = useMemo(() => pettyDetails(db, from, to), [db, from, to]);
 
   const pendingChanges = useMemo(
-    () => db.editRequests.filter((r) => r.status === "pending" && r.snapshot?.date && r.snapshot.date >= from && r.snapshot.date <= to),
+    () =>
+      db.editRequests.filter(
+        (r) =>
+          r.status === "pending" &&
+          r.snapshot?.date &&
+          r.snapshot.date >= from &&
+          r.snapshot.date <= to,
+      ),
     [db.editRequests, from, to],
   );
   const pendingOrders = useMemo(
@@ -87,19 +99,36 @@ export function CashDetails({
   );
 
   const myShifts = useMemo(
-    () => (me && isDeskRole(me.role) ? new Set(db.shifts.filter((s) => s.openedById === me.id).map((s) => s.id)) : null),
+    () =>
+      me && isDeskRole(me.role)
+        ? new Set(db.shifts.filter((s) => s.openedById === me.id).map((s) => s.id))
+        : null,
     [db.shifts, me],
   );
 
   const visibleRevenue = useMemo(() => {
-    const rows = myShifts ? revenue.filter((r) => !!r.invoice.shiftId && myShifts.has(r.invoice.shiftId)) : revenue;
+    const rows = myShifts
+      ? revenue.filter((r) => !!r.invoice.shiftId && myShifts.has(r.invoice.shiftId))
+      : revenue;
     return rows.filter(
       (r) =>
         (dept === "all" || r.invoice.department === dept) &&
         (box === "all" || (r.invoice.boxId || MAIN_BOX_ID) === box) &&
         (status === "all" ||
-          (status === "printed" ? !!r.invoice.printedAt : status === "unprinted" ? !r.invoice.printedAt : status === "credit" ? r.amounts.credit > 0 : true)) &&
-        matches(query, r.invoice.number, r.invoice.patientName, r.invoice.patientMrn, r.invoice.notes),
+          (status === "printed"
+            ? !!r.invoice.printedAt
+            : status === "unprinted"
+              ? !r.invoice.printedAt
+              : status === "credit"
+                ? r.amounts.credit > 0
+                : true)) &&
+        matches(
+          query,
+          r.invoice.number,
+          r.invoice.patientName,
+          r.invoice.patientMrn,
+          r.invoice.notes,
+        ),
     );
   }, [revenue, myShifts, dept, box, status, query]);
 
@@ -110,7 +139,14 @@ export function CashDetails({
           (dept === "all" || t.department === dept) &&
           (box === "all" || (t.boxId || MAIN_BOX_ID) === box) &&
           (status === "all" || t.source === status) &&
-          matches(query, t.description, t.receiptId, t.paidTo, t.by, t.category && listLabel(db.lists.expenseCategories, t.category)),
+          matches(
+            query,
+            t.description,
+            t.receiptId,
+            t.paidTo,
+            t.by,
+            t.category && listLabel(db.lists.expenseCategories, t.category),
+          ),
       ),
     [expenses, dept, box, status, query, db.lists.expenseCategories],
   );
@@ -142,7 +178,11 @@ export function CashDetails({
         : totalsOf(visiblePetty.map((p) => p.request));
 
   const approvalCount =
-    tab === "revenue" ? pendingChanges.length : tab === "expenses" ? pendingOrders.length : pendingPetty.length;
+    tab === "revenue"
+      ? pendingChanges.length
+      : tab === "expenses"
+        ? pendingOrders.length
+        : pendingPetty.length;
 
   function decide(kind: Tab, id: string, approve: boolean) {
     const ok =
@@ -156,7 +196,13 @@ export function CashDetails({
 
   function approveBox() {
     if (!me) return null;
-    const rows: { id: string; title: string; sub: string; amount: number; req: EditRequest | PaymentOrder | PettyRequest }[] =
+    const rows: {
+      id: string;
+      title: string;
+      sub: string;
+      amount: number;
+      req: EditRequest | PaymentOrder | PettyRequest;
+    }[] =
       tab === "revenue"
         ? pendingChanges.map((r) => ({
             id: r.id,
@@ -255,14 +301,24 @@ export function CashDetails({
           ))}
         </select>
         {tab === "revenue" ? (
-          <select aria-label="الحالة" className="h-9 rounded-md border bg-background px-2 text-sm" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <select
+            aria-label="الحالة"
+            className="h-9 rounded-md border bg-background px-2 text-sm"
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+          >
             <option value="all">كل الحالات</option>
             <option value="printed">مطبوع</option>
             <option value="unprinted">غير مطبوع</option>
             <option value="credit">عليه متبقي</option>
           </select>
         ) : tab === "petty" ? (
-          <select aria-label="الحالة" className="h-9 rounded-md border bg-background px-2 text-sm" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <select
+            aria-label="الحالة"
+            className="h-9 rounded-md border bg-background px-2 text-sm"
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+          >
             <option value="all">كل الحالات</option>
             {Object.entries(STATUS_AR).map(([k, v]) => (
               <option key={k} value={k}>
@@ -271,7 +327,12 @@ export function CashDetails({
             ))}
           </select>
         ) : (
-          <select aria-label="المصدر" className="h-9 rounded-md border bg-background px-2 text-sm" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <select
+            aria-label="المصدر"
+            className="h-9 rounded-md border bg-background px-2 text-sm"
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+          >
             <option value="all">كل المصادر</option>
             {Object.entries(TX_SOURCE_LABELS)
               .filter(([k]) => k !== "petty")
@@ -291,7 +352,9 @@ export function CashDetails({
         <span className="text-muted-foreground">
           إجمالي القيود لنفس الفترة: <b className="num">{money(ledgerTotal)}</b>
         </span>
-        {approvalCount > 0 && <span className="font-semibold text-copper">{approvalCount} بانتظار الاعتماد</span>}
+        {approvalCount > 0 && (
+          <span className="font-semibold text-copper">{approvalCount} بانتظار الاعتماد</span>
+        )}
       </div>
 
       {tab === "revenue" ? (
@@ -318,7 +381,8 @@ export function CashDetails({
                 invoice.items.length > 1
                   ? `${invoice.items[0]?.description ?? ""} +${invoice.items.length - 1}`
                   : (last?.description ?? "—");
-              const rest = amounts.credit + (!invoice.insurerPaid && invoice.payer ? amounts.insurerShare : 0);
+              const rest =
+                amounts.credit + (!invoice.insurerPaid && invoice.payer ? amounts.insurerShare : 0);
               return (
                 <tr key={invoice.id} className="border-b last:border-0 hover:bg-muted/50">
                   <Td num>{dateLabel(invoice.date)}</Td>
@@ -336,7 +400,8 @@ export function CashDetails({
                     {money(rest)}
                   </Td>
                   <Td className="text-xs">
-                    {listLabel(db.lists.paymentMethods, invoice.paymentMethod)} • {boxName(invoice.boxId)}
+                    {listLabel(db.lists.paymentMethods, invoice.paymentMethod)} •{" "}
+                    {boxName(invoice.boxId)}
                   </Td>
                   <Td className="text-xs">
                     {invoice.unlocked ? "مفتوح للتعديل" : invoice.printedAt ? "مطبوع" : "غير مطبوع"}
@@ -345,7 +410,11 @@ export function CashDetails({
                     )}
                   </Td>
                   <Td>
-                    <Button size="sm" variant="ghost" onClick={() => setSelected({ kind: "revenue", id: invoice.id })}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setSelected({ kind: "revenue", id: invoice.id })}
+                    >
                       تفاصيل
                     </Button>
                   </Td>
@@ -379,7 +448,9 @@ export function CashDetails({
                   <span dir="ltr">{t.receiptId}</span>
                 </Td>
                 <Td className="max-w-64 truncate">{t.description}</Td>
-                <Td className="text-xs">{t.category ? listLabel(db.lists.expenseCategories, t.category) : "—"}</Td>
+                <Td className="text-xs">
+                  {t.category ? listLabel(db.lists.expenseCategories, t.category) : "—"}
+                </Td>
                 <Td className="text-xs">{deptOf(t.department)}</Td>
                 <Td className="text-xs">{t.paidTo || "—"}</Td>
                 <Td className="text-xs">
@@ -390,7 +461,11 @@ export function CashDetails({
                   {money(t.amount)}
                 </Td>
                 <Td>
-                  <Button size="sm" variant="ghost" onClick={() => setSelected({ kind: "expenses", id: t.id })}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setSelected({ kind: "expenses", id: t.id })}
+                  >
                     تفاصيل
                   </Button>
                 </Td>
@@ -423,7 +498,8 @@ export function CashDetails({
                 </Td>
                 <Td className="max-w-64 truncate">{request.description}</Td>
                 <Td className="text-xs">
-                  {request.category ? listLabel(db.lists.pettyCategories, request.category) : "—"} • {deptOf(request.department)}
+                  {request.category ? listLabel(db.lists.pettyCategories, request.category) : "—"} •{" "}
+                  {deptOf(request.department)}
                 </Td>
                 <Td className="text-xs">{request.paidTo || "—"}</Td>
                 <Td className="text-xs">{boxName(request.boxId)}</Td>
@@ -437,7 +513,11 @@ export function CashDetails({
                   {money(request.amount)}
                 </Td>
                 <Td>
-                  <Button size="sm" variant="ghost" onClick={() => setSelected({ kind: "petty", id: request.id })}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setSelected({ kind: "petty", id: request.id })}
+                  >
                     تفاصيل
                   </Button>
                 </Td>
@@ -487,9 +567,12 @@ function DetailDialog({
     pettyCat: (id?: string) => string;
   };
 }) {
-  const invoice = selected?.kind === "revenue" ? revenue.find((r) => r.invoice.id === selected.id) : undefined;
-  const expense = selected?.kind === "expenses" ? expenses.find((r) => r.id === selected.id) : undefined;
-  const pettyRow = selected?.kind === "petty" ? petty.find((r) => r.request.id === selected.id) : undefined;
+  const invoice =
+    selected?.kind === "revenue" ? revenue.find((r) => r.invoice.id === selected.id) : undefined;
+  const expense =
+    selected?.kind === "expenses" ? expenses.find((r) => r.id === selected.id) : undefined;
+  const pettyRow =
+    selected?.kind === "petty" ? petty.find((r) => r.request.id === selected.id) : undefined;
 
   return (
     <Dialog open={!!selected} onOpenChange={(o) => !o && onClose()}>
@@ -497,9 +580,12 @@ function DetailDialog({
         {invoice && (
           <>
             <DialogHeader className="text-right sm:text-right">
-              <DialogTitle className="font-display text-2xl">إيصال {invoice.invoice.number}</DialogTitle>
+              <DialogTitle className="font-display text-2xl">
+                إيصال {invoice.invoice.number}
+              </DialogTitle>
               <DialogDescription>
-                {invoice.invoice.patientName} — {locks.deptName(invoice.invoice.department)} — {dateLabel(invoice.invoice.date)}
+                {invoice.invoice.patientName} — {locks.deptName(invoice.invoice.department)} —{" "}
+                {dateLabel(invoice.invoice.date)}
               </DialogDescription>
             </DialogHeader>
             <table className="w-full text-sm">
@@ -597,7 +683,9 @@ function DetailDialog({
         {pettyRow && (
           <>
             <DialogHeader className="text-right sm:text-right">
-              <DialogTitle className="font-display text-2xl">طلب نثرية {pettyRow.request.number}</DialogTitle>
+              <DialogTitle className="font-display text-2xl">
+                طلب نثرية {pettyRow.request.number}
+              </DialogTitle>
               <DialogDescription>
                 {pettyRow.request.description} — {dateLabel(pettyRow.request.date)}
               </DialogDescription>
@@ -637,7 +725,9 @@ function DetailDialog({
               </div>
             </dl>
             {pettyRow.request.decisionNote && (
-              <p className="rounded-md border border-copper/30 bg-copper/5 px-3 py-2 text-sm">ملاحظة الاعتماد: {pettyRow.request.decisionNote}</p>
+              <p className="rounded-md border border-copper/30 bg-copper/5 px-3 py-2 text-sm">
+                ملاحظة الاعتماد: {pettyRow.request.decisionNote}
+              </p>
             )}
           </>
         )}

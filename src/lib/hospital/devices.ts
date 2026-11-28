@@ -128,7 +128,8 @@ export function addMonths(iso: string, months: number): string {
   return `${ny}-${String(nm).padStart(2, "0")}-${String(Math.min(d, last)).padStart(2, "0")}`;
 }
 
-const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
+const daysBetween = (a: string, b: string) =>
+  Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 
 export interface DueInfo {
   state: DueState;
@@ -154,7 +155,14 @@ function dueOf(
   if (!start) return { state: "never" };
   const next = last?.nextDue || addMonths(start, every);
   const days = daysBetween(today, next);
-  const state: DueState = !last && !device.installDate && !device.purchaseDate ? "never" : days < 0 ? "overdue" : days <= 30 ? "soon" : "ok";
+  const state: DueState =
+    !last && !device.installDate && !device.purchaseDate
+      ? "never"
+      : days < 0
+        ? "overdue"
+        : days <= 30
+          ? "soon"
+          : "ok";
   return { state: !last && days < 0 ? "overdue" : state, last: last?.date, next, days };
 }
 
@@ -200,7 +208,11 @@ export function devicesSummary(devices: MedicalDevice[], logs: DeviceLog[], toda
 export function maintenanceCost(logs: DeviceLog[], from: string, to: string) {
   const inRange = logs.filter((l) => l.date >= from && l.date <= to);
   const byDevice = new Map<string, number>();
-  for (const l of inRange) byDevice.set(l.deviceId, Math.round(((byDevice.get(l.deviceId) ?? 0) + (l.cost || 0)) * 100) / 100);
+  for (const l of inRange)
+    byDevice.set(
+      l.deviceId,
+      Math.round(((byDevice.get(l.deviceId) ?? 0) + (l.cost || 0)) * 100) / 100,
+    );
   return {
     total: Math.round(inRange.reduce((s, l) => s + (l.cost || 0), 0) * 100) / 100,
     count: inRange.length,

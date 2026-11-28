@@ -35,7 +35,9 @@ export function requireAdmin(me: Me) {
 /** Account changes are security events; keep them next to financial audit entries. */
 function logAccount(me: Me, op: string, summary: string) {
   try {
-    const version = Number(get<{ value: string }>("SELECT value FROM meta WHERE key = 'version'")?.value ?? 0);
+    const version = Number(
+      get<{ value: string }>("SELECT value FROM meta WHERE key = 'version'")?.value ?? 0,
+    );
     run(
       `INSERT OR IGNORE INTO audit_log (id, at, by_name, by_id, role, op, section, summary, version)
        VALUES (?, ?, ?, ?, ?, ?, 'users', ?, ?)`,
@@ -98,7 +100,9 @@ export function listStaff(me: Me): StaffRow[] {
     permissions: string | null;
     controls: string | null;
     created_at: string;
-  }>("SELECT id, username, full_name, active, permissions, controls, created_at FROM profiles ORDER BY created_at");
+  }>(
+    "SELECT id, username, full_name, active, permissions, controls, created_at FROM profiles ORDER BY created_at",
+  );
   const roles = all<{ user_id: string; role: Role }>("SELECT user_id, role FROM user_roles");
   return profiles.map((p) => {
     let permissions: unknown = null;
@@ -147,7 +151,13 @@ export function createStaff(
 
 export function updateStaff(
   me: Me,
-  data: { id: string; fullName: string; role: Role; active: boolean; controls?: StaffControls | null },
+  data: {
+    id: string;
+    fullName: string;
+    role: Role;
+    active: boolean;
+    controls?: StaffControls | null;
+  },
 ) {
   requireAdmin(me);
   if (data.id === me.id && (data.role !== "admin" || !data.active))
@@ -170,7 +180,11 @@ export function updateStaff(
     run("INSERT INTO user_roles (user_id, role) VALUES (?, ?)", data.id, data.role);
     if (!data.active) run("DELETE FROM sessions WHERE user_id = ?", data.id);
   });
-  logAccount(me, "updateStaff", `تعديل حساب ${data.fullName.trim()} — ${data.role}${data.active ? "" : " (موقوف)"}`);
+  logAccount(
+    me,
+    "updateStaff",
+    `تعديل حساب ${data.fullName.trim()} — ${data.role}${data.active ? "" : " (موقوف)"}`,
+  );
 }
 
 export function setStaffPassword(me: Me, data: { id: string; password: string }) {
@@ -187,7 +201,8 @@ export function deleteStaff(me: Me, id: string) {
   const role = get<{ role: string }>("SELECT role FROM user_roles WHERE user_id = ?", id);
   if (role?.role === "admin")
     throw new Error("لا يمكن حذف حساب المدير. استخدم أداة إعادة تعيين كلمة المرور لو فقدت الدخول.");
-  const name = get<{ full_name: string }>("SELECT full_name FROM profiles WHERE id = ?", id)?.full_name ?? id;
+  const name =
+    get<{ full_name: string }>("SELECT full_name FROM profiles WHERE id = ?", id)?.full_name ?? id;
   run("DELETE FROM profiles WHERE id = ?", id);
   logAccount(me, "deleteStaff", `حذف حساب ${name}`);
 }

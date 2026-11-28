@@ -3,9 +3,16 @@ import { describe, expect, it } from "vitest";
 import { emptyDB, type HospitalDB, type Transaction } from "./model";
 import { treasuryLedger, treasuryPeriods } from "./treasury.server";
 
-const boxName = (id: string) => ({ main: "الخزينة الرئيسية", icu: "خزنة العناية", bank: "البنك" })[id] ?? id;
+const boxName = (id: string) =>
+  ({ main: "الخزينة الرئيسية", icu: "خزنة العناية", bank: "البنك" })[id] ?? id;
 
-const tx = (id: string, date: string, kind: "in" | "out", amount: number, patch: Partial<Transaction> = {}): Transaction => ({
+const tx = (
+  id: string,
+  date: string,
+  kind: "in" | "out",
+  amount: number,
+  patch: Partial<Transaction> = {},
+): Transaction => ({
   id,
   date,
   kind,
@@ -42,7 +49,12 @@ function fixture(): HospitalDB {
 describe("treasury ledger", () => {
   it("lists every box for the period with the carried opening and the true running balance", () => {
     const db = fixture();
-    const l = treasuryLedger(db, { period: "2026-11", dept: "all", kind: "all", query: "", scope: "all" }, boxName, "2026-11");
+    const l = treasuryLedger(
+      db,
+      { period: "2026-11", dept: "all", kind: "all", query: "", scope: "all" },
+      boxName,
+      "2026-11",
+    );
     expect(l.rows.map((r) => r.id)).toEqual(["a", "b", "c"]);
     expect(l.opening).toBe(1000);
     expect(l.rows.map((r) => r.balance)).toEqual([1200, 1150, 1450]);
@@ -54,7 +66,12 @@ describe("treasury ledger", () => {
 
   it("shows a transfer as money in or out when a single box is chosen, and keeps opening per box", () => {
     const db = fixture();
-    const main = treasuryLedger(db, { period: "2026-11", dept: "all", kind: "all", query: "", scope: "main" }, boxName, "2026-11");
+    const main = treasuryLedger(
+      db,
+      { period: "2026-11", dept: "all", kind: "all", query: "", scope: "main" },
+      boxName,
+      "2026-11",
+    );
     expect(main.rows.map((r) => r.id)).toEqual(["a", "b", "t1"]);
     expect(main.rows.at(-1)!.kind).toBe("out");
     expect(main.rows.at(-1)!.transfer?.to).toBe("bank");
@@ -62,7 +79,12 @@ describe("treasury ledger", () => {
     expect(main.rows.at(-1)!.balance).toBe(1050);
     // the opening row has no box id, so it belongs to the main treasury
     expect(main.opening).toBe(1000);
-    const bank = treasuryLedger(db, { period: "2026-11", dept: "all", kind: "all", query: "", scope: "bank" }, boxName, "2026-11");
+    const bank = treasuryLedger(
+      db,
+      { period: "2026-11", dept: "all", kind: "all", query: "", scope: "bank" },
+      boxName,
+      "2026-11",
+    );
     expect(bank.rows.map((r) => r.id)).toEqual(["t1"]);
     expect(bank.rows[0]!.kind).toBe("in");
     expect(bank.rows[0]!.balance).toBe(100);
@@ -70,9 +92,19 @@ describe("treasury ledger", () => {
 
   it("filters by kind, department and the Arabic-folded search", () => {
     const db = fixture();
-    const out = treasuryLedger(db, { period: "2026-11", dept: "all", kind: "out", query: "", scope: "all" }, boxName, "2026-11");
+    const out = treasuryLedger(
+      db,
+      { period: "2026-11", dept: "all", kind: "out", query: "", scope: "all" },
+      boxName,
+      "2026-11",
+    );
     expect(out.rows.map((r) => r.id)).toEqual(["b"]);
-    const search = treasuryLedger(db, { period: "2026-11", dept: "all", kind: "all", query: "حركه c", scope: "all" }, boxName, "2026-11");
+    const search = treasuryLedger(
+      db,
+      { period: "2026-11", dept: "all", kind: "all", query: "حركه c", scope: "all" },
+      boxName,
+      "2026-11",
+    );
     expect(search.rows.map((r) => r.id)).toEqual(["c"]);
     expect(treasuryPeriods(db, "2026-11")[0]).toBe("2026-11");
   });

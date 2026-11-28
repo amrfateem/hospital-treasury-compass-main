@@ -2,7 +2,17 @@
  * Builds a signed offline update folder for the current production build.
  * Output: release/updates/<version>/  (copy it to <app>\Updates on the hospital server).
  */
-import { cpSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync, statSync } from "node:fs";
+import {
+  cpSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+  statSync,
+} from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
@@ -19,7 +29,9 @@ cpSync(join(root, ".output", "server"), join(payload, "server"), { recursive: tr
 copyFileSync(join(root, "packaging", "tls-entry.mjs"), join(payload, "server", "tls-entry.mjs"));
 cpSync(join(root, ".output", "public"), join(payload, "public"), { recursive: true });
 if (existsSync(join(root, "release", "AlRahmaHospital", "tls")))
-  cpSync(join(root, "release", "AlRahmaHospital", "tls"), join(payload, "tls"), { recursive: true });
+  cpSync(join(root, "release", "AlRahmaHospital", "tls"), join(payload, "tls"), {
+    recursive: true,
+  });
 
 // The desktop shell carries the download and direct-print fixes, so it travels with the update.
 for (const name of ["AlRahmaHospital.exe", "WebView2Loader.dll"]) {
@@ -41,7 +53,9 @@ function walk(dir, base = dir) {
 const files = walk(payload);
 const hashes = {};
 for (const rel of files) {
-  hashes[rel] = createHash("sha256").update(readFileSync(join(payload, rel))).digest("hex");
+  hashes[rel] = createHash("sha256")
+    .update(readFileSync(join(payload, rel)))
+    .digest("hex");
 }
 
 const table = Object.entries(hashes)
@@ -59,7 +73,11 @@ writeFileSync(
 const manifest = {
   version,
   builtAt: new Date().toISOString(),
-  files: files.map((path) => ({ path, sha256: hashes[path], size: statSync(join(payload, path)).size })),
+  files: files.map((path) => ({
+    path,
+    sha256: hashes[path],
+    size: statSync(join(payload, path)).size,
+  })),
 };
 writeFileSync(join(out, "manifest.json"), JSON.stringify(manifest, null, 2));
 
@@ -72,7 +90,9 @@ if (existsSync(thumbprintFile)) {
     `if (-not $c) { throw 'signing certificate not found' }; ` +
     `$s = Set-AuthenticodeSignature -FilePath '${scriptPath.replace(/'/g, "''")}' -Certificate $c -TimestampServer 'http://timestamp.digicert.com' -HashAlgorithm SHA256; ` +
     `Write-Output $s.Status`;
-  signed = execFileSync("powershell.exe", ["-NoProfile", "-Command", command], { encoding: "utf8" }).trim();
+  signed = execFileSync("powershell.exe", ["-NoProfile", "-Command", command], {
+    encoding: "utf8",
+  }).trim();
 }
 
 writeFileSync(

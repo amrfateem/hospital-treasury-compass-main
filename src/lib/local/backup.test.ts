@@ -26,28 +26,46 @@ afterAll(() => {
 describe("backup retention", () => {
   const today = "2026-11-20";
   it("keeps every snapshot of today and yesterday", () => {
-    const names = ["hospital-2026-11-20-0900.db", "hospital-2026-11-20-hourly-1000.db", "hospital-2026-11-19-0800.db", "hospital-2026-11-19-hourly-2300.db"];
+    const names = [
+      "hospital-2026-11-20-0900.db",
+      "hospital-2026-11-20-hourly-1000.db",
+      "hospital-2026-11-19-0800.db",
+      "hospital-2026-11-19-hourly-2300.db",
+    ];
     expect(backup.prunePlan(names, today)).toEqual([]);
   });
   it("keeps only the last snapshot of older days", () => {
-    const names = ["hospital-2026-11-10-0800.db", "hospital-2026-11-10-hourly-2200.db", "hospital-2026-11-10-hourly-1200.db"];
-    expect(backup.prunePlan(names, today)).toEqual(["hospital-2026-11-10-0800.db", "hospital-2026-11-10-hourly-1200.db"]);
+    const names = [
+      "hospital-2026-11-10-0800.db",
+      "hospital-2026-11-10-hourly-2200.db",
+      "hospital-2026-11-10-hourly-1200.db",
+    ];
+    expect(backup.prunePlan(names, today)).toEqual([
+      "hospital-2026-11-10-0800.db",
+      "hospital-2026-11-10-hourly-1200.db",
+    ]);
   });
   it("drops days older than 60 days", () => {
-    expect(backup.prunePlan(["hospital-2026-09-01-0800.db", "hospital-2026-10-01-0800.db"], today)).toEqual(["hospital-2026-09-01-0800.db"]);
+    expect(
+      backup.prunePlan(["hospital-2026-09-01-0800.db", "hospital-2026-10-01-0800.db"], today),
+    ).toEqual(["hospital-2026-09-01-0800.db"]);
   });
 });
 
 describe("backups survive a broken USB or a damaged database", () => {
   it("writes a checked copy to the USB folder and the server PC", async () => {
-    dbm.run("INSERT INTO meta (key, value) VALUES ('marker', 'before-crash') ON CONFLICT(key) DO UPDATE SET value = excluded.value");
+    dbm.run(
+      "INSERT INTO meta (key, value) VALUES ('marker', 'before-crash') ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    );
     mkdirSync(join(dbm.dataDir(), "files", "patient"), { recursive: true });
     writeFileSync(join(dbm.dataDir(), "files", "patient", "id-card.jpg"), "photo");
     const r = await backup.runBackup("manual");
     expect(r.failed).toEqual([]);
     expect(r.ok).toHaveLength(2);
     for (const f of r.ok) expect(recovery.isHealthyDatabase(f)).toBe(true);
-    expect(readdirSync(join(root, "pc-backups", "db")).some((n) => n.endsWith(".partial"))).toBe(false);
+    expect(readdirSync(join(root, "pc-backups", "db")).some((n) => n.endsWith(".partial"))).toBe(
+      false,
+    );
   });
 
   it("puts a damaged database aside and brings back the newest healthy backup", () => {
@@ -59,7 +77,9 @@ describe("backups survive a broken USB or a damaged database", () => {
     const e = recovery.prepareDatabaseFile({ restoreMissing: true });
     expect(e?.reason).toBe("damaged");
     expect(e?.setAside && existsSync(e.setAside)).toBe(true);
-    expect(dbm.get<{ value: string }>("SELECT value FROM meta WHERE key = 'marker'")?.value).toBe("before-crash");
+    expect(dbm.get<{ value: string }>("SELECT value FROM meta WHERE key = 'marker'")?.value).toBe(
+      "before-crash",
+    );
   });
 
   it("restores everything on a new USB from the server PC's copy", () => {
@@ -71,7 +91,9 @@ describe("backups survive a broken USB or a damaged database", () => {
     expect(e?.reason).toBe("missing");
     expect(e?.restoredFrom).toContain("pc-backups");
     expect(existsSync(join(dbm.dataDir(), "files", "patient", "id-card.jpg"))).toBe(true);
-    expect(dbm.get<{ value: string }>("SELECT value FROM meta WHERE key = 'marker'")?.value).toBe("before-crash");
+    expect(dbm.get<{ value: string }>("SELECT value FROM meta WHERE key = 'marker'")?.value).toBe(
+      "before-crash",
+    );
   });
 
   it("stops warning about a recovery once the director has reviewed it", () => {

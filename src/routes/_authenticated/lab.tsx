@@ -6,9 +6,26 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { PageHeader, StatCard } from "@/components/hospital/ui";
-import { DocInfoGrid, EmptyRow, FieldRow, FilterBar, HeadRow, TableCard, Td, Th, usePdfExport } from "@/components/hospital/kit";
+import {
+  DocInfoGrid,
+  EmptyRow,
+  FieldRow,
+  FilterBar,
+  HeadRow,
+  TableCard,
+  Td,
+  Th,
+  usePdfExport,
+} from "@/components/hospital/kit";
 import { OfficialDocument, SignatureBlock } from "@/components/hospital/OfficialDocument";
 import { RangePicker, thisMonth, type Range } from "@/components/hospital/accounting/RangePicker";
 import { PatientPicker, type PickedPatient } from "@/components/hospital/medical/PatientPicker";
@@ -16,14 +33,25 @@ import { dateLabel, int, isoDate } from "@/lib/hospital/format";
 import { useCan, useHospitalDB } from "@/lib/hospital/store";
 import { errorText } from "@/lib/hospital/upload";
 import { listLabOrders, saveLabOrder } from "@/lib/medical/medical.functions";
-import { LAB_PRESETS, LAB_STATUS, labFlag, type LabOrder, type LabStatus, type LabTest } from "@/lib/medical/model";
+import {
+  LAB_PRESETS,
+  LAB_STATUS,
+  labFlag,
+  type LabOrder,
+  type LabStatus,
+  type LabTest,
+} from "@/lib/medical/model";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/lab")({
   head: () => ({
     meta: [
       { title: "طلبات ونتائج المعمل | مستشفى الرحمة التخصصي" },
-      { name: "description", content: "طلبات التحاليل لكل مريض، تسجيل النتائج مع المعدلات الطبيعية، وطباعة تقرير النتيجة." },
+      {
+        name: "description",
+        content:
+          "طلبات التحاليل لكل مريض، تسجيل النتائج مع المعدلات الطبيعية، وطباعة تقرير النتيجة.",
+      },
       { property: "og:title", content: "طلبات ونتائج المعمل | مستشفى الرحمة التخصصي" },
       { property: "og:description", content: "طلبات التحاليل والنتائج وطباعتها." },
       { property: "og:type", content: "website" },
@@ -44,7 +72,8 @@ const FLAG: Record<"low" | "high" | "normal", [string, string]> = {
   high: ["مرتفع", "text-destructive font-bold"],
   normal: ["طبيعي", "text-income"],
 };
-const stamp = (iso: string | null) => (iso ? new Date(iso).toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" }) : "—");
+const stamp = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" }) : "—";
 
 interface Draft {
   id?: string;
@@ -80,8 +109,11 @@ function LabPage() {
   });
   const all = list.data ?? [];
   const s = q.trim();
-  const rows = all.filter((o) => !s || o.patientName.includes(s) || o.patientMrn.includes(s) || o.orderNo.includes(s));
-  const doctor = (id: string | null) => (id ? db.doctors.find((d) => d.id === id)?.name : undefined);
+  const rows = all.filter(
+    (o) => !s || o.patientName.includes(s) || o.patientMrn.includes(s) || o.orderNo.includes(s),
+  );
+  const doctor = (id: string | null) =>
+    id ? db.doctors.find((d) => d.id === id)?.name : undefined;
   const count = (st: LabStatus) => all.filter((o) => o.status === st).length;
 
   function startNew() {
@@ -100,7 +132,9 @@ function LabPage() {
       status: o.status,
     });
   }
-  const setTest = (i: number, p: Partial<LabTest>) => draft && setDraft({ ...draft, tests: draft.tests.map((t, k) => (k === i ? { ...t, ...p } : t)) });
+  const setTest = (i: number, p: Partial<LabTest>) =>
+    draft &&
+    setDraft({ ...draft, tests: draft.tests.map((t, k) => (k === i ? { ...t, ...p } : t)) });
   const hasTest = (name: string) => !!draft?.tests.some((t) => t.name === name);
 
   async function save(cancel = false) {
@@ -121,12 +155,23 @@ function LabPage() {
           id: draft.id,
           patientId: draft.patient.id,
           doctorId: draft.doctorId || null,
-          tests: tests.map((t) => ({ name: t.name.trim(), result: t.result.trim(), unit: t.unit.trim(), range: t.range.trim() })),
+          tests: tests.map((t) => ({
+            name: t.name.trim(),
+            result: t.result.trim(),
+            unit: t.unit.trim(),
+            range: t.range.trim(),
+          })),
           notes: draft.notes.trim() || null,
           status: cancel ? "cancelled" : draft.status === "cancelled" ? "ordered" : draft.status,
         },
       });
-      toast.success(cancel ? "اتلغى الطلب." : r.status === "done" ? `النتيجة جاهزة — ${r.orderNo}` : `اتحفظ الطلب ${r.orderNo}.`);
+      toast.success(
+        cancel
+          ? "اتلغى الطلب."
+          : r.status === "done"
+            ? `النتيجة جاهزة — ${r.orderNo}`
+            : `اتحفظ الطلب ${r.orderNo}.`,
+      );
       setDraft(null);
       void qc.invalidateQueries({ queryKey: ["lab-orders"] });
     } catch (e) {
@@ -158,17 +203,37 @@ function LabPage() {
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="طلبات الفترة" value={int(all.length)} icon={TestTubes} tone="primary" />
         <StatCard label="مطلوب" value={int(count("ordered"))} icon={FlaskConical} />
-        <StatCard label="جارٍ التحليل" value={int(count("in_progress"))} icon={Hourglass} tone="copper" />
+        <StatCard
+          label="جارٍ التحليل"
+          value={int(count("in_progress"))}
+          icon={Hourglass}
+          tone="copper"
+        />
         <StatCard label="النتيجة جاهزة" value={int(count("done"))} tone="income" />
       </div>
 
       <FilterBar>
         <RangePicker value={range} onChange={setRange} />
-        <select aria-label="الحالة" value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className="h-9 rounded-md border border-input bg-card px-3 text-sm">
+        <select
+          aria-label="الحالة"
+          value={status}
+          onChange={(e) => setStatus(e.target.value as typeof status)}
+          className="h-9 rounded-md border border-input bg-card px-3 text-sm"
+        >
           <option value="all">كل الحالات</option>
-          {Object.entries(LAB_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          {Object.entries(LAB_STATUS).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
         </select>
-        <Input aria-label="بحث" placeholder="اسم المريض / رقم الملف / رقم الطلب" value={q} onChange={(e) => setQ(e.target.value)} className="w-64" />
+        <Input
+          aria-label="بحث"
+          placeholder="اسم المريض / رقم الملف / رقم الطلب"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          className="w-64"
+        />
       </FilterBar>
 
       <TableCard minWidth={980}>
@@ -200,35 +265,84 @@ function LabPage() {
                 <Td>{doctor(o.doctorId) ? `د. ${doctor(o.doctorId)}` : "—"}</Td>
                 <Td className="max-w-72 text-xs">
                   {o.tests.map((t) => t.name).join("، ")}
-                  {abnormal > 0 && <div className="font-semibold text-destructive">{int(abnormal)} نتيجة خارج الطبيعي</div>}
+                  {abnormal > 0 && (
+                    <div className="font-semibold text-destructive">
+                      {int(abnormal)} نتيجة خارج الطبيعي
+                    </div>
+                  )}
                 </Td>
                 <Td>
-                  <span className={cn("rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap", STATUS_TONE[o.status])}>{LAB_STATUS[o.status]}</span>
+                  <span
+                    className={cn(
+                      "rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap",
+                      STATUS_TONE[o.status],
+                    )}
+                  >
+                    {LAB_STATUS[o.status]}
+                  </span>
                 </Td>
                 <Td>
                   <div className="flex flex-wrap justify-end gap-1.5">
-                    {canEdit && o.status !== "cancelled" && o.status !== "done" && <Button size="sm" onClick={() => open(o, "results")}>إدخال النتائج</Button>}
-                    {canEdit && o.status === "done" && <Button size="sm" variant="ghost" onClick={() => open(o, "results")}>تعديل النتائج</Button>}
+                    {canEdit && o.status !== "cancelled" && o.status !== "done" && (
+                      <Button size="sm" onClick={() => open(o, "results")}>
+                        إدخال النتائج
+                      </Button>
+                    )}
+                    {canEdit && o.status === "done" && (
+                      <Button size="sm" variant="ghost" onClick={() => open(o, "results")}>
+                        تعديل النتائج
+                      </Button>
+                    )}
                     {o.status !== "cancelled" && (
-                      <Button size="sm" variant="outline" disabled={pdf.busy} onClick={() => printResult(o)}>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={pdf.busy}
+                        onClick={() => printResult(o)}
+                      >
                         <FileDown /> {o.status === "done" ? "تقرير النتيجة" : "طباعة الطلب"}
                       </Button>
                     )}
-                    {canEdit && o.status === "ordered" && <Button size="sm" variant="ghost" onClick={() => open(o, "order")}>تعديل الطلب</Button>}
+                    {canEdit && o.status === "ordered" && (
+                      <Button size="sm" variant="ghost" onClick={() => open(o, "order")}>
+                        تعديل الطلب
+                      </Button>
+                    )}
                   </div>
                 </Td>
               </tr>
             );
           })}
-          {!rows.length && <EmptyRow cols={7} text={list.isLoading ? "جارٍ التحميل..." : list.isError ? errorText(list.error, "تعذّر تحميل الطلبات.") : "مفيش طلبات تحاليل في الفترة دي."} />}
+          {!rows.length && (
+            <EmptyRow
+              cols={7}
+              text={
+                list.isLoading
+                  ? "جارٍ التحميل..."
+                  : list.isError
+                    ? errorText(list.error, "تعذّر تحميل الطلبات.")
+                    : "مفيش طلبات تحاليل في الفترة دي."
+              }
+            />
+          )}
         </tbody>
       </TableCard>
 
       <Dialog open={!!draft} onOpenChange={(o) => !o && setDraft(null)}>
         <DialogContent dir="rtl" className="max-h-[92vh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
-            <DialogTitle>{mode === "results" ? `نتائج الطلب ${draft?.orderNo ?? ""}` : draft?.id ? `تعديل الطلب ${draft.orderNo ?? ""}` : "طلب تحليل جديد"}</DialogTitle>
-            <DialogDescription>{mode === "results" ? `${draft?.patient?.fullName ?? ""} — اكتب النتيجة جنب كل تحليل.` : "اختر المريض والتحاليل المطلوبة."}</DialogDescription>
+            <DialogTitle>
+              {mode === "results"
+                ? `نتائج الطلب ${draft?.orderNo ?? ""}`
+                : draft?.id
+                  ? `تعديل الطلب ${draft.orderNo ?? ""}`
+                  : "طلب تحليل جديد"}
+            </DialogTitle>
+            <DialogDescription>
+              {mode === "results"
+                ? `${draft?.patient?.fullName ?? ""} — اكتب النتيجة جنب كل تحليل.`
+                : "اختر المريض والتحاليل المطلوبة."}
+            </DialogDescription>
           </DialogHeader>
           {draft && (
             <div className="grid gap-4">
@@ -236,12 +350,27 @@ function LabPage() {
                 <>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <FieldRow label="المريض">
-                      <PatientPicker value={draft.patient} onChange={(patient) => setDraft({ ...draft, patient })} section="lab" />
+                      <PatientPicker
+                        value={draft.patient}
+                        onChange={(patient) => setDraft({ ...draft, patient })}
+                        section="lab"
+                      />
                     </FieldRow>
                     <FieldRow label="الطبيب الطالب">
-                      <select aria-label="الطبيب الطالب" value={draft.doctorId} onChange={(e) => setDraft({ ...draft, doctorId: e.target.value })} className="h-9 rounded-md border border-input bg-card px-3 text-sm">
+                      <select
+                        aria-label="الطبيب الطالب"
+                        value={draft.doctorId}
+                        onChange={(e) => setDraft({ ...draft, doctorId: e.target.value })}
+                        className="h-9 rounded-md border border-input bg-card px-3 text-sm"
+                      >
                         <option value="">بدون طبيب محدد</option>
-                        {db.doctors.filter((d) => d.active).map((d) => <option key={d.id} value={d.id}>د. {d.name} — {d.specialty}</option>)}
+                        {db.doctors
+                          .filter((d) => d.active)
+                          .map((d) => (
+                            <option key={d.id} value={d.id}>
+                              د. {d.name} — {d.specialty}
+                            </option>
+                          ))}
                       </select>
                     </FieldRow>
                   </div>
@@ -256,12 +385,16 @@ function LabPage() {
                           onClick={() =>
                             setDraft({
                               ...draft,
-                              tests: hasTest(p.name) ? draft.tests.filter((t) => t.name !== p.name) : [...draft.tests, { ...p, result: "" }],
+                              tests: hasTest(p.name)
+                                ? draft.tests.filter((t) => t.name !== p.name)
+                                : [...draft.tests, { ...p, result: "" }],
                             })
                           }
                           className={cn(
                             "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
-                            hasTest(p.name) ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted",
+                            hasTest(p.name)
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "bg-card hover:bg-muted",
                           )}
                         >
                           {p.name}
@@ -288,16 +421,59 @@ function LabPage() {
                       const f = labFlag(t.result, t.range);
                       return (
                         <tr key={i} className="border-t">
-                          <td className="p-1"><Input aria-label={`اسم التحليل ${i + 1}`} value={t.name} disabled={mode === "results"} onChange={(e) => setTest(i, { name: e.target.value })} /></td>
+                          <td className="p-1">
+                            <Input
+                              aria-label={`اسم التحليل ${i + 1}`}
+                              value={t.name}
+                              disabled={mode === "results"}
+                              onChange={(e) => setTest(i, { name: e.target.value })}
+                            />
+                          </td>
                           {mode === "results" && (
-                            <td className="w-32 p-1"><Input aria-label={`نتيجة ${t.name}`} dir="ltr" value={t.result} onChange={(e) => setTest(i, { result: e.target.value })} /></td>
+                            <td className="w-32 p-1">
+                              <Input
+                                aria-label={`نتيجة ${t.name}`}
+                                dir="ltr"
+                                value={t.result}
+                                onChange={(e) => setTest(i, { result: e.target.value })}
+                              />
+                            </td>
                           )}
-                          <td className="w-28 p-1"><Input aria-label={`وحدة ${t.name}`} dir="ltr" value={t.unit} onChange={(e) => setTest(i, { unit: e.target.value })} /></td>
-                          <td className="w-32 p-1"><Input aria-label={`المعدل الطبيعي ${t.name}`} dir="ltr" value={t.range} onChange={(e) => setTest(i, { range: e.target.value })} /></td>
-                          {mode === "results" && <td className={cn("w-20 p-1 text-xs", f && FLAG[f][1])}>{f ? FLAG[f][0] : "—"}</td>}
+                          <td className="w-28 p-1">
+                            <Input
+                              aria-label={`وحدة ${t.name}`}
+                              dir="ltr"
+                              value={t.unit}
+                              onChange={(e) => setTest(i, { unit: e.target.value })}
+                            />
+                          </td>
+                          <td className="w-32 p-1">
+                            <Input
+                              aria-label={`المعدل الطبيعي ${t.name}`}
+                              dir="ltr"
+                              value={t.range}
+                              onChange={(e) => setTest(i, { range: e.target.value })}
+                            />
+                          </td>
+                          {mode === "results" && (
+                            <td className={cn("w-20 p-1 text-xs", f && FLAG[f][1])}>
+                              {f ? FLAG[f][0] : "—"}
+                            </td>
+                          )}
                           {mode === "order" && (
                             <td className="w-10 p-1">
-                              <Button type="button" size="icon" variant="ghost" aria-label="حذف التحليل" onClick={() => setDraft({ ...draft, tests: draft.tests.filter((_, k) => k !== i) })}>
+                              <Button
+                                type="button"
+                                size="icon"
+                                variant="ghost"
+                                aria-label="حذف التحليل"
+                                onClick={() =>
+                                  setDraft({
+                                    ...draft,
+                                    tests: draft.tests.filter((_, k) => k !== i),
+                                  })
+                                }
+                              >
                                 <Trash2 />
                               </Button>
                             </td>
@@ -306,29 +482,58 @@ function LabPage() {
                       );
                     })}
                     {!draft.tests.length && (
-                      <tr><td colSpan={5} className="p-6 text-center text-xs text-muted-foreground">اختر من التحاليل الشائعة أو أضف تحليل آخر.</td></tr>
+                      <tr>
+                        <td colSpan={5} className="p-6 text-center text-xs text-muted-foreground">
+                          اختر من التحاليل الشائعة أو أضف تحليل آخر.
+                        </td>
+                      </tr>
                     )}
                   </tbody>
                 </table>
               </div>
               {mode === "order" && (
-                <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => setDraft({ ...draft, tests: [...draft.tests, { name: "", result: "", unit: "", range: "" }] })}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="justify-self-start"
+                  onClick={() =>
+                    setDraft({
+                      ...draft,
+                      tests: [...draft.tests, { name: "", result: "", unit: "", range: "" }],
+                    })
+                  }
+                >
                   <Plus /> تحليل آخر
                 </Button>
               )}
               <FieldRow label="ملاحظات" htmlFor="lb-notes">
-                <Textarea id="lb-notes" rows={2} value={draft.notes} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
+                <Textarea
+                  id="lb-notes"
+                  rows={2}
+                  value={draft.notes}
+                  onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
+                />
               </FieldRow>
             </div>
           )}
           <DialogFooter className="gap-2">
             {draft?.id && canEdit && draft.status !== "done" && (
-              <Button variant="outline" className="text-destructive" disabled={saving} onClick={() => window.confirm("إلغاء طلب التحليل؟") && void save(true)}>
+              <Button
+                variant="outline"
+                className="text-destructive"
+                disabled={saving}
+                onClick={() => window.confirm("إلغاء طلب التحليل؟") && void save(true)}
+              >
                 إلغاء الطلب
               </Button>
             )}
-            <Button variant="outline" onClick={() => setDraft(null)}>إغلاق</Button>
-            <Button onClick={() => void save()} disabled={saving}>{saving ? "جارٍ الحفظ..." : mode === "results" ? "حفظ النتائج" : "حفظ الطلب"}</Button>
+            <Button variant="outline" onClick={() => setDraft(null)}>
+              إغلاق
+            </Button>
+            <Button onClick={() => void save()} disabled={saving}>
+              {saving ? "جارٍ الحفظ..." : mode === "results" ? "حفظ النتائج" : "حفظ الطلب"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -345,7 +550,10 @@ function LabPage() {
             items={[
               ["اسم المريض", printing.patientName],
               ["رقم الملف", printing.patientMrn],
-              ["الطبيب الطالب", doctor(printing.doctorId) ? `د. ${doctor(printing.doctorId)}` : "—"],
+              [
+                "الطبيب الطالب",
+                doctor(printing.doctorId) ? `د. ${doctor(printing.doctorId)}` : "—",
+              ],
               ["تاريخ الطلب", stamp(printing.orderedAt)],
               ["تاريخ النتيجة", stamp(printing.resultAt)],
               ["الحالة", LAB_STATUS[printing.status]],
@@ -353,7 +561,13 @@ function LabPage() {
           />
           <table className="doc-table">
             <thead>
-              <tr data-pdf-break><th>التحليل</th><th>النتيجة</th><th>الوحدة</th><th>المعدل الطبيعي</th><th>التقييم</th></tr>
+              <tr data-pdf-break>
+                <th>التحليل</th>
+                <th>النتيجة</th>
+                <th>الوحدة</th>
+                <th>المعدل الطبيعي</th>
+                <th>التقييم</th>
+              </tr>
             </thead>
             <tbody>
               {printing.tests.map((t, i) => {
@@ -361,7 +575,9 @@ function LabPage() {
                 return (
                   <tr key={i} data-pdf-break>
                     <td className="text-start">{t.name}</td>
-                    <td style={f === "low" || f === "high" ? { fontWeight: 700 } : undefined}>{t.result || "........"}</td>
+                    <td style={f === "low" || f === "high" ? { fontWeight: 700 } : undefined}>
+                      {t.result || "........"}
+                    </td>
                     <td>{t.unit}</td>
                     <td>{t.range}</td>
                     <td>{f ? FLAG[f][0] : ""}</td>
@@ -370,7 +586,11 @@ function LabPage() {
               })}
             </tbody>
           </table>
-          {printing.notes && <p data-pdf-break style={{ fontSize: 12.5, marginTop: 8 }}>ملاحظات: {printing.notes}</p>}
+          {printing.notes && (
+            <p data-pdf-break style={{ fontSize: 12.5, marginTop: 8 }}>
+              ملاحظات: {printing.notes}
+            </p>
+          )}
           <SignatureBlock roles={["أخصائي المعمل", "مدير المعمل"]} />
         </OfficialDocument>
       )}

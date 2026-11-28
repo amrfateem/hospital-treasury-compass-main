@@ -9,7 +9,12 @@ const desk: Actor = { id: "u2", name: "منى", role: "reception" };
 const blocked: Actor = { id: "u3", name: "سامح", role: "finance", perms: { billing: "none" } };
 const ctx = (actor: Actor): OpCtx => ({ now: 5_000, today: "2026-11-15", actor });
 
-const inv = (id: string, department: string, date: string, extra: Partial<PatientInvoice> = {}): PatientInvoice => ({
+const inv = (
+  id: string,
+  department: string,
+  date: string,
+  extra: Partial<PatientInvoice> = {},
+): PatientInvoice => ({
   id,
   number: `INV-${id}`,
   date,
@@ -30,7 +35,12 @@ function sample() {
     inv("3", "icu", "2026-11-10", {
       kind: "inpatient",
       items: [],
-      stay: { admitDate: "2026-11-10", dischargeDate: "2026-11-13", roomRate: 2500, supervisionRate: 800 },
+      stay: {
+        admitDate: "2026-11-10",
+        dischargeDate: "2026-11-13",
+        roomRate: 2500,
+        supervisionRate: 800,
+      },
     }),
     inv("4", "radiology", "2026-10-30"),
     inv("5", "surgery", "2026-11-12"),
@@ -57,7 +67,10 @@ describe("receipt sections and price catalog", () => {
   });
 
   it("an older save receives the catalog once; services deleted later stay deleted", () => {
-    const old = normalizeDB({ transactions: [], lists: { services: [{ id: "mine", name: "كشف", price: 200 }] } });
+    const old = normalizeDB({
+      transactions: [],
+      lists: { services: [{ id: "mine", name: "كشف", price: 200 }] },
+    });
     expect(old.lists.services).toHaveLength(DEFAULT_SERVICES.length + 1);
     const cleared = normalizeDB({ ...old, lists: { ...old.lists, services: [] } });
     expect(cleared.lists.services).toHaveLength(0);
@@ -68,14 +81,29 @@ describe("invoice export desk", () => {
   it("filters by date range, sections and export status", () => {
     const db = sample();
     const f = { ...EMPTY_FILTERS, from: "2026-11-01", to: "2026-11-30" };
-    expect(filterInvoices(db.patientInvoices, f, new Set()).map((i) => i.id)).toEqual(["1", "2", "3", "5"]);
-    expect(filterInvoices(db.patientInvoices, { ...f, desks: ["lab", "icu"] }, new Set()).map((i) => i.id)).toEqual(["2", "3"]);
-    expect(filterInvoices(db.patientInvoices, { ...f, desks: ["surgery"] }, new Set()).map((i) => i.id)).toEqual(["5"]);
-    expect(filterInvoices(db.patientInvoices, { ...f, status: "new" }, new Set(["1"])).map((i) => i.id)).toEqual(["2", "3", "5"]);
+    expect(filterInvoices(db.patientInvoices, f, new Set()).map((i) => i.id)).toEqual([
+      "1",
+      "2",
+      "3",
+      "5",
+    ]);
+    expect(
+      filterInvoices(db.patientInvoices, { ...f, desks: ["lab", "icu"] }, new Set()).map(
+        (i) => i.id,
+      ),
+    ).toEqual(["2", "3"]);
+    expect(
+      filterInvoices(db.patientInvoices, { ...f, desks: ["surgery"] }, new Set()).map((i) => i.id),
+    ).toEqual(["5"]);
+    expect(
+      filterInvoices(db.patientInvoices, { ...f, status: "new" }, new Set(["1"])).map((i) => i.id),
+    ).toEqual(["2", "3", "5"]);
   });
 
   it("totals per section include ICU stay days and the insurer split", () => {
-    const { rows, grand } = deskTotals(sample().patientInvoices.filter((i) => i.date >= "2026-11-01"));
+    const { rows, grand } = deskTotals(
+      sample().patientInvoices.filter((i) => i.date >= "2026-11-01"),
+    );
     const icu = rows.find((r) => r.key === "icu")!;
     expect(icu.total).toBe(3 * 2500 + 3 * 800);
     const lab = rows.find((r) => r.key === "lab")!;
@@ -99,7 +127,14 @@ describe("invoice export desk", () => {
     const next = runOp(
       db,
       "logInvoiceExport",
-      { id: "x1", format: "excel", from: "2026-11-01", to: "2026-11-30", filters: "", invoiceIds: ["1", "3", "ghost"] },
+      {
+        id: "x1",
+        format: "excel",
+        from: "2026-11-01",
+        to: "2026-11-30",
+        filters: "",
+        invoiceIds: ["1", "3", "ghost"],
+      },
       ctx(desk),
     );
     expect(next.invoiceExports).toHaveLength(1);
@@ -110,8 +145,17 @@ describe("invoice export desk", () => {
 
   it("refuses an empty export and anyone without access to billing", () => {
     const db = sample();
-    const args = { id: "x", format: "excel" as const, from: "", to: "", filters: "", invoiceIds: ["1"] };
-    expect(() => runOp(db, "logInvoiceExport", { ...args, invoiceIds: [] }, ctx(owner))).toThrow(OpError);
+    const args = {
+      id: "x",
+      format: "excel" as const,
+      from: "",
+      to: "",
+      filters: "",
+      invoiceIds: ["1"],
+    };
+    expect(() => runOp(db, "logInvoiceExport", { ...args, invoiceIds: [] }, ctx(owner))).toThrow(
+      OpError,
+    );
     expect(() => runOp(db, "logInvoiceExport", args, ctx(blocked))).toThrow(OpError);
   });
 });

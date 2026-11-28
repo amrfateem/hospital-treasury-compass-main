@@ -15,7 +15,16 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/hospital/ui";
-import { DocInfoGrid, EmptyRow, FieldRow, HeadRow, TableCard, Td, Th, usePdfExport } from "@/components/hospital/kit";
+import {
+  DocInfoGrid,
+  EmptyRow,
+  FieldRow,
+  HeadRow,
+  TableCard,
+  Td,
+  Th,
+  usePdfExport,
+} from "@/components/hospital/kit";
 import { OfficialDocument, SignatureBlock } from "@/components/hospital/OfficialDocument";
 import { shiftDifferences } from "@/lib/hospital/finance";
 import { getDoctorDues, getShiftExpected } from "@/lib/hospital/shifts.functions";
@@ -37,7 +46,11 @@ export const Route = createFileRoute("/_authenticated/shifts")({
   head: () => ({
     meta: [
       { title: "الورديات وتقفيل الشيفت | مستشفى الرحمة التخصصي" },
-      { name: "description", content: "فتح وتقفيل وردية كل موظف على خزنة قسمه مع المتوقع والفعلي لكل طريقة دفع والعجز والزيادة." },
+      {
+        name: "description",
+        content:
+          "فتح وتقفيل وردية كل موظف على خزنة قسمه مع المتوقع والفعلي لكل طريقة دفع والعجز والزيادة.",
+      },
       { property: "og:title", content: "الورديات وتقفيل الشيفت | مستشفى الرحمة التخصصي" },
       { property: "og:description", content: "تقفيل الشيفت: المتوقع مقابل الفعلي لكل موظف." },
       { property: "og:type", content: "website" },
@@ -70,14 +83,22 @@ function ShiftsPage() {
     enabled: openIds.length > 0,
   });
   const history = useMemo(
-    () => db.shifts.filter((s) => s.closedAt && (!reception || s.openedById === me?.id)).sort((a, b) => (b.closedAt ?? 0) - (a.closedAt ?? 0)),
+    () =>
+      db.shifts
+        .filter((s) => s.closedAt && (!reception || s.openedById === me?.id))
+        .sort((a, b) => (b.closedAt ?? 0) - (a.closedAt ?? 0)),
     [db.shifts, reception, me?.id],
   );
 
   useEffect(() => {
     if (!printing) return;
     const id = requestAnimationFrame(() => {
-      void pdf.run(`تقفيل-وردية-${printing.number}-${findBox(db, printing.boxId).name}.pdf`, "تم تصدير تقرير التقفيل.").finally(() => setPrinting(null));
+      void pdf
+        .run(
+          `تقفيل-وردية-${printing.number}-${findBox(db, printing.boxId).name}.pdf`,
+          "تم تصدير تقرير التقفيل.",
+        )
+        .finally(() => setPrinting(null));
     });
     return () => cancelAnimationFrame(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -92,12 +113,21 @@ function ShiftsPage() {
       />
       <div className="mb-8 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {mine ? (
-          <OpenShiftCard shift={mine} expected={expectedById?.[mine.id] ?? {}} onClose={() => setClosing(mine)} />
+          <OpenShiftCard
+            shift={mine}
+            expected={expectedById?.[mine.id] ?? {}}
+            onClose={() => setClosing(mine)}
+          />
         ) : (
           <ClosedBoxCard boxId={boxId} />
         )}
         {others.map((s) => (
-          <OpenShiftCard key={s.id} shift={s} expected={expectedById?.[s.id] ?? {}} onClose={() => setClosing(s)} />
+          <OpenShiftCard
+            key={s.id}
+            shift={s}
+            expected={expectedById?.[s.id] ?? {}}
+            onClose={() => setClosing(s)}
+          />
         ))}
       </div>
 
@@ -133,12 +163,24 @@ function ShiftsPage() {
                 </Td>
                 <Td num>{money(sum(s.expected))}</Td>
                 <Td num>{money(sum(s.counted))}</Td>
-                <Td num className={cn("font-bold", diff < -0.004 ? "text-expense" : diff > 0.004 ? "text-income" : "")}>
+                <Td
+                  num
+                  className={cn(
+                    "font-bold",
+                    diff < -0.004 ? "text-expense" : diff > 0.004 ? "text-income" : "",
+                  )}
+                >
                   {money(diff)}
                 </Td>
                 <Td className="text-xs">{findBox(db, s.boxId).name}</Td>
                 <Td>
-                  <Button size="icon" variant="ghost" aria-label="تقرير التقفيل" onClick={() => setPrinting(s)} disabled={pdf.busy}>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    aria-label="تقرير التقفيل"
+                    onClick={() => setPrinting(s)}
+                    disabled={pdf.busy}
+                  >
                     <FileDown />
                   </Button>
                 </Td>
@@ -156,11 +198,23 @@ function ShiftsPage() {
       />
 
       {printing && (
-        <OfficialDocument ref={pdf.ref} settings={db.settings} title="تقرير تقفيل وردية" subtitle={`${findBox(db, printing.boxId).name} — وردية ${printing.number}`} issuedOn={dateLabel(isoDate(new Date(printing.closedAt ?? Date.now())))}>
+        <OfficialDocument
+          ref={pdf.ref}
+          settings={db.settings}
+          title="تقرير تقفيل وردية"
+          subtitle={`${findBox(db, printing.boxId).name} — وردية ${printing.number}`}
+          issuedOn={dateLabel(isoDate(new Date(printing.closedAt ?? Date.now())))}
+        >
           <DocInfoGrid
             items={[
-              ["فتح بواسطة", `${printing.openedBy} — ${fmtTime.format(new Date(printing.openedAt))}`],
-              ["قفل بواسطة", `${printing.closedBy ?? ""} — ${printing.closedAt ? fmtTime.format(new Date(printing.closedAt)) : ""}`],
+              [
+                "فتح بواسطة",
+                `${printing.openedBy} — ${fmtTime.format(new Date(printing.openedAt))}`,
+              ],
+              [
+                "قفل بواسطة",
+                `${printing.closedBy ?? ""} — ${printing.closedAt ? fmtTime.format(new Date(printing.closedAt)) : ""}`,
+              ],
               ["عهدة الافتتاح", egp(printing.openingFloat)],
               ["التسليم", "للخزينة الرئيسية"],
             ]}
@@ -185,8 +239,14 @@ function ShiftsPage() {
               ))}
             </tbody>
           </table>
-          {printing.note && <p data-pdf-break style={{ fontSize: 12.5, marginTop: 10 }}>ملاحظات: {printing.note}</p>}
-          <SignatureBlock roles={["الموظف صاحب الوردية", "أمين الخزينة الرئيسية", "المراجع الداخلي"]} />
+          {printing.note && (
+            <p data-pdf-break style={{ fontSize: 12.5, marginTop: 10 }}>
+              ملاحظات: {printing.note}
+            </p>
+          )}
+          <SignatureBlock
+            roles={["الموظف صاحب الوردية", "أمين الخزينة الرئيسية", "المراجع الداخلي"]}
+          />
         </OfficialDocument>
       )}
     </div>
@@ -206,7 +266,9 @@ function OpenShiftCard({
   return (
     <section className="ledger-card border-primary/40 p-4">
       <div className="mb-3 flex items-center justify-between">
-        <h3 className="font-bold">{shift.openedBy} — {findBox(db, shift.boxId).name}</h3>
+        <h3 className="font-bold">
+          {shift.openedBy} — {findBox(db, shift.boxId).name}
+        </h3>
         <span className="flex items-center gap-1 rounded-full bg-income/10 px-2 py-0.5 text-xs font-semibold text-income">
           <Timer className="size-3.5" /> وردية {shift.number} مفتوحة
         </span>
@@ -241,7 +303,9 @@ function ClosedBoxCard({ boxId }: { boxId: string }) {
     <section className="ledger-card p-4">
       <div className="mb-3 flex items-center justify-between">
         <h3 className="font-bold">ورديتك على {findBox(db, boxId).name}</h3>
-        <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">لا توجد وردية مفتوحة</span>
+        <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+          لا توجد وردية مفتوحة
+        </span>
       </div>
       <form
         className="flex items-end gap-2"
@@ -254,7 +318,15 @@ function ClosedBoxCard({ boxId }: { boxId: string }) {
         }}
       >
         <FieldRow label="عهدة افتتاح (نقدي)" htmlFor={`fl-${boxId}`} className="flex-1">
-          <Input id={`fl-${boxId}`} type="number" min="0" step="0.01" value={float} onChange={(e) => setFloat(e.target.value)} placeholder="0" />
+          <Input
+            id={`fl-${boxId}`}
+            type="number"
+            min="0"
+            step="0.01"
+            value={float}
+            onChange={(e) => setFloat(e.target.value)}
+            placeholder="0"
+          />
         </FieldRow>
         <Button type="submit">
           <DoorOpen /> فتح وردية
@@ -300,7 +372,9 @@ function CloseDialog({
       <DialogContent dir="rtl" className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader className="text-right sm:text-right">
           <DialogTitle className="font-display text-2xl">تقفيل وردية {shift.number}</DialogTitle>
-          <DialogDescription>{findBox(db, shift.boxId).name} — اكتب المبلغ الفعلي لكل طريقة دفع.</DialogDescription>
+          <DialogDescription>
+            {findBox(db, shift.boxId).name} — اكتب المبلغ الفعلي لكل طريقة دفع.
+          </DialogDescription>
         </DialogHeader>
         <div className="grid gap-2">
           {methods.map((m) => {
@@ -309,25 +383,62 @@ function CloseDialog({
               <div key={m} className="grid grid-cols-[1fr_7rem_6rem] items-center gap-2 text-sm">
                 <span>
                   {listLabel(db.lists.paymentMethods, m)}
-                  <span className="block text-[10px] text-muted-foreground">المتوقع {money(expected[m] ?? 0)}</span>
+                  <span className="block text-[10px] text-muted-foreground">
+                    المتوقع {money(expected[m] ?? 0)}
+                  </span>
                 </span>
-                <Input type="number" min="0" step="0.01" value={counted[m] ?? ""} onChange={(e) => setCounted({ ...counted, [m]: e.target.value })} aria-label={`الفعلي ${listLabel(db.lists.paymentMethods, m)}`} />
-                <span className={cn("num text-left text-xs font-semibold", (row?.diff ?? 0) < 0 ? "text-expense" : (row?.diff ?? 0) > 0 ? "text-income" : "text-muted-foreground")}>
+                <Input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={counted[m] ?? ""}
+                  onChange={(e) => setCounted({ ...counted, [m]: e.target.value })}
+                  aria-label={`الفعلي ${listLabel(db.lists.paymentMethods, m)}`}
+                />
+                <span
+                  className={cn(
+                    "num text-left text-xs font-semibold",
+                    (row?.diff ?? 0) < 0
+                      ? "text-expense"
+                      : (row?.diff ?? 0) > 0
+                        ? "text-income"
+                        : "text-muted-foreground",
+                  )}
+                >
                   {money(row?.diff ?? 0)}
                 </span>
               </div>
             );
           })}
-          <p className={cn("mt-2 rounded-lg p-2 text-sm font-semibold", diffs.diff < 0 ? "bg-expense/10 text-expense" : diffs.diff > 0 ? "bg-income/10 text-income" : "bg-muted")}>
-            {diffs.diff < 0 ? `عجز ${egp(-diffs.diff)}` : diffs.diff > 0 ? `زيادة ${egp(diffs.diff)}` : "مطابق — لا يوجد فرق"}
+          <p
+            className={cn(
+              "mt-2 rounded-lg p-2 text-sm font-semibold",
+              diffs.diff < 0
+                ? "bg-expense/10 text-expense"
+                : diffs.diff > 0
+                  ? "bg-income/10 text-income"
+                  : "bg-muted",
+            )}
+          >
+            {diffs.diff < 0
+              ? `عجز ${egp(-diffs.diff)}`
+              : diffs.diff > 0
+                ? `زيادة ${egp(diffs.diff)}`
+                : "مطابق — لا يوجد فرق"}
           </p>
           {doctorsDue.length > 0 && (
-            <div role="alert" className="mt-2 rounded-lg border border-copper/40 bg-copper/10 p-2 text-xs">
+            <div
+              role="alert"
+              className="mt-2 rounded-lg border border-copper/40 bg-copper/10 p-2 text-xs"
+            >
               <p className="font-semibold text-copper">لسه فيه حق أطباء النهارده ما اتصرفش:</p>
               <p className="mt-1">
                 {doctorsDue.map((x) => `د. ${x.name} ${egp(x.due)}`).join(" • ")}
               </p>
-              <Link to="/doctors" className="mt-1 inline-block font-semibold text-primary underline">
+              <Link
+                to="/doctors"
+                className="mt-1 inline-block font-semibold text-primary underline"
+              >
                 اصرفه من صفحة الأطباء قبل التقفيل
               </Link>
             </div>

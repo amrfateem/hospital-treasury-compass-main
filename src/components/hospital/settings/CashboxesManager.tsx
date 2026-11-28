@@ -41,7 +41,13 @@ function BoxRow({ box, balances }: { box: Cashbox; balances: Record<string, numb
         className="h-9 min-w-40 flex-1"
       />
       <span className="text-xs text-muted-foreground">
-        {main ? "الخزينة الرئيسية" : icu ? "خزنة العناية المركزة" : cash ? "خزينة نقدية" : "حساب بنكي"}
+        {main
+          ? "الخزينة الرئيسية"
+          : icu
+            ? "خزنة العناية المركزة"
+            : cash
+              ? "خزينة نقدية"
+              : "حساب بنكي"}
       </span>
       {cash && db.shifts.some((s) => !s.closedAt && s.boxId === box.id) && (
         <span className="rounded-full bg-income/10 px-2 py-0.5 text-[11px] text-income">
@@ -89,10 +95,12 @@ export function CashboxesManager() {
   return (
     <section className="ledger-card overflow-hidden">
       <div className="border-b bg-secondary/60 px-4 py-3">
-        <h2 className="text-lg font-bold text-secondary-foreground">خزائن المستشفى والحسابات البنكية</h2>
+        <h2 className="text-lg font-bold text-secondary-foreground">
+          خزائن المستشفى والحسابات البنكية
+        </h2>
         <p className="text-xs text-muted-foreground">
-          فيه خزنتين نقديتين: الرئيسية وخزنة العناية المركزة. إيصالات العناية تدخل خزنتها، وباقي الأقسام
-          تدخل الرئيسية. الحسابات البنكية بتتضاف من صفحة البنوك والمطابقة البنكية.
+          فيه خزنتين نقديتين: الرئيسية وخزنة العناية المركزة. إيصالات العناية تدخل خزنتها، وباقي
+          الأقسام تدخل الرئيسية. الحسابات البنكية بتتضاف من صفحة البنوك والمطابقة البنكية.
         </p>
       </div>
       <ul className="divide-y">

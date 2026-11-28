@@ -33,7 +33,9 @@ function invoiceWhere(f: Omit<InvoiceFilter, "page" | "perPage">) {
   }
   const q = f.query?.trim();
   if (q) {
-    where.push("(patient_name LIKE ? OR number LIKE ? OR patient_mrn LIKE ? OR patient_phone LIKE ?)");
+    where.push(
+      "(patient_name LIKE ? OR number LIKE ? OR patient_mrn LIKE ? OR patient_phone LIKE ?)",
+    );
     args.push(`%${q}%`, `%${q}%`, `%${q}%`, `%${q}%`);
   }
   return { sql: where.join(" AND "), args };
@@ -42,10 +44,17 @@ function invoiceWhere(f: Omit<InvoiceFilter, "page" | "perPage">) {
 export function pageInvoices(f: InvoiceFilter): InvoicePage {
   const { sql, args } = invoiceWhere(f);
   const perPage = Math.max(10, Math.min(200, f.perPage ?? PAGE_ROWS));
-  const total = get<{ n: number }>(`SELECT COUNT(*) AS n FROM patient_invoices WHERE ${sql}`, ...args)?.n ?? 0;
+  const total =
+    get<{ n: number }>(`SELECT COUNT(*) AS n FROM patient_invoices WHERE ${sql}`, ...args)?.n ?? 0;
   const pages = Math.max(1, Math.ceil(total / perPage));
   const page = Math.min(Math.max(0, f.page ?? 0), pages - 1);
-  const sums = get<{ net: number | null; paid: number | null; credit: number | null; insurer: number | null; discount: number | null }>(
+  const sums = get<{
+    net: number | null;
+    paid: number | null;
+    credit: number | null;
+    insurer: number | null;
+    discount: number | null;
+  }>(
     `SELECT SUM(total) AS net, SUM(paid) AS paid, SUM(credit) AS credit, SUM(insurer) AS insurer, SUM(discount) AS discount
      FROM patient_invoices WHERE ${sql}`,
     ...args,
@@ -125,7 +134,9 @@ export function pageTransactions(f: TxFilter): TxPage {
   const filters = txFilters(f);
   const sql = `date >= ? AND date <= ? AND ${filters.sql}`;
   const args = [f.from, f.to, ...filters.args];
-  const total = get<{ n: number }>(`SELECT COUNT(*) AS n FROM money_transactions WHERE ${sql}`, ...args)?.n ?? 0;
+  const total =
+    get<{ n: number }>(`SELECT COUNT(*) AS n FROM money_transactions WHERE ${sql}`, ...args)?.n ??
+    0;
   const pages = Math.max(1, Math.ceil(total / perPage));
   const page = Math.min(Math.max(0, f.page ?? 0), pages - 1);
   const sums = get<{ in: number | null; out: number | null }>(
@@ -135,12 +146,13 @@ export function pageTransactions(f: TxFilter): TxPage {
     ...args,
   );
   // Everything dated before the period reads the same filters without the upper bound.
-  const opening = get<{ opening: number | null }>(
-    `SELECT SUM(CASE WHEN kind = 'in' THEN amount ELSE -amount END) AS opening
+  const opening =
+    get<{ opening: number | null }>(
+      `SELECT SUM(CASE WHEN kind = 'in' THEN amount ELSE -amount END) AS opening
      FROM money_transactions WHERE date < ? AND ${filters.sql}`,
-    f.from,
-    ...filters.args,
-  )?.opening ?? 0;
+      f.from,
+      ...filters.args,
+    )?.opening ?? 0;
   const rows = all<{ data: string }>(
     `SELECT data FROM money_transactions WHERE ${sql} ORDER BY date ASC, created_at ASC LIMIT ? OFFSET ?`,
     ...args,

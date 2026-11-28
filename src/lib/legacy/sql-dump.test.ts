@@ -10,7 +10,9 @@ describe("old system backup reader", () => {
     expect(parseValues('"1","a, \\"b\\"","",NULL,5')).toEqual(["1", 'a, "b"', "", "", "5"]);
   });
   it("groups rows by table", () => {
-    const t = parseDump('INSERT INTO patients VALUES("1","تيست");\nINSERT INTO paid VALUES("2","x","15");\njunk');
+    const t = parseDump(
+      'INSERT INTO patients VALUES("1","تيست");\nINSERT INTO paid VALUES("2","x","15");\njunk',
+    );
     expect(t.get("patients")).toEqual([["1", "تيست"]]);
     expect(t.get("paid")?.[0]?.[2]).toBe("15");
   });

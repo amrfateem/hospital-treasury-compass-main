@@ -48,7 +48,10 @@ export interface MainTreasurySummary {
 }
 
 /** Who an entry belongs to: the owner of the shift it was recorded in, else whoever recorded it. */
-export function entryOwner(t: Pick<Transaction, "shiftId" | "by">, shifts: Shift[]): { key: string; name: string } {
+export function entryOwner(
+  t: Pick<Transaction, "shiftId" | "by">,
+  shifts: Shift[],
+): { key: string; name: string } {
   const s = t.shiftId ? shifts.find((x) => x.id === t.shiftId) : undefined;
   if (s) return { key: `u:${s.openedById}`, name: s.openedBy };
   const name = t.by?.trim() || "غير محدد";
@@ -87,7 +90,17 @@ export function boxTreasurySummary(
     const o = entryOwner(t, db.shifts);
     let r = rows.get(o.key);
     if (!r) {
-      r = { key: o.key, name: o.name, count: 0, collected: 0, paidOut: 0, byMethod: {}, shortage: 0, surplus: 0, net: 0 };
+      r = {
+        key: o.key,
+        name: o.name,
+        count: 0,
+        collected: 0,
+        paidOut: 0,
+        byMethod: {},
+        shortage: 0,
+        surplus: 0,
+        net: 0,
+      };
       rows.set(o.key, r);
     }
     return r;
@@ -110,7 +123,17 @@ export function boxTreasurySummary(
   const openShifts = db.shifts.filter((s) => !s.closedAt && s.boxId === boxId);
   for (const s of openShifts) {
     const key = `u:${s.openedById}`;
-    const r = rows.get(key) ?? { key, name: s.openedBy, count: 0, collected: 0, paidOut: 0, byMethod: {}, shortage: 0, surplus: 0, net: 0 };
+    const r = rows.get(key) ?? {
+      key,
+      name: s.openedBy,
+      count: 0,
+      collected: 0,
+      paidOut: 0,
+      byMethod: {},
+      shortage: 0,
+      surplus: 0,
+      net: 0,
+    };
     r.openShift = s;
     rows.set(key, r);
   }

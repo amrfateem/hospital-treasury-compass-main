@@ -45,7 +45,9 @@ export const backupNow = createServerFn({ method: "POST" })
 /** The director's extra backup folders (second USB, another disk, network share, cloud folder). */
 export const setBackupFolders = createServerFn({ method: "POST" })
   .middleware([requireAuth])
-  .inputValidator((d: { extraDirs: string[] }) => z.object({ extraDirs: z.array(z.string().trim().max(400)).max(5) }).parse(d))
+  .inputValidator((d: { extraDirs: string[] }) =>
+    z.object({ extraDirs: z.array(z.string().trim().max(400)).max(5) }).parse(d),
+  )
   .handler(async ({ context, data }) => {
     directorOnly(context.me.role);
     const { isAbsolute, join, resolve } = await import("node:path");
@@ -53,7 +55,8 @@ export const setBackupFolders = createServerFn({ method: "POST" })
     const { writeBackupConfig, dataDir } = await import("@/lib/local/paths.server");
     const dirs = [...new Set(data.extraDirs.filter(Boolean))];
     for (const d of dirs) {
-      if (!isAbsolute(d)) throw new Error(`«${d}» مش مسار كامل — اكتبه مثل E:\\AlRahmaBackup أو \\\\PC2\\Backup.`);
+      if (!isAbsolute(d))
+        throw new Error(`«${d}» مش مسار كامل — اكتبه مثل E:\\AlRahmaBackup أو \\\\PC2\\Backup.`);
       if (resolve(d).toLowerCase().startsWith(resolve(dataDir()).toLowerCase()))
         throw new Error("لا تختار مجلد البيانات نفسه كمكان للنسخ.");
       try {
@@ -62,7 +65,9 @@ export const setBackupFolders = createServerFn({ method: "POST" })
         writeFileSync(probe, "ok");
         rmSync(probe, { force: true });
       } catch {
-        throw new Error(`مش قادر أكتب في «${d}» — تأكد إن الفلاشة/الجهاز متوصل وإن المجلد مسموح الكتابة فيه.`);
+        throw new Error(
+          `مش قادر أكتب في «${d}» — تأكد إن الفلاشة/الجهاز متوصل وإن المجلد مسموح الكتابة فيه.`,
+        );
       }
     }
     writeBackupConfig({ extraDirs: dirs });

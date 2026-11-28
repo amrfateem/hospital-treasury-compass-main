@@ -10,7 +10,12 @@ import { requireLevel } from "@/lib/hospital/access";
 import { textId } from "@/lib/hospital/id-schema";
 import { labComplete, type Appointment, type LabOrder, type Patient, type Visit } from "./model";
 
-const text = (max = 500) => z.string().max(max).nullable().transform((v) => (v && v.trim() ? v.trim() : null));
+const text = (max = 500) =>
+  z
+    .string()
+    .max(max)
+    .nullable()
+    .transform((v) => (v && v.trim() ? v.trim() : null));
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 interface PatientRow {
@@ -139,7 +144,12 @@ const like = (q: string) => `%${q.replace(/[%_\\]/g, " ")}%`;
 export const searchPatients = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) =>
-    z.object({ q: z.string().max(80).default(""), limit: z.number().int().min(1).max(100).default(30) }).parse(d),
+    z
+      .object({
+        q: z.string().max(80).default(""),
+        limit: z.number().int().min(1).max(100).default(30),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }): Promise<Patient[]> => {
     await requireLevel(context, "patients", "view");
@@ -159,7 +169,9 @@ export const searchPatients = createServerFn({ method: "POST" })
 /** Patient picker for appointments and lab: needs any of the three medical sections. */
 export const findPatientsForBooking = createServerFn({ method: "POST" })
   .middleware([requireAuth])
-  .inputValidator((d: unknown) => z.object({ q: z.string().max(80), section: z.enum(["appointments", "lab"]) }).parse(d))
+  .inputValidator((d: unknown) =>
+    z.object({ q: z.string().max(80), section: z.enum(["appointments", "lab"]) }).parse(d),
+  )
   .handler(async ({ data, context }) => {
     await requireLevel(context, data.section, "add");
     const q = like(data.q.trim());
@@ -224,7 +236,10 @@ export const getPatientReceipts = createServerFn({ method: "POST" })
 const PatientSchema = z.object({
   id: textId.optional(),
   fullName: z.string().trim().min(2).max(120),
-  nationalId: z.string().regex(/^\d{14}$/).nullable(),
+  nationalId: z
+    .string()
+    .regex(/^\d{14}$/)
+    .nullable(),
   birthDate: isoDate.nullable(),
   gender: z.enum(["male", "female"]).nullable(),
   phone: text(30),
@@ -264,7 +279,7 @@ export const savePatient = createServerFn({ method: "POST" })
     };
     const now = new Date().toISOString();
     const id = data.id
-      ? (transaction(() => {
+      ? transaction(() => {
           run(
             `UPDATE patients SET full_name = ?, national_id = ?, birth_date = ?, gender = ?, phone = ?,
                address = ?, blood_type = ?, allergies = ?, chronic_conditions = ?, emergency_contact = ?,
@@ -284,7 +299,7 @@ export const savePatient = createServerFn({ method: "POST" })
             data.id,
           );
           return data.id;
-        }))
+        })
       : transaction(() => {
           const newId = crypto.randomUUID();
           const n = nextCounter("patient_mrn");
@@ -362,7 +377,7 @@ export const saveVisit = createServerFn({ method: "POST" })
     };
     const now = new Date().toISOString();
     const id = data.id
-      ? (transaction(() => {
+      ? transaction(() => {
           run(
             `UPDATE medical_visits SET patient_id = ?, visit_date = ?, department = ?, doctor_id = ?,
                complaint = ?, diagnosis = ?, prescription = ?, notes = ?, vitals = ? WHERE id = ?`,
@@ -378,7 +393,7 @@ export const saveVisit = createServerFn({ method: "POST" })
             data.id,
           );
           return data.id;
-        }))
+        })
       : transaction(() => {
           const newId = crypto.randomUUID();
           run(
@@ -410,7 +425,12 @@ export const saveVisit = createServerFn({ method: "POST" })
 export const listAppointments = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) =>
-    z.object({ from: z.string().datetime({ offset: true }), to: z.string().datetime({ offset: true }) }).parse(d),
+    z
+      .object({
+        from: z.string().datetime({ offset: true }),
+        to: z.string().datetime({ offset: true }),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }): Promise<Appointment[]> => {
     await requireLevel(context, "appointments", "view");
@@ -467,7 +487,7 @@ export const saveAppointment = createServerFn({ method: "POST" })
       notes: data.notes,
     };
     const id = data.id
-      ? (transaction(() => {
+      ? transaction(() => {
           run(
             `UPDATE appointments SET patient_id = ?, doctor_id = ?, department = ?, starts_at = ?,
                duration_min = ?, reason = ?, notes = ? WHERE id = ?`,
@@ -481,7 +501,7 @@ export const saveAppointment = createServerFn({ method: "POST" })
             data.id,
           );
           return data.id;
-        }))
+        })
       : transaction(() => {
           const newId = crypto.randomUUID();
           run(
@@ -506,7 +526,9 @@ export const saveAppointment = createServerFn({ method: "POST" })
 export const setAppointmentStatus = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) =>
-    z.object({ id: textId, status: z.enum(["booked", "arrived", "done", "cancelled", "no_show"]) }).parse(d),
+    z
+      .object({ id: textId, status: z.enum(["booked", "arrived", "done", "cancelled", "no_show"]) })
+      .parse(d),
   )
   .handler(async ({ data, context }) => {
     await requireLevel(context, "appointments", "add");
@@ -580,7 +602,7 @@ export const saveLabOrder = createServerFn({ method: "POST" })
       result_at: status === "done" ? new Date().toISOString() : null,
     };
     const id = data.id
-      ? (transaction(() => {
+      ? transaction(() => {
           run(
             `UPDATE lab_orders SET patient_id = ?, doctor_id = ?, tests = ?, notes = ?, status = ?,
                result_at = ? WHERE id = ?`,
@@ -593,7 +615,7 @@ export const saveLabOrder = createServerFn({ method: "POST" })
             data.id,
           );
           return data.id;
-        }))
+        })
       : transaction(() => {
           const newId = crypto.randomUUID();
           const n = nextCounter("lab_order");
@@ -615,7 +637,10 @@ export const saveLabOrder = createServerFn({ method: "POST" })
           );
           return newId;
         });
-    const saved = get<{ id: string; order_no: string }>("SELECT id, order_no FROM lab_orders WHERE id = ?", id);
+    const saved = get<{ id: string; order_no: string }>(
+      "SELECT id, order_no FROM lab_orders WHERE id = ?",
+      id,
+    );
     if (!saved) throw new Error("تعذر حفظ طلب التحليل.");
     return { id: saved.id, orderNo: saved.order_no, status };
   });
@@ -653,7 +678,13 @@ export const findPatientsForBilling = createServerFn({ method: "POST" })
     await requireLevel(context, "billing", "add");
     if (data.q.trim().length < 2) return [];
     const q = like(data.q.trim());
-    return all<{ id: string; mrn: string; full_name: string; phone: string | null; national_id: string | null }>(
+    return all<{
+      id: string;
+      mrn: string;
+      full_name: string;
+      phone: string | null;
+      national_id: string | null;
+    }>(
       `SELECT id, mrn, full_name, phone, national_id FROM patients
         WHERE full_name LIKE ? OR mrn LIKE ? OR phone LIKE ? OR national_id LIKE ?
         ORDER BY created_at DESC LIMIT 8`,
@@ -661,7 +692,13 @@ export const findPatientsForBilling = createServerFn({ method: "POST" })
       q,
       q,
       q,
-    ).map((r) => ({ id: r.id, mrn: r.mrn, fullName: r.full_name, phone: r.phone, nationalId: r.national_id }));
+    ).map((r) => ({
+      id: r.id,
+      mrn: r.mrn,
+      fullName: r.full_name,
+      phone: r.phone,
+      nationalId: r.national_id,
+    }));
   });
 
 /** Opens a file for a new patient straight from the receipt (so every receipt has a file). */
@@ -690,5 +727,11 @@ export const openPatientFromBilling = createServerFn({ method: "POST" })
       );
       return { id, mrn };
     });
-    return { id: saved.id, mrn: saved.mrn, fullName: data.fullName, phone: data.phone, nationalId: null };
+    return {
+      id: saved.id,
+      mrn: saved.mrn,
+      fullName: data.fullName,
+      phone: data.phone,
+      nationalId: null,
+    };
   });

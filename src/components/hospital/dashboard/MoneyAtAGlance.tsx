@@ -31,7 +31,11 @@ export function MoneyAtAGlance({
   const periods: { key: keyof typeof totals; title: string; sub: string }[] = [
     { key: "day", title: "اليوم", sub: dateLabel(today) },
     { key: "month", title: "هذا الشهر", sub: monthLabel(today.slice(0, 7)) },
-    { key: "year", title: "هذه السنة", sub: `من أول يناير ${yearFmt.format(Number(today.slice(0, 4)))}` },
+    {
+      key: "year",
+      title: "هذه السنة",
+      sub: `من أول يناير ${yearFmt.format(Number(today.slice(0, 4)))}`,
+    },
   ];
 
   return (
@@ -40,29 +44,46 @@ export function MoneyAtAGlance({
         <div className="ledger-card relative overflow-hidden p-5 lg:row-span-1">
           <span className="absolute inset-x-0 top-0 h-1 bg-primary" />
           <div className="flex items-start justify-between gap-2">
-            <p className="text-sm font-semibold text-muted-foreground">الباقي في الخزينة الرئيسية</p>
+            <p className="text-sm font-semibold text-muted-foreground">
+              الباقي في الخزينة الرئيسية
+            </p>
             <span className="stat-icon text-primary">
               <Vault className="size-4.5" />
             </span>
           </div>
-          <p className={cn("num mt-2 font-display text-3xl font-bold", cash.main < 0 ? "text-expense" : "text-primary")}>{money(cash.main)}</p>
+          <p
+            className={cn(
+              "num mt-2 font-display text-3xl font-bold",
+              cash.main < 0 ? "text-expense" : "text-primary",
+            )}
+          >
+            {money(cash.main)}
+          </p>
           <p className="text-xs text-muted-foreground">جنيه مصري — نقدي</p>
           <p className="mt-2 flex items-center justify-between border-t pt-2 text-xs text-muted-foreground">
             <span>خزنة العناية</span>
-            <strong className={cn("num", cash.icu < 0 ? "text-expense" : "text-foreground")}>{money(cash.icu)}</strong>
+            <strong className={cn("num", cash.icu < 0 ? "text-expense" : "text-foreground")}>
+              {money(cash.icu)}
+            </strong>
           </p>
           {hasBanks && (
             <p className="mt-3 flex items-center gap-1.5 border-t pt-3 text-xs text-muted-foreground">
-              <Landmark className="size-3.5" /> في البنوك: <strong className="num text-foreground">{money(cash.banks)}</strong>
+              <Landmark className="size-3.5" /> في البنوك:{" "}
+              <strong className="num text-foreground">{money(cash.banks)}</strong>
             </p>
           )}
-          <Link to="/treasury" className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
+          <Link
+            to="/treasury"
+            className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+          >
             حركة الخزينة <ArrowLeft className="size-3.5" />
           </Link>
         </div>
       )}
       {showTotals &&
-        periods.map((p) => <PeriodCard key={p.key} title={p.title} sub={p.sub} t={totals[p.key]} />)}
+        periods.map((p) => (
+          <PeriodCard key={p.key} title={p.title} sub={p.sub} t={totals[p.key]} />
+        ))}
       {showTotals && (
         <Link
           to="/revenues-expenses"
@@ -100,7 +121,14 @@ function PeriodCard({ title, sub, t }: { title: string; sub: string; t: PeriodTo
         </div>
         <div className="flex items-center justify-between gap-2">
           <dt className="font-semibold">الصافي</dt>
-          <dd className={cn("num font-display text-lg font-bold", t.net >= 0 ? "text-income" : "text-expense")}>{money(t.net)}</dd>
+          <dd
+            className={cn(
+              "num font-display text-lg font-bold",
+              t.net >= 0 ? "text-income" : "text-expense",
+            )}
+          >
+            {money(t.net)}
+          </dd>
         </div>
       </dl>
     </div>

@@ -4,7 +4,13 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { egp, int } from "@/lib/hospital/format";
 import {
   KIND_LABELS,
@@ -51,7 +57,8 @@ export function useNotifications() {
     () => Number.MAX_SAFE_INTEGER,
   );
   return useMemo(() => {
-    if (!me) return { waiting: [], mine: { waiting: [], decided: [] }, unseen: 0, count: 0, seenAt };
+    if (!me)
+      return { waiting: [], mine: { waiting: [], decided: [] }, unseen: 0, count: 0, seenAt };
     const waiting = waitingForMe(db, me);
     const mine = myRequests(db, me.id, Date.now());
     const unseen = unseenDecisions(mine.decided, seenAt);
@@ -59,7 +66,13 @@ export function useNotifications() {
   }, [db, me, seenAt]);
 }
 
-export function NotificationsBell({ onOpen, className }: { onOpen: () => void; className?: string }) {
+export function NotificationsBell({
+  onOpen,
+  className,
+}: {
+  onOpen: () => void;
+  className?: string;
+}) {
   const { count, waiting } = useNotifications();
   return (
     <Button
@@ -85,7 +98,13 @@ function ago(ms: number) {
   return rel.format(Math.round(s / 86_400), "day");
 }
 
-export function NotificationsPanel({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+export function NotificationsPanel({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+}) {
   const { me } = useHospitalSession();
   const { waiting, mine, seenAt } = useNotifications();
   const [seenWhenOpened, setSeenWhenOpened] = useState(0);
@@ -117,7 +136,9 @@ export function NotificationsPanel({ open, onOpenChange }: { open: boolean; onOp
             <section aria-label="بانتظار اعتمادك">
               <h3 className="mb-2 flex items-center gap-2 text-sm font-bold">
                 بانتظار اعتمادك
-                <span className="num rounded-full bg-copper px-2 text-[11px] text-copper-foreground">{int(waiting.length)}</span>
+                <span className="num rounded-full bg-copper px-2 text-[11px] text-copper-foreground">
+                  {int(waiting.length)}
+                </span>
               </h3>
               {waiting.length ? (
                 <ul className="grid gap-2">
@@ -151,7 +172,9 @@ export function NotificationsPanel({ open, onOpenChange }: { open: boolean; onOp
                 ))}
               </ul>
               {!mine.decided.length && !mine.waiting.length && (
-                <p className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">لا توجد إشعارات جديدة.</p>
+                <p className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
+                  لا توجد إشعارات جديدة.
+                </p>
               )}
             </section>
           )}
@@ -197,7 +220,12 @@ function PendingCard({ n }: { n: Notice }) {
     setBusy(true);
     try {
       const ok = await decideNotice(n, approve, note);
-      if (ok) toast.success(approve ? `تم اعتماد ${KIND_LABELS[n.kind]} ${n.number}.` : `تم رفض ${KIND_LABELS[n.kind]} ${n.number}.`);
+      if (ok)
+        toast.success(
+          approve
+            ? `تم اعتماد ${KIND_LABELS[n.kind]} ${n.number}.`
+            : `تم رفض ${KIND_LABELS[n.kind]} ${n.number}.`,
+        );
     } finally {
       setBusy(false);
     }
@@ -226,7 +254,14 @@ function PendingCard({ n }: { n: Notice }) {
           }}
         >
           {takesNote && (
-            <Input autoFocus value={note} onChange={(e) => setNote(e.target.value)} placeholder="سبب الرفض (اختياري)" aria-label="سبب الرفض" className="h-9" />
+            <Input
+              autoFocus
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="سبب الرفض (اختياري)"
+              aria-label="سبب الرفض"
+              className="h-9"
+            />
           )}
           <div className="flex gap-2">
             <Button type="submit" size="sm" variant="destructive" disabled={busy}>
@@ -248,10 +283,21 @@ function PendingCard({ n }: { n: Notice }) {
         </div>
       ) : (
         <div className="flex gap-2">
-          <Button size="sm" className="flex-1" disabled={busy} onClick={() => (n.kind === "patientDelete" ? setMode("confirm") : void decide(true))}>
+          <Button
+            size="sm"
+            className="flex-1"
+            disabled={busy}
+            onClick={() => (n.kind === "patientDelete" ? setMode("confirm") : void decide(true))}
+          >
             {busy ? <Loader2 className="animate-spin" /> : <CheckCircle2 />} اعتماد
           </Button>
-          <Button size="sm" variant="outline" className="flex-1 text-destructive" disabled={busy} onClick={() => setMode("reject")}>
+          <Button
+            size="sm"
+            variant="outline"
+            className="flex-1 text-destructive"
+            disabled={busy}
+            onClick={() => setMode("reject")}
+          >
             <XCircle /> رفض
           </Button>
         </div>
@@ -265,7 +311,12 @@ function DecidedCard({ n, fresh }: { n: Notice; fresh: boolean }) {
   return (
     <li className={cn("notif-card", fresh && "notif-card-fresh")}>
       <NoticeHead n={n} />
-      <p className={cn("flex items-center gap-1 text-xs font-semibold", ok ? "text-income" : "text-expense")}>
+      <p
+        className={cn(
+          "flex items-center gap-1 text-xs font-semibold",
+          ok ? "text-income" : "text-expense",
+        )}
+      >
         {ok ? <CheckCircle2 className="size-3.5" /> : <XCircle className="size-3.5" />}
         {ok ? "تم الاعتماد" : "تم الرفض"}
         {n.decidedBy ? ` من ${n.decidedBy}` : ""} — {ago(n.decidedAt ?? n.at)}

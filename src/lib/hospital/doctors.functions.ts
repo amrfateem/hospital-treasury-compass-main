@@ -13,8 +13,13 @@ async function nets(db: Board) {
 }
 
 function labelRule(rule: { mode: "percent" | "fixed"; value: number }, source: string) {
-  const how = rule.mode === "percent" ? `${rule.value}٪ من السعر` : `${money(rule.value)} ج.م لكل مرة`;
-  return source === "general" ? `نسبة الطبيب ${how}` : source === "doctor" ? `سعر خاص بالطبيب: ${how}` : `حق الخدمة: ${how}`;
+  const how =
+    rule.mode === "percent" ? `${rule.value}٪ من السعر` : `${money(rule.value)} ج.م لكل مرة`;
+  return source === "general"
+    ? `نسبة الطبيب ${how}`
+    : source === "doctor"
+      ? `سعر خاص بالطبيب: ${how}`
+      : `حق الخدمة: ${how}`;
 }
 
 const period = z.string().max(10);
@@ -28,8 +33,8 @@ type DoctorPeriod = {
     name: string;
     specialty: string;
     departmentName: string;
-    dues: Awaited<ReturnType<typeof import("./finance")["doctorDues"]>>;
-    account: Awaited<ReturnType<typeof import("./finance")["doctorAccount"]>>;
+    dues: Awaited<ReturnType<(typeof import("./finance"))["doctorDues"]>>;
+    account: Awaited<ReturnType<(typeof import("./finance"))["doctorAccount"]>>;
   }[];
   totals: { total: number; paid: number; remaining: number; arrears: number; balance: number };
   shareLog: {
@@ -52,11 +57,8 @@ export const getDoctorDues = createServerFn({ method: "POST" })
     z.object({ period, query: z.string().max(100), logQuery: z.string().max(100) }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    const [{ doctorDues, doctorAccount, doctorStatement }, { matches }, { findDepartment }] = await Promise.all([
-      import("./finance"),
-      import("./search"),
-      import("./constants"),
-    ]);
+    const [{ doctorDues, doctorAccount, doctorStatement }, { matches }, { findDepartment }] =
+      await Promise.all([import("./finance"), import("./search"), import("./constants")]);
     const { db, version } = await board(context.me);
     const key = `${context.me.id}|${version}|${data.period}`;
     let periodData = periodCache?.key === key ? periodCache.value : null;
@@ -73,7 +75,9 @@ export const getDoctorDues = createServerFn({ method: "POST" })
           dues: doctorDues(d, invoices, db.doctorPayouts, data.period, services),
           account: doctorAccount(d, invoices, db.doctorPayouts, data.period, services),
         }))
-        .filter((r) => r.active || r.dues.total || r.dues.paid || Math.abs(r.account.balance) > 0.004);
+        .filter(
+          (r) => r.active || r.dues.total || r.dues.paid || Math.abs(r.account.balance) > 0.004,
+        );
       const totals = rows.reduce(
         (s, r) => ({
           total: s.total + r.dues.total,
@@ -139,7 +143,9 @@ export const getDoctorDues = createServerFn({ method: "POST" })
         .filter((r) => matches(data.query, r.name, r.specialty, r.departmentName))
         .map(({ id, active, dues, account }) => ({ id, active, dues, account })),
       totals: periodData.totals,
-      shareLog: periodData.shareLog.filter((l) => matches(data.logQuery, l.doctor, l.patient, l.service, l.number)),
+      shareLog: periodData.shareLog.filter((l) =>
+        matches(data.logQuery, l.doctor, l.patient, l.service, l.number),
+      ),
     };
   });
 
@@ -152,7 +158,10 @@ export const getDoctorDay = createServerFn({ method: "POST" })
     const { db } = await board(context.me);
     const invoices = await nets(db);
     return db.doctors
-      .map((d) => ({ id: d.id, day: doctorDay(d, invoices, db.doctorPayouts, data.day, db.lists.services) }))
+      .map((d) => ({
+        id: d.id,
+        day: doctorDay(d, invoices, db.doctorPayouts, data.day, db.lists.services),
+      }))
       .filter((r) => r.day.today > 0.004 || r.day.due > 0.004 || r.day.paidToday > 0.004)
       .sort((a, b) => b.day.due - a.day.due);
   });
