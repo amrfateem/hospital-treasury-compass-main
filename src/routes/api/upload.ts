@@ -27,6 +27,9 @@ export const Route = createFileRoute("/api/upload")({
       POST: async ({ request }) => {
         const me = userForSession(cookieToken(request));
         if (!me) return new Response("Unauthorized", { status: 401 });
+        const { originAllowed } = await import("@/lib/hospital/origin");
+        if (!originAllowed(request.headers.get("origin"), request.headers.get("host")))
+          return new Response("Forbidden", { status: 403 });
         const token = new URL(request.url).searchParams.get("token") ?? "";
         const row = get<{ path: string; user_id: string; expires_at: number }>(
           "SELECT path, user_id, expires_at FROM upload_tokens WHERE token = ?",
@@ -48,6 +51,7 @@ export const Route = createFileRoute("/api/upload")({
         // the size check ran.
         const out = await open(full, "w");
         let size = 0;
+        let completed = false;
         try {
           const reader = request.body.getReader();
           for (;;) {
@@ -55,22 +59,20 @@ export const Route = createFileRoute("/api/upload")({
             if (done) break;
             if (!value) continue;
             size += value.byteLength;
-            if (size > MAX_BYTES) {
-              await out.close();
-              await removeFile(full);
-              return new Response("Bad size", { status: 413 });
-            }
+            if (size > MAX_BYTES) return new Response("Bad size", { status: 413 });
             await out.write(value);
           }
+          if (size < 1) return new Response("Bad size", { status: 413 });
+          run("DELETE FROM upload_tokens WHERE token = ?", token);
+          completed = true;
+          return Response.json({ ok: true, path: row.path, size });
         } finally {
           await out.close().catch(() => undefined);
+          if (!completed) {
+            await removeFile(full);
+            run("DELETE FROM upload_tokens WHERE token = ?", token);
+          }
         }
-        if (size < 1) {
-          await removeFile(full);
-          return new Response("Bad size", { status: 413 });
-        }
-        run("DELETE FROM upload_tokens WHERE token = ?", token);
-        return Response.json({ ok: true, path: row.path, size });
       },
     },
   },

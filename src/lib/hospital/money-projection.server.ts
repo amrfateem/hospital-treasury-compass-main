@@ -97,7 +97,13 @@ function syncRows<T extends { id: string }>(
     for (let i = 0; i < short.length; i++) if (short[i] !== long[i]) return false;
     return true;
   };
-  if (before.length === after.length) {
+  const sameIds = (a: T[], b: T[]) => {
+    const ids = new Set(a.map((r) => r.id));
+    return b.every((r) => ids.has(r.id));
+  };
+  // Same length alone is not enough: removing one row and adding another keeps the length but
+  // leaves the removed id behind in SQL, so fall through to the id map when the id sets differ.
+  if (before.length === after.length && sameIds(before, after)) {
     for (let i = 0; i < after.length; i++) if (after[i] !== before[i]) upsert(after[i]!);
     return;
   }

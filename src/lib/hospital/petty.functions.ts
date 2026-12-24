@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAuth } from "@/lib/hospital/auth-middleware";
+import { requireLevel } from "@/lib/hospital/access";
 import { board } from "@/lib/hospital/board.server";
 
 const filters = z.object({
@@ -21,6 +22,7 @@ export const getPetty = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) => filters.parse(d))
   .handler(async ({ data, context }) => {
+    await requireLevel(context, "pettyCash", "view");
     const [{ pettyLedger, cashBalances }, { periodOf }] = await Promise.all([
       import("./petty.server"),
       import("./format"),

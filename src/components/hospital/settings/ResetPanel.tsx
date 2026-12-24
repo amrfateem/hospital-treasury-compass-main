@@ -72,6 +72,8 @@ export function ResetPanel() {
   const [dbUpload, setDbUpload] = useState<{ file: File; typed: string; progress: number } | null>(
     null,
   );
+  const updateRef = useRef<HTMLInputElement>(null);
+  const [updateProgress, setUpdateProgress] = useState<number | null>(null);
 
   const counts: [string, number][] = [
     ["موظف", db.employees.length],
@@ -88,11 +90,13 @@ export function ResetPanel() {
       return;
     }
     const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
+    a.href = url;
     a.download = `نسخة-احتياطية-المستشفى-${isoDate(new Date())}.json`;
     a.click();
-    URL.revokeObjectURL(a.href);
+    // Some WebView builds cancel the download if the blob URL is revoked in the same task.
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     toast.success("تم تنزيل النسخة الاحتياطية.");
   }
 
@@ -108,8 +112,10 @@ export function ResetPanel() {
       if (!res.ok || !body.ok) throw new Error(body.error ?? "تعذّرت الاستعادة.");
       await loadHospital();
       toast.success("تمت استعادة النسخة الاحتياطية.");
-    } catch {
-      toast.error("الملف ليس نسخة احتياطية صحيحة لهذا النظام.");
+    } catch (e) {
+      toast.error(
+        e instanceof Error && e.message ? e.message : "الملف ليس نسخة احتياطية صحيحة لهذا النظام.",
+      );
     }
   }
 
@@ -200,6 +206,46 @@ export function ResetPanel() {
     });
   }
 
+  function applyUpdate(file: File) {
+    if (
+      !window.confirm(
+        "سيتم تطبيق تحديث النظام على هذا الجهاز وعلى كل الأجهزة المتصلة. هل تريد المتابعة؟",
+      )
+    )
+      return;
+    setUpdateProgress(0);
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/update");
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) setUpdateProgress(Math.round((e.loaded / e.total) * 100));
+    };
+    xhr.onload = () => {
+      try {
+        const r = JSON.parse(xhr.responseText) as {
+          ok?: boolean;
+          error?: string;
+          version?: string;
+          restarting?: boolean;
+        };
+        if (!r.ok) throw new Error(r.error ?? "تعذّر تطبيق التحديث.");
+        toast.success(
+          r.restarting
+            ? `تم تثبيت الإصدار ${r.version}. جارٍ إعادة تشغيل الخدمة… ستتحدث الصفحة تلقائيًا.`
+            : `تم تثبيت الإصدار ${r.version}. أعد تشغيل البرنامج لاستخدامه.`,
+        );
+        setTimeout(() => window.location.reload(), r.restarting ? 18000 : 1500);
+      } catch (e) {
+        setUpdateProgress(null);
+        toast.error(e instanceof Error ? e.message : "تعذّر تطبيق التحديث.");
+      }
+    };
+    xhr.onerror = () => {
+      setUpdateProgress(null);
+      toast.error("انقطع الاتصال أثناء رفع ملف التحديث.");
+    };
+    xhr.send(file);
+  }
+
   async function restoreDatabase() {
     const pending = dbUpload;
     if (!pending) return;
@@ -256,6 +302,55 @@ export function ResetPanel() {
       </section>
 
       {owner && <RestorePoints />}
+
+      {owner && (
+        <section className="ledger-card p-5">
+          <h2 className="flex items-center gap-2 text-xl font-bold">
+            <Upload className="size-5 text-primary" /> تحديث النظام
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            اختر ملف تحديث رسمي بصيغة <span className="font-mono text-xs">.rahma</span>. يتحقق
+            النظام من صحة الملف وتوقيعه، ثم يستبدل الملفات المتغيرة تلقائيًا ويحتفظ بنسخة من الملفات
+            القديمة للرجوع عند الحاجة.
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              disabled={updateProgress !== null}
+              onClick={() => updateRef.current?.click()}
+            >
+              {updateProgress !== null ? <Loader2 className="animate-spin" /> : <Upload />} اختيار
+              ملف تحديث (.rahma)
+            </Button>
+            <input
+              ref={updateRef}
+              type="file"
+              accept=".rahma"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = "";
+                if (f) applyUpdate(f);
+              }}
+            />
+          </div>
+          {updateProgress !== null && (
+            <div className="mt-3 grid gap-1 text-xs text-muted-foreground">
+              <span>
+                {updateProgress < 100
+                  ? `جارٍ رفع ملف التحديث… ${updateProgress}%`
+                  : "جارٍ التحقق والتطبيق…"}
+              </span>
+              <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full bg-primary transition-all"
+                  style={{ width: `${updateProgress}%` }}
+                />
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       {owner && (
         <section className="ledger-card p-5">

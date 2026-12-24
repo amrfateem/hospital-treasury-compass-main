@@ -32,7 +32,13 @@ import {
   mirrorFiles,
   type DestinationKind,
 } from "./paths.server";
-import { isHealthyDatabase, recoveryLog, type RecoveryEvent } from "./recovery.server";
+export { snapshotBelongsToOther };
+import {
+  isHealthyDatabase,
+  recoveryLog,
+  snapshotBelongsToOther,
+  type RecoveryEvent,
+} from "./recovery.server";
 
 const KEEP_DAYS = 60;
 /** Every snapshot of today and yesterday is kept; older days keep their last snapshot only. */
@@ -242,18 +248,6 @@ async function verifiedCopy(path: string): Promise<boolean> {
   return false;
 }
 
-/** True when a snapshot's sidecar names a different installation. Unknown (old) snapshots are ours. */
-export function snapshotBelongsToOther(dbName: string, dir: string, ours: string): boolean {
-  try {
-    const meta = JSON.parse(readFileSync(join(dir, dbName.replace(/\.db$/, ".json")), "utf8")) as {
-      install?: string;
-    };
-    return !!meta.install && meta.install !== ours;
-  } catch {
-    return false;
-  }
-}
-
 // Loaded at runtime: the preview's build stubs node:sqlite without `backup`, so a static named
 // import fails that build even though the packaged Node runtime has it.
 type SqliteBackup = (db: DatabaseSync, path: string) => Promise<number>;
@@ -309,6 +303,9 @@ async function snapshot(dir: string, day: string, reason: string) {
       console.error("[alrahma] backup verified but could not be placed", target, e);
     }
   }
+  if (!placed) {
+    throw new Error("تعذّر حفظ النسخة الاحتياطية في المكان المطلوب — لم تُحفظ.");
+  }
   removeQuietly(work);
   try {
     mirrorFiles(filesDir(), join(dir, "files"));
@@ -363,6 +360,9 @@ export async function runBackup(reason = "manual"): Promise<BackupResult> {
   if (running) return { ok: [], failed: [], error: "busy" };
   running = true;
   const day = cairoDay();
+  // The "changed since" clock is the start of the backup, not its end: a save made while a slow
+  // snapshot is running must still make the next hourly check see new data.
+  const startedAt = new Date().toISOString();
   const ok: string[] = [];
   const failed: { dir: string; error: string }[] = [];
   const perDir = { ...(readSaved().perDir ?? {}) };
@@ -396,7 +396,7 @@ export async function runBackup(reason = "manual"): Promise<BackupResult> {
     for (const key of Object.keys(perDir))
       if (!dests.some((d) => d.dir === key)) delete perDir[key];
     saveStatus({
-      ...(ok.length ? { lastDay: day, lastAt: new Date().toISOString() } : {}),
+      ...(ok.length ? { lastDay: day, lastAt: startedAt } : {}),
       lastError: error,
       perDir,
     });

@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { isDeskRole } from "@/lib/hospital/permissions";
+import { can, isDeskRole } from "@/lib/hospital/permissions";
 import { DoorClosed, DoorOpen, FileDown, Timer } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -72,7 +72,10 @@ function ShiftsPage() {
   const reception = isDeskRole(me?.role);
   const boxId = boxForRole(me?.role);
   const mine = openShiftOf(db, me?.id);
-  const others = reception ? [] : db.shifts.filter((s) => !s.closedAt && s.openedById !== me?.id);
+  const others = useMemo(
+    () => (reception ? [] : db.shifts.filter((s) => !s.closedAt && s.openedById !== me?.id)),
+    [db.shifts, reception, me?.id],
+  );
   const openIds = useMemo(
     () => [mine, ...others].filter((s): s is Shift => !!s).map((s) => s.id),
     [mine, others],
@@ -346,6 +349,7 @@ function CloseDialog({
   onClose: () => void;
 }) {
   const db = useHospitalDB();
+  const { me } = useHospitalSession();
   const methods = useMemo(
     () => [...new Set([...Object.keys(expected), ...db.lists.paymentMethods.map((m) => m.id)])],
     [expected, db.lists.paymentMethods],
@@ -356,14 +360,13 @@ function CloseDialog({
   const { data: doctorsDue = [] } = useQuery({
     queryKey: ["doctor-dues", isoDate(new Date())],
     queryFn: () => getDoctorDues({ data: { date: isoDate(new Date()) } }),
-    enabled: !!shift && db.doctors.length > 0,
+    enabled: !!shift && db.doctors.length > 0 && !!me && can(me, "doctors", "view"),
   });
   useEffect(() => {
     if (!shift) return;
     setCounted(Object.fromEntries(Object.entries(expected).map(([m, v]) => [m, String(v)])));
     setNote("");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shift]);
+  }, [shift, expected]);
   if (!shift) return null;
   const nums = Object.fromEntries(Object.entries(counted).map(([k, v]) => [k, Number(v) || 0]));
   const diffs = shiftDifferences(expected, nums);

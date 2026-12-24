@@ -28,10 +28,15 @@ function readAllChunks(): Record<string, unknown> {
   return out;
 }
 
+/** The document as stored right now (used inside a transaction when the cache must not be trusted). */
+export function readChunksDocument(): HospitalDB {
+  return normalizeDB(joinChunks(readAllChunks()) as Partial<HospitalDB>);
+}
+
 export async function readState(): Promise<{ version: number; db: HospitalDB }> {
   const version = currentVersion();
   if (cache && cache.version === version) return cache;
-  cache = { version, db: normalizeDB(joinChunks(readAllChunks()) as Partial<HospitalDB>) };
+  cache = { version, db: readChunksDocument() };
   const { moneyProjectionReady, rebuildMoneyProjection } =
     await import("./money-projection.server");
   if (!moneyProjectionReady()) {

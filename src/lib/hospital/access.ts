@@ -10,3 +10,14 @@ export async function requireLevel(
   if (!can(context.me, section, level)) throw new Error("ليست لديك صلاحية لهذه العملية.");
   return context.me;
 }
+
+/** For screens reachable from more than one section (a page listing two menu entries). */
+export async function requireAnyLevel(
+  context: { me: Me },
+  sections: Section[],
+  level: PermLevel,
+): Promise<Me> {
+  if (!sections.some((s) => can(context.me, s, level)))
+    throw new Error("ليست لديك صلاحية لهذه العملية.");
+  return context.me;
+}

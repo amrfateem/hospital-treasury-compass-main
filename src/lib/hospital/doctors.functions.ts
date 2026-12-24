@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAuth } from "@/lib/hospital/auth-middleware";
+import { requireLevel } from "@/lib/hospital/access";
 import { board } from "@/lib/hospital/board.server";
 import { int, money } from "./format";
 
@@ -57,6 +58,7 @@ export const getDoctorDues = createServerFn({ method: "POST" })
     z.object({ period, query: z.string().max(100), logQuery: z.string().max(100) }).parse(d),
   )
   .handler(async ({ data, context }) => {
+    await requireLevel(context, "doctors", "view");
     const [{ doctorDues, doctorAccount, doctorStatement }, { matches }, { findDepartment }] =
       await Promise.all([import("./finance"), import("./search"), import("./constants")]);
     const { db, version } = await board(context.me);
@@ -154,6 +156,7 @@ export const getDoctorDay = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) => z.object({ day: period }).parse(d))
   .handler(async ({ data, context }) => {
+    await requireLevel(context, "doctors", "view");
     const { doctorDay } = await import("./finance");
     const { db } = await board(context.me);
     const invoices = await nets(db);
@@ -171,6 +174,7 @@ export const getDoctorAccount = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) => z.object({ id: z.string().max(60), period }).parse(d))
   .handler(async ({ data, context }) => {
+    await requireLevel(context, "doctors", "view");
     const { doctorAccount, doctorDues } = await import("./finance");
     const { db } = await board(context.me);
     const doctor = db.doctors.find((d) => d.id === data.id);
@@ -187,6 +191,7 @@ export const getDoctorStatement = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) => z.object({ id: z.string().max(60), period }).parse(d))
   .handler(async ({ data, context }) => {
+    await requireLevel(context, "doctors", "view");
     const { doctorStatement, doctorDues, doctorAccount } = await import("./finance");
     const { db } = await board(context.me);
     const doctor = db.doctors.find((d) => d.id === data.id);

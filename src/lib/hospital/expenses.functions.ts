@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAuth } from "@/lib/hospital/auth-middleware";
+import { requireLevel } from "@/lib/hospital/access";
 import { board } from "@/lib/hospital/board.server";
 
 const filters = z.object({
@@ -25,6 +26,7 @@ export const getExpenses = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) => filters.parse(d))
   .handler(async ({ data, context }) => {
+    await requireLevel(context, "expenses", "view");
     const { expensesLedger } = await import("./expenses.server");
     const { db, version } = await board(context.me);
     const key = `${context.me.id}|${version}|${data.period}|${data.dept}|${data.cat}|${data.box}|${data.query}`;

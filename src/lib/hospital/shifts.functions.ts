@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAuth } from "@/lib/hospital/auth-middleware";
+import { requireLevel } from "@/lib/hospital/access";
 import { board } from "@/lib/hospital/board.server";
 
 /** What each open drawer should hold per payment method (the server has the movements). */
@@ -10,6 +11,7 @@ export const getShiftExpected = createServerFn({ method: "POST" })
     z.object({ shiftIds: z.array(z.string().max(60)).max(100) }).parse(d),
   )
   .handler(async ({ data, context }) => {
+    await requireLevel(context, "shifts", "view");
     const { shiftExpected } = await import("./finance");
     const { db } = await board(context.me);
     const out: Record<string, Record<string, number>> = {};
@@ -25,6 +27,7 @@ export const getDoctorDues = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) => z.object({ date: z.string().max(10) }).parse(d))
   .handler(async ({ data, context }) => {
+    await requireLevel(context, "doctors", "view");
     const [{ doctorDay }, { netOfRefunds }] = await Promise.all([
       import("./finance"),
       import("./refunds"),

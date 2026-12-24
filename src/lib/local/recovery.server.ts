@@ -17,6 +17,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { backupDestinations, dataDir, dbFile, filesDir, mirrorFiles } from "./paths.server";
+import { installId } from "./install.server";
 
 export interface RecoveryEvent {
   at: string;
@@ -52,25 +53,44 @@ export function isHealthyDatabase(path: string): boolean {
   }
 }
 
+/** True when a snapshot's sidecar names a different installation. Unknown (old) snapshots are ours. */
+export function snapshotBelongsToOther(
+  dbName: string,
+  dir: string,
+  ours: string = installId(),
+): boolean {
+  try {
+    const meta = JSON.parse(readFileSync(join(dir, dbName.replace(/\.db$/, ".json")), "utf8")) as {
+      install?: string;
+    };
+    return !!meta.install && meta.install !== ours;
+  } catch {
+    return false;
+  }
+}
+
 /** Backup snapshots in the given folders, newest first. */
 export function listSnapshots(
   dirs: string[],
 ): { path: string; dir: string; mtime: number; size: number }[] {
   const out: { path: string; dir: string; mtime: number; size: number }[] = [];
+  const ours = installId();
   for (const dir of dirs) {
-    const db = join(dir, "db");
-    if (!existsSync(db)) continue;
+    const dbDir = join(dir, "db");
+    if (!existsSync(dbDir)) continue;
     let names: string[] = [];
     try {
-      names = readdirSync(db);
+      names = readdirSync(dbDir);
     } catch {
       continue;
     }
     for (const n of names) {
       if (!/^hospital-\d{4}-\d{2}-\d{2}.*\.db$/.test(n)) continue;
+      // A shared folder may hold another installation's snapshots; recovery must never install them.
+      if (snapshotBelongsToOther(n, dbDir, ours)) continue;
       try {
-        const st = statSync(join(db, n));
-        out.push({ path: join(db, n), dir, mtime: st.mtimeMs, size: st.size });
+        const st = statSync(join(dbDir, n));
+        out.push({ path: join(dbDir, n), dir, mtime: st.mtimeMs, size: st.size });
       } catch {
         /* unreadable */
       }

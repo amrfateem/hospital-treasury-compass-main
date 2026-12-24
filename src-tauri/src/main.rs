@@ -42,6 +42,35 @@ fn app_dir() -> PathBuf {
         .unwrap_or_else(|| env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
 }
 
+/// Data folder used by both the tray window and the Windows service. Installed copies keep the
+/// database in ProgramData (writable by the service and granted to users by the installer).
+fn data_dir_for(dir: &Path) -> PathBuf {
+    if let Ok(custom) = env::var("ALRAHMA_DATA_DIR") {
+        if !custom.trim().is_empty() {
+            return PathBuf::from(custom);
+        }
+    }
+    if dir.join("server").exists() {
+        if let Ok(program_data) = env::var("PROGRAMDATA") {
+            if !program_data.trim().is_empty() {
+                return PathBuf::from(program_data)
+                    .join("AlRahmaHospital")
+                    .join("data");
+            }
+        }
+    }
+    dir.join("data")
+}
+
+/// Port chosen by `server/tls-entry.mjs` (443 normally, or the first free fallback port).
+fn server_port(dir: &Path) -> Option<u16> {
+    let raw = std::fs::read_to_string(data_dir_for(dir).join("server-port.json")).ok()?;
+    let v: serde_json::Value = serde_json::from_str(&raw).ok()?;
+    v.get("port")
+        .and_then(|p| p.as_u64())
+        .and_then(|p| u16::try_from(p).ok())
+}
+
 fn backup_dir() -> PathBuf {
     if let Ok(p) = env::var("ALRAHMA_BACKUP_DIR") {
         if !p.trim().is_empty() {
@@ -95,9 +124,14 @@ fn spawn_server(dir: &Path, log_path: &Path) -> Option<Child> {
         }
     };
     let entry = server_entry(dir);
-    let data = dir.join("data");
+    let data = data_dir_for(dir);
+    let _ = std::fs::remove_file(data.join("server-port.json"));
     let browser = data.join("browser");
     let _ = create_dir_all(&browser);
+    // Backups folder is the sibling of data; refreshing an installed copy never deletes it.
+    if let Some(root) = data.parent() {
+        let _ = create_dir_all(root.join("Backups"));
+    }
     // The log file is the server's stdout; without its folder the whole spawn silently failed and
     // a fresh install showed an empty window ("nothing loads").
     if let Some(parent) = log_path.parent() {
@@ -208,7 +242,7 @@ fn unique_path(dir: &Path, name: &str) -> PathBuf {
 }
 
 fn log_line(file: &str, text: &str) {
-    let dir = app_dir().join("data").join("logs");
+    let dir = data_dir_for(&app_dir()).join("logs");
     let _ = create_dir_all(&dir);
     if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(dir.join(file)) {
         let _ = writeln!(f, "[{}] {}", chrono_like(), text);
@@ -489,7 +523,7 @@ fn create_main_window(
             }
         });
     if server_mode {
-        builder = builder.data_directory(dir.join("data").join("browser"));
+        builder = builder.data_directory(data_dir_for(dir).join("browser"));
     }
     builder = builder.on_permission_request(|_, kind| match kind {
         PermissionKind::AutomaticDownloads
@@ -587,7 +621,7 @@ fn main() {
         .and_then(|v| v.get("url").and_then(|u| u.as_str()).map(str::to_string));
     let server_mode = client_url.is_none();
 
-    let log_dir = dir.join("data").join("logs");
+    let log_dir = data_dir_for(&dir).join("logs");
     let _ = create_dir_all(&log_dir);
     let log_path = log_dir.join("app.log");
 
@@ -635,15 +669,11 @@ fn main() {
     let app = builder
         .setup(move |app| {
             let mut child = None;
-            let tls = has_tls(&dir);
-            let port: u16 = if tls { 443 } else { 80 };
-            if server_mode {
-                // A Windows service may already be serving; never start a second server.
-                let service_running = TcpStream::connect(("127.0.0.1", port)).is_ok();
-                if !service_running {
-                    if let Some(c) = spawn_server(&dir, &log_path) {
-                        child = Some(c);
-                    }
+            if server_mode && !dir.join("AlRahmaService.xml").exists() {
+                // Installed copies run the Windows service (its tls-entry picks a free port and
+                // writes server-port.json); only a portable/dev copy spawns its own server.
+                if let Some(c) = spawn_server(&dir, &log_path) {
+                    child = Some(c);
                 }
             }
 
@@ -673,8 +703,9 @@ p{margin:0;color:#a7c7c3;font-size:14px}
             if show_on_load {
                 // A static file, not a blank page filled by script: writing the page with eval
                 // raced the load of about:blank and left a plain white window.
-                let splash_path = dir.join("data").join("splash.html");
-                let _ = create_dir_all(dir.join("data"));
+                let data_root = data_dir_for(&dir);
+                let splash_path = data_root.join("splash.html");
+                let _ = create_dir_all(&data_root);
                 let _ = std::fs::write(&splash_path, splash);
                 let splash_url = tauri::Url::from_file_path(&splash_path)
                     .unwrap_or_else(|_| "about:blank".parse().expect("about:blank"));
@@ -713,40 +744,65 @@ p{margin:0;color:#a7c7c3;font-size:14px}
                 }
             }
 
-            let target: tauri::Url = match &client_url {
-                Some(u) => u.parse()?,
-                None => (if tls { "https://127.0.0.1/" } else { "http://127.0.0.1/" }).parse()?,
-            };
-            if show_on_load && server_mode {
-                // Loading https before the server listens ended in a permanent SSL error page, and
-                // the splash must not hide a window that never comes. Wait for the port, then open.
+            if let Some(u) = &client_url {
+                let target: tauri::Url = u.parse()?;
+                create_main_window(app.handle(), target, false, &dir)?;
+            } else {
+                // Wait for our server's port (service or spawned node both write server-port.json),
+                // then open the window on that port. Never trust a different app listening on 443.
                 let app_wait = app.handle().clone();
                 let dir_wait = dir.clone();
-                let url_wait = target.clone();
                 std::thread::spawn(move || {
                     let mut waited = 0u32;
-                    // Only the port this build actually serves: the plain-80 redirector from
-                    // tls-entry answers at once, so accepting it opened the window before https
-                    // existed and the page showed a connection error.
-                    while TcpStream::connect(("127.0.0.1", port)).is_err() {
+                    let mut chosen: Option<u16> = None;
+                    let port_file_mode = dir_wait.join("server").join("tls-entry.mjs").exists();
+                    loop {
+                        if !port_file_mode {
+                            let p = if has_tls(&dir_wait) { 443 } else { 80 };
+                            if TcpStream::connect(("127.0.0.1", p)).is_ok() {
+                                chosen = Some(p);
+                                break;
+                            }
+                        } else if let Some(p) = server_port(&dir_wait) {
+                            if TcpStream::connect(("127.0.0.1", p)).is_ok() {
+                                chosen = Some(p);
+                                break;
+                            }
+                        }
                         waited += 1;
                         if waited >= 240 {
-                            log_line("boot.log", "server not answering after 2 min — opening anyway (F5 reloads)");
+                            log_line(
+                                "boot.log",
+                                "server not answering after 2 min — opening anyway (F5 reloads)",
+                            );
                             break;
                         }
                         std::thread::sleep(Duration::from_millis(500));
                     }
-                    log_line("boot.log", &format!("opening the app window after {}s", waited / 2));
+                    let secure = has_tls(&dir_wait);
+                    let default_port = if secure { 443 } else { 80 };
+                    let p = chosen.unwrap_or_else(|| server_port(&dir_wait).unwrap_or(default_port));
+                    let scheme = if secure { "https" } else { "http" };
+                    let url_text = if p == default_port {
+                        format!("{scheme}://127.0.0.1/")
+                    } else {
+                        format!("{scheme}://127.0.0.1:{p}/")
+                    };
+                    log_line(
+                        "boot.log",
+                        &format!("opening the app window after {}s on port {p}", waited / 2),
+                    );
+                    let url: tauri::Url = url_text
+                        .parse()
+                        .unwrap_or_else(|_| "https://127.0.0.1/".parse().expect("url"));
                     let app_open = app_wait.clone();
                     let dir_open = dir_wait.clone();
                     let _ = app_wait.run_on_main_thread(move || {
-                        if let Err(e) = create_main_window(&app_open, url_wait, true, &dir_open) {
+                        if let Err(e) = create_main_window(&app_open, url, true, &dir_open) {
                             log_line("boot.log", &format!("window failed: {e}"));
                         }
                     });
                 });
-            } else {
-                create_main_window(app.handle(), target.clone(), server_mode, &dir)?;
             }
 
             if server_mode {
@@ -757,11 +813,10 @@ p{margin:0;color:#a7c7c3;font-size:14px}
 
             let open = MenuItem::with_id(app, "open", "فتح النظام", true, None::<&str>)?;
             let backups = MenuItem::with_id(app, "backups", "مجلد النسخ الاحتياطي", true, None::<&str>)?;
-            let updates = MenuItem::with_id(app, "updates", "مجلد التحديثات", true, None::<&str>)?;
             let exports = MenuItem::with_id(app, "exports", "مجلد التصدير", true, None::<&str>)?;
             let autostart = MenuItem::with_id(app, "autostart", "بدء التشغيل مع ويندوز", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "إغلاق", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open, &backups, &updates, &exports, &autostart, &quit])?;
+            let menu = Menu::with_items(app, &[&open, &backups, &exports, &autostart, &quit])?;
 
             let mut tray = TrayIconBuilder::new()
                 .tooltip("مستشفى الرحمة التخصصي")
@@ -780,11 +835,6 @@ p{margin:0;color:#a7c7c3;font-size:14px}
                     }
                     "backups" => {
                         let _ = Command::new("explorer").arg(backup_dir()).spawn();
-                    }
-                    "updates" => {
-                        let dir = app_dir().join("Updates");
-                        let _ = create_dir_all(&dir);
-                        let _ = Command::new("explorer").arg(dir).spawn();
                     }
                     "exports" => {
                         let dir = exports_dir(app);

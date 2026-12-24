@@ -47,16 +47,20 @@ export function collectSql(range: ClearRange): SqlRows {
     inside(p["created_at"]),
   );
   const patientIds = new Set(patients.map((p) => String(p["id"])));
+  // Dependent rows leave by ON DELETE CASCADE with their patient, even when dated outside the
+  // range; include them so the preview, the summary and the removed file agree with the result.
+  const ofDeletedPatient = (row: Record<string, unknown>) =>
+    patientIds.has(String(row["patient_id"]));
   return {
     patients,
-    medical_visits: (all("SELECT * FROM medical_visits") as Record<string, unknown>[]).filter((v) =>
-      inside(v["visit_date"]),
+    medical_visits: (all("SELECT * FROM medical_visits") as Record<string, unknown>[]).filter(
+      (v) => inside(v["visit_date"]) || ofDeletedPatient(v),
     ),
-    lab_orders: (all("SELECT * FROM lab_orders") as Record<string, unknown>[]).filter((l) =>
-      inside(l["ordered_at"]),
+    lab_orders: (all("SELECT * FROM lab_orders") as Record<string, unknown>[]).filter(
+      (l) => inside(l["ordered_at"]) || ofDeletedPatient(l),
     ),
-    appointments: (all("SELECT * FROM appointments") as Record<string, unknown>[]).filter((a) =>
-      inside(a["starts_at"]),
+    appointments: (all("SELECT * FROM appointments") as Record<string, unknown>[]).filter(
+      (a) => inside(a["starts_at"]) || ofDeletedPatient(a),
     ),
     stored_files: (all("SELECT * FROM stored_files") as Record<string, unknown>[]).filter(
       (f) =>

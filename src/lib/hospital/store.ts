@@ -46,7 +46,7 @@ import {
   type BankStatementInput,
 } from "./ops";
 import { applyHospitalOp, type Me } from "./sync.functions";
-import { getHospitalChanges, getHospitalState } from "./state-client";
+import { getHospitalChanges, getHospitalState, SessionExpiredError } from "./state-client";
 import { applyChunks } from "./chunks";
 import {
   clearCache,
@@ -231,6 +231,12 @@ export function loadHospital(): Promise<void> {
       await resumeOutbox();
     } catch (e) {
       console.error(e);
+      if (e instanceof SessionExpiredError) {
+        clearHospital();
+        if (typeof window !== "undefined" && window.location.pathname !== "/auth")
+          window.location.assign("/auth");
+        return;
+      }
       if (state.status !== "ready") set({ status: "error" });
     } finally {
       loading = null;
@@ -276,6 +282,12 @@ export function syncChanges(): Promise<void> {
       set({ db, version: res.version, test: res.test });
     } catch (e) {
       console.error(e);
+      if (e instanceof SessionExpiredError) {
+        clearHospital();
+        if (typeof window !== "undefined" && window.location.pathname !== "/auth")
+          window.location.assign("/auth");
+        return;
+      }
       await loadHospital();
     } finally {
       catchingUp = null;
@@ -494,7 +506,7 @@ function flush(): Promise<void> {
             version: res.version,
             data: "data" in res ? res.data : undefined,
           });
-          state = { ...state, version: res.version };
+          set({ version: res.version });
         }
       } else {
         settle(e.key, {
@@ -574,20 +586,29 @@ async function resumeOutbox() {
   if (!fresh.length) return;
   let db = state.db;
   const known = new Set(db.auditLog.map((x) => x.id));
+  const toSend: OutboxEntry[] = [];
   for (const e of fresh) {
     lastNow = Math.max(lastNow, e.now);
-    if (known.has(opAuditId(e))) continue; // already in the server copy
-    if (MONEY_OPS.has(e.op as OpName)) continue; // the server applies it; this device only sends it
-    try {
-      db = runOp(db, e.op as OpName, e.args as never, { now: e.now, today: e.today, actor: me });
-    } catch {
-      /* the server will report the reason when it is resent */
+    if (known.has(opAuditId(e))) {
+      // The server already saved it before the page closed: drop it from the durable outbox too.
+      persisted.delete(e.key);
+      await deleteOutbox(e.key);
+      continue;
     }
+    if (!MONEY_OPS.has(e.op as OpName)) {
+      try {
+        db = runOp(db, e.op as OpName, e.args as never, { now: e.now, today: e.today, actor: me });
+      } catch {
+        /* the server will report the reason when it is resent */
+      }
+    }
+    toSend.push(e);
   }
+  if (!toSend.length) return;
   set({ db });
-  outbox.push(...fresh);
+  outbox.push(...toSend);
   pending = outbox.length;
-  toast.info(`جارٍ إرسال ${fresh.length} عملية محفوظة على هذا الجهاز ولم تصل للسيرفر بعد.`);
+  toast.info(`جارٍ إرسال ${toSend.length} عملية محفوظة على هذا الجهاز ولم تصل للسيرفر بعد.`);
   setSync("saving");
   void flush();
 }
@@ -616,13 +637,19 @@ if (typeof window !== "undefined") {
 const MONEY_OPS: ReadonlySet<OpName> = new Set<OpName>([
   "addAdmissionDeposit",
   "addBankAdjustment",
+  "addTransfer",
+  "autoMatchBankStatement",
+  "closeCashDay",
+  "closeFiscalYear",
   "closeShift",
   "collectCredit",
   "deleteAdmission",
   "deleteAdmissionDeposit",
   "deleteAdvance",
   "deleteCashbox",
+  "deleteCreditAccount",
   "deleteCreditCollection",
+  "deleteDepartment",
   "deleteDoctor",
   "deleteDoctorPayout",
   "deleteOwnerFunding",
@@ -631,6 +658,7 @@ const MONEY_OPS: ReadonlySet<OpName> = new Set<OpName>([
   "deleteSupplierPayment",
   "dischargeAdmission",
   "fundCashbox",
+  "importBankStatement",
   "logInvoiceExport",
   "payAdvance",
   "payDoctor",
@@ -639,6 +667,7 @@ const MONEY_OPS: ReadonlySet<OpName> = new Set<OpName>([
   "payRefund",
   "receivePurchaseOrder",
   "reopenAdmission",
+  "requestPatientDelete",
   "requestRefund",
   "reviewTransaction",
   "saveSupplierInvoice",

@@ -17,6 +17,7 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
  */
 const nitroBoot = {
   preset: "node-server",
+  output: { dir: "build/web" },
   plugins: [fileURLToPath(new URL("./src/nitro/runtime.ts", import.meta.url))],
 };
 
@@ -28,6 +29,7 @@ export default defineConfig({
       watch: {
         ignored: [
           "**/src-tauri/**",
+          "**/build/**",
           "**/release/**",
           "**/portable/**",
           "**/.data*/**",

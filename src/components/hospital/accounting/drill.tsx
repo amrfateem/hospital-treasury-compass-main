@@ -35,10 +35,7 @@ import { cn } from "@/lib/utils";
 /** The chart of accounts and its display names (small document only). */
 export function useAccounts() {
   const db = useHospitalDB();
-  const accounts = useMemo(
-    () => chartOfAccounts(db),
-    [db.cashboxes, db.lists, db.creditAccounts, db.customAccounts],
-  ); // eslint-disable-line react-hooks/exhaustive-deps
+  const accounts = useMemo(() => chartOfAccounts(db), [db]);
   return { accounts, name: (code: string) => accountName(accounts, code) };
 }
 

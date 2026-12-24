@@ -340,7 +340,18 @@ export async function withPrintDocument<T>(
   setPrintDocumentOpen(true);
   try {
     // Let React mount the document and the browser lay it out before html2canvas measures it.
-    for (let i = 0; i < 60 && !isReady(); i++) await new Promise((r) => requestAnimationFrame(r));
+    // rAF pauses in a minimized/hidden window, so a timer wakes each wait as well.
+    for (let i = 0; i < 60 && !isReady(); i++)
+      await new Promise<void>((resolve) => {
+        let done = false;
+        const finish = () => {
+          if (done) return;
+          done = true;
+          resolve();
+        };
+        requestAnimationFrame(finish);
+        setTimeout(finish, 16);
+      });
     return await capture();
   } finally {
     setPrintDocumentOpen(false);

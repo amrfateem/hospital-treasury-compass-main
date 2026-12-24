@@ -26,11 +26,16 @@ const arg = (name) => {
 };
 const has = (name) => process.argv.includes(`--${name}`);
 
-const dataDir = process.env.ALRAHMA_DATA_DIR || resolve("data");
+const programData = process.env.PROGRAMDATA || "C:\\ProgramData";
+const dataDir =
+  process.env.ALRAHMA_DATA_DIR ||
+  (existsSync(join(programData, "AlRahmaHospital"))
+    ? join(programData, "AlRahmaHospital", "data")
+    : resolve("data"));
 const dbFile = join(dataDir, "hospital.db");
 
 function backupRoots() {
-  const roots = [resolve("Backups")];
+  const roots = [resolve("Backups"), join(programData, "AlRahmaHospital", "Backups")];
   if (process.env.ALRAHMA_BACKUP_DIR) roots.push(resolve(process.env.ALRAHMA_BACKUP_DIR));
   const shared = join(
     process.env.PUBLIC || "C:\\Users\\Public",

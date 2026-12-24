@@ -476,7 +476,7 @@ function NavList({
                           to={item.to}
                           onClick={onNavigate}
                           className={cn(
-                            "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
+                            "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar",
                             !single && "ps-5",
                             active
                               ? "nav-active font-semibold text-sidebar-accent-foreground"
@@ -800,19 +800,6 @@ function ApprovalAlert({ onOpen }: { onOpen: () => void }) {
     </button>
   );
 }
-
-/** Pages that read only the small document or SQL tables, so they open while receipts still load. */
-const NO_MONEY_PREFIXES = [
-  "/patients",
-  "/staff",
-  "/settings",
-  "/devices",
-  "/appointments",
-  "/services",
-  "/permissions",
-];
-const needsMoney = (path: string) =>
-  !NO_MONEY_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`));
 
 export function AppShell({ children, onSignOut }: { children: ReactNode; onSignOut: () => void }) {
   const [open, setOpen] = useState(false);

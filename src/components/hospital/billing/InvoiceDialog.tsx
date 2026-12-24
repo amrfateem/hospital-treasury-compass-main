@@ -379,9 +379,10 @@ export function InvoiceDialog({
       }),
     [lists.services, department, clinicDept, desk.stay],
   );
-  const sectionServices: CatalogEntry[] = desk.pharmacy
-    ? [...pharmacyItems, ...deskServices]
-    : deskServices;
+  const sectionServices = useMemo<CatalogEntry[]>(
+    () => (desk.pharmacy ? [...pharmacyItems, ...deskServices] : deskServices),
+    [desk.pharmacy, pharmacyItems, deskServices],
+  );
   const catalogFor = (it: ItemDraft) =>
     findDeskService(it.description, sectionServices, sharedServices) as CatalogEntry | undefined;
   /** The line is an intervention that earns the requesting / performing doctor a share. */

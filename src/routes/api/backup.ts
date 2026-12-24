@@ -43,8 +43,8 @@ export const Route = createFileRoute("/api/backup")({
             { ok: false, error: "النسخة غير مفعّلة — أدخل رقم التفعيل من شاشة البرنامج." },
             { status: 403 },
           );
-        const origin = request.headers.get("origin");
-        if (origin && origin !== new URL(request.url).origin)
+        const { originAllowed } = await import("@/lib/hospital/origin");
+        if (!originAllowed(request.headers.get("origin"), request.headers.get("host")))
           return new Response("Forbidden", { status: 403 });
         let parsed: Record<string, unknown>;
         try {

@@ -16,21 +16,31 @@ const attempts = new Map<string, Attempt>();
 const MAX_ATTEMPTS = 8;
 const LOCK_MS = 5 * 60 * 1000;
 
-function checkThrottle(username: string) {
+function lockedSeconds(username: string) {
   const a = attempts.get(username);
-  if (!a) return;
-  if (a.until > Date.now()) {
-    const seconds = Math.ceil((a.until - Date.now()) / 1000);
-    throw new Error(`محاولات كثيرة — انتظر ${seconds} ثانية ثم حاول مرة أخرى.`);
-  }
-  attempts.delete(username);
+  if (!a) return 0;
+  if (a.until > Date.now()) return Math.ceil((a.until - Date.now()) / 1000);
+  if (a.until) attempts.delete(username);
+  return 0;
 }
 
 function noteFailure(username: string) {
+  const now = Date.now();
+  for (const [key, a] of attempts) if (a.until && a.until <= now) attempts.delete(key);
+  if (attempts.size > 500) {
+    // Bound memory if someone sprays random usernames: keep the newest entries.
+    const excess = attempts.size - 500;
+    let i = 0;
+    for (const key of attempts.keys()) {
+      if (i++ >= excess) break;
+      attempts.delete(key);
+    }
+  }
   const a = attempts.get(username);
+  if (a && a.until > now) return;
   const next = { count: (a?.count ?? 0) + 1, until: 0 };
   if (next.count >= MAX_ATTEMPTS) {
-    next.until = Date.now() + LOCK_MS;
+    next.until = now + LOCK_MS;
     next.count = 0;
   }
   attempts.set(username, next);
@@ -71,10 +81,14 @@ export const signIn = createServerFn({ method: "POST" })
       loadMe,
       verifyPassword,
     } = await import("./auth.server");
-    checkThrottle(data.username);
     const profile = findProfileByUsername(data.username);
-    if (!profile || !profile.active || !verifyPassword(data.password, profile.password_hash)) {
+    const valid =
+      !!profile && !!profile.active && verifyPassword(data.password, profile.password_hash);
+    if (!valid) {
+      // A throttled username still accepts the right password, so nobody can lock the owner out.
+      const seconds = lockedSeconds(data.username);
       noteFailure(data.username);
+      if (seconds > 0) throw new Error(`محاولات كثيرة — انتظر ${seconds} ثانية ثم حاول مرة أخرى.`);
       throw new Error("اسم المستخدم أو كلمة المرور غير صحيحة، أو الحساب موقوف.");
     }
     attempts.delete(data.username);

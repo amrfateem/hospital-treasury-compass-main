@@ -6,10 +6,16 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAuth } from "@/lib/hospital/auth-middleware";
 
-const input = z.object({
-  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-});
+const day = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((s) => {
+    const d = new Date(`${s}T00:00:00Z`);
+    return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+  });
+const input = z
+  .object({ from: day, to: day })
+  .refine((r) => r.from <= r.to, { message: "تاريخ البداية بعد تاريخ النهاية." });
 
 function ownerOnly(role: string) {
   if (role !== "admin") throw new Error("حذف فترة متاح للمالك / مدير النظام فقط.");

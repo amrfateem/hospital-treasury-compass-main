@@ -1,7 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "AlRahmaHospital",
-  "version": "0.3.0",
+  "mainBinaryName": "AlRahmaHospital",
+  "version": "0.3.2",
   "identifier": "eg.alrahma.hospital",
   "build": {
     "frontendDist": "placeholder"
@@ -19,7 +20,13 @@
     "windows": {
       "webviewInstallMode": {
         "type": "skip"
+      },
+      "nsis": {
+        "installMode": "perMachine",
+        "languages": ["English", "Arabic"],
+        "installerHooks": "nsis/hooks.nsh"
       }
     }
   }
 }
+

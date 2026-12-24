@@ -17,7 +17,7 @@ export async function initRuntime() {
   const g = globalThis as RuntimeFlag;
   if (g.__alrahmaRuntimeStarted) return;
   g.__alrahmaRuntimeStarted = true;
-  const { dataDir, db } = await import("./db.server");
+  const { closeDb, dataDir, db } = await import("./db.server");
   mkdirSync(join(dataDir(), "logs"), { recursive: true });
   mkdirSync(join(dataDir(), "files"), { recursive: true });
   db();
@@ -56,11 +56,23 @@ export async function initRuntime() {
   setTimeout(() => void checkMoney(), 10 * 60_000);
   setInterval(() => void checkMoney(), 24 * 60 * 60_000);
 
+  let shuttingDown = false;
   const shutdown = () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
     stopMdns?.();
     stopMdns = null;
+    try {
+      closeDb();
+    } catch (e) {
+      console.error("[alrahma] database close failed", e);
+    }
   };
-  process.once("SIGINT", shutdown);
-  process.once("SIGTERM", shutdown);
+  const stop = () => {
+    shutdown();
+    process.exit(0);
+  };
+  process.once("SIGINT", stop);
+  process.once("SIGTERM", stop);
   process.once("exit", shutdown);
 }

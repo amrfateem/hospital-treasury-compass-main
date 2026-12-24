@@ -66,7 +66,11 @@ export function confirmUpload(
   },
 ) {
   requireLevel({ me }, SECTION[data.ownerKind], "add");
-  if (!data.path.startsWith(`${data.ownerKind}/${data.ownerId}/`))
+  if (!OWNER_ID.test(data.ownerId)) throw new Error("مسار ملف غير صحيح.");
+  if (
+    !/^(employee|patient)\/[A-Za-z0-9_-]{1,64}\/[A-Za-z0-9_-]+$/.test(data.path) ||
+    !data.path.startsWith(`${data.ownerKind}/${data.ownerId}/`)
+  )
     throw new Error("مسار ملف غير صحيح.");
   const full = safeFilePath(data.path);
   if (!existsSync(full) || statSync(full).size < 1) throw new Error("لم يكتمل رفع الملف.");
@@ -86,6 +90,8 @@ export function confirmUpload(
           data.kind,
         )
     : [];
+  // A replace deletes the old row and file, so it needs edit level; add level is for new uploads only.
+  if (data.replace && old.length) requireLevel({ me }, SECTION[data.ownerKind], "edit");
   const id = randomUUID();
   // Replace the row set in one transaction: a crash mid-replace must not leave the contract's
   // old row deleted with the new one missing.
@@ -158,10 +164,10 @@ export function remove(me: Me, id: string) {
   );
   if (!row) return;
   requireLevel({ me }, SECTION[row.owner_kind], "edit");
+  run("DELETE FROM stored_files WHERE id = ?", id);
   try {
     unlinkSync(safeFilePath(row.path));
   } catch {
     /* missing */
   }
-  run("DELETE FROM stored_files WHERE id = ?", id);
 }

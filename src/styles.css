@@ -733,12 +733,17 @@
   font-size: 0.8rem;
   font-weight: 600;
   color: color-mix(in oklab, var(--color-sidebar-foreground) 80%, transparent);
+  cursor: pointer;
   transition:
     background-color 150ms,
     color 150ms;
   &:hover {
     background-color: color-mix(in oklab, var(--color-sidebar-accent) 55%, transparent);
     color: var(--color-sidebar-accent-foreground);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--color-sidebar-ring);
+    outline-offset: 2px;
   }
 }
 @utility nav-group-current {
@@ -754,7 +759,8 @@
   background-color: color-mix(in oklab, var(--color-sidebar-accent) 55%, transparent);
   border: 1px solid var(--color-sidebar-border);
   &:focus-within {
-    border-color: color-mix(in oklab, var(--color-sidebar-primary) 60%, transparent);
+    border-color: var(--color-sidebar-ring);
+    box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-sidebar-ring) 45%, transparent);
   }
 }
 @utility nav-badge {
@@ -766,4 +772,16 @@
   font-weight: 700;
   background-color: var(--color-sidebar-primary);
   color: var(--color-sidebar-primary-foreground);
+}
+
+/* Respect the OS reduced-motion setting for all decorative motion. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

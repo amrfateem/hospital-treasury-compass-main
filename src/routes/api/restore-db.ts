@@ -26,8 +26,8 @@ export const Route = createFileRoute("/api/restore-db")({
         const me = userForSession(token);
         if (!me) return new Response("Unauthorized", { status: 401 });
         if (me.role !== "admin") return new Response("Forbidden", { status: 403 });
-        const origin = request.headers.get("origin");
-        if (origin && origin !== new URL(request.url).origin)
+        const { originAllowed } = await import("@/lib/hospital/origin");
+        if (!originAllowed(request.headers.get("origin"), request.headers.get("host")))
           return new Response("Forbidden", { status: 403 });
 
         const [{ licenseStatus }, { dataDir, isTestMode }] = await Promise.all([
@@ -43,39 +43,34 @@ export const Route = createFileRoute("/api/restore-db")({
         if (!request.body) return new Response("Empty", { status: 400 });
 
         const upload = join(dataDir(), `restore-upload-${randomBytes(6).toString("hex")}`);
-        const out = await open(upload, "w");
-        let size = 0;
         try {
-          const reader = request.body.getReader();
-          for (;;) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            if (!value) continue;
-            size += value.byteLength;
-            if (size > MAX_BYTES) {
-              await out.close();
-              rmSync(upload, { force: true });
-              return new Response("Too large", { status: 413 });
+          const out = await open(upload, "w");
+          let size = 0;
+          try {
+            const reader = request.body.getReader();
+            for (;;) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              if (!value) continue;
+              size += value.byteLength;
+              if (size > MAX_BYTES) return new Response("Too large", { status: 413 });
+              await out.write(value);
             }
-            await out.write(value);
+          } finally {
+            await out.close().catch(() => undefined);
           }
-        } finally {
-          await out.close().catch(() => undefined);
-        }
-        if (size < 1000) {
-          rmSync(upload, { force: true });
-          return new Response("Empty", { status: 400 });
-        }
+          if (size < 1000) return new Response("Empty", { status: 400 });
 
-        try {
-          const { importDatabase } = await import("@/lib/local/sql-restore.server");
-          const summary = await importDatabase(upload, { token });
-          return Response.json({ ok: true, ...summary });
-        } catch (e) {
-          return Response.json(
-            { ok: false, error: e instanceof Error ? e.message : "تعذّرت الاستعادة." },
-            { status: 400 },
-          );
+          try {
+            const { importDatabase } = await import("@/lib/local/sql-restore.server");
+            const summary = await importDatabase(upload, { token });
+            return Response.json({ ok: true, ...summary });
+          } catch (e) {
+            return Response.json(
+              { ok: false, error: e instanceof Error ? e.message : "تعذّرت الاستعادة." },
+              { status: 400 },
+            );
+          }
         } finally {
           rmSync(upload, { force: true });
         }

@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAuth } from "@/lib/hospital/auth-middleware";
+import { requireAnyLevel, requireLevel } from "@/lib/hospital/access";
 import { board } from "@/lib/hospital/board.server";
 
 const filters = z.object({
@@ -16,6 +17,7 @@ export const getPaymentsReport = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) => filters.parse(d))
   .handler(async ({ data, context }) => {
+    await requireLevel(context, "reports", "view");
     const [{ paymentsReport }, { TX_SOURCE_LABELS }] = await Promise.all([
       import("@/lib/hospital/reports"),
       import("@/lib/hospital/model"),
@@ -54,6 +56,7 @@ export const getFinancialStatements = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
+    await requireLevel(context, "accounting", "view");
     const [
       { buildJournal, incomeStatement, balanceSheet, trialBalance, dailyCashFlow },
       { dbForBranch },
@@ -77,6 +80,7 @@ export const getCostCenters = createServerFn({ method: "POST" })
     z.object({ prefix: z.string().max(10), branch: z.string().max(60) }).parse(d),
   )
   .handler(async ({ data, context }) => {
+    await requireLevel(context, "costCenters", "view");
     const [{ costCenters, allocateSharedCosts }, { dbForBranch }] = await Promise.all([
       import("./finance"),
       import("./branches"),
@@ -110,6 +114,7 @@ export const getCostCenterLines = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
+    await requireLevel(context, "costCenters", "view");
     const [{ buildJournal, costCenterLines }, { dbForBranch }] = await Promise.all([
       import("./ledger"),
       import("./branches"),
@@ -128,6 +133,7 @@ export const getYearProfit = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) => z.object({ year: z.number().int().min(2000).max(2100) }).parse(d))
   .handler(async ({ data, context }) => {
+    await requireLevel(context, "reports", "view");
     const [{ buildJournal, typeOf }, { yearProfit }, { dbForBranch }] = await Promise.all([
       import("./ledger"),
       import("./profits"),
@@ -152,6 +158,7 @@ export const getRevenueReport = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
+    await requireLevel(context, "reports", "view");
     const [
       { revenueReport },
       { revenueExpenseReport },
@@ -186,6 +193,7 @@ export const getRevenueExpenses = createServerFn({ method: "POST" })
     z.object({ from: z.string().max(10), to: z.string().max(10) }).parse(d),
   )
   .handler(async ({ data, context }) => {
+    await requireAnyLevel(context, ["accounting", "expenses"], "view");
     const [
       { revenueExpenseReport },
       { buildJournal, chartOfAccounts, incomeStatement, dailyCashFlow },
@@ -217,6 +225,7 @@ export const getFiscalBudgetActuals = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) => z.object({ year: z.number().int().min(2000).max(2100) }).parse(d))
   .handler(async ({ data, context }) => {
+    await requireLevel(context, "costCenters", "view");
     const [{ buildJournal, typeOf, incomeStatement }, { yearProfit }, { dbForBranch }] =
       await Promise.all([import("./ledger"), import("./profits"), import("./branches")]);
     const { db } = await board(context.me);
@@ -240,6 +249,7 @@ export const getBudgetActuals = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
+    await requireLevel(context, "costCenters", "view");
     const [{ costCenters }, { dbForBranch }] = await Promise.all([
       import("./finance"),
       import("./branches"),
@@ -274,6 +284,7 @@ export const getBudgetActuals = createServerFn({ method: "POST" })
       z.object({ period: z.string().max(10), year: z.number().int().min(2000).max(2100) }).parse(d),
     )
     .handler(async ({ data, context }) => {
+      await requireLevel(context, "closing", "view");
       const [{ monthlyClosing, annualClosing }, { sortDepartments }] = await Promise.all([
         import("./finance"),
         import("./constants"),

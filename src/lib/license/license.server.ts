@@ -5,7 +5,7 @@
  */
 import { createHash, createHmac, randomUUID, sign, verify } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { dataDir } from "@/lib/local/paths.server";
 
@@ -63,9 +63,8 @@ function volumeSerial(): string {
   return volumeSerialCache;
 }
 
-function readDevice(): DeviceFile | null {
+function parseDeviceFile(raw: string): DeviceFile | null {
   try {
-    const raw = readFileSync(devicePath(), "utf8");
     const d = JSON.parse(raw) as DeviceFile;
     if (!d.id || !d.firstRunAt || !d.lastSeen) return null;
     return d;
@@ -74,9 +73,38 @@ function readDevice(): DeviceFile | null {
   }
 }
 
+function readDevice(): DeviceFile | null {
+  try {
+    return parseDeviceFile(readFileSync(devicePath(), "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+function signDevice(d: DeviceFile): boolean {
+  return d.sig === trialSig(d.id, d.firstRunAt);
+}
+
+/**
+ * A second copy of the device file next to the data folder: deleting only device.json must not
+ * hand out a fresh trial (a signed copy restores it). Both files gone still looks like a first run
+ * on an offline install — a server-verified licence is the only way past that.
+ */
+const anchorPath = () => join(dataDir(), "..", ".alrahma-device-anchor.json");
+
+function writeAnchor(d: DeviceFile) {
+  try {
+    mkdirSync(join(dataDir(), ".."), { recursive: true });
+    writeFileSync(anchorPath(), JSON.stringify(d));
+  } catch {
+    /* the data folder is the primary record */
+  }
+}
+
 function writeDevice(d: DeviceFile) {
   mkdirSync(dataDir(), { recursive: true });
   writeFileSync(devicePath(), JSON.stringify(d));
+  writeAnchor(d);
 }
 
 /** Creates the installation id on first run; a deleted or edited file does not reset the trial. */
@@ -84,13 +112,27 @@ function device(): DeviceFile | null {
   const now = new Date().toISOString();
   const existing = readDevice();
   if (existing) {
-    if (existing.sig !== trialSig(existing.id, existing.firstRunAt)) return null;
+    if (!signDevice(existing)) return null;
     // lastSeen moves forward slowly; it catches a clock moved back to revive a trial.
     if (Date.parse(now) - Date.parse(existing.lastSeen) > 60 * 60 * 1000) {
       writeDevice({ ...existing, lastSeen: now });
       return { ...existing, lastSeen: now };
     }
+    if (!existsSync(anchorPath())) writeAnchor(existing);
     return existing;
+  }
+  // device.json is missing or unreadable: restore from the signed anchor when there is one.
+  let anchorRaw: string | null = null;
+  try {
+    anchorRaw = readFileSync(anchorPath(), "utf8");
+  } catch {
+    anchorRaw = null;
+  }
+  if (anchorRaw !== null) {
+    const anchor = parseDeviceFile(anchorRaw);
+    if (!anchor || !signDevice(anchor)) return null;
+    writeDevice(anchor);
+    return anchor;
   }
   const fresh: DeviceFile = { id: randomUUID(), firstRunAt: now, lastSeen: now, sig: "" };
   fresh.sig = trialSig(fresh.id, fresh.firstRunAt);

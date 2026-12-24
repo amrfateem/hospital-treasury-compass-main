@@ -62,6 +62,7 @@ import { Route as ApiHospitalStateRouteImport } from './routes/api/hospital-stat
 import { Route as ApiLegacyImportRouteImport } from './routes/api/legacy-import'
 import { Route as ApiPingRouteImport } from './routes/api/ping'
 import { Route as ApiRestoreDbRouteImport } from './routes/api/restore-db'
+import { Route as ApiUpdateRouteImport } from './routes/api/update'
 import { Route as ApiUploadRouteImport } from './routes/api/upload'
 import { Route as ApiFileIdRouteImport } from './routes/api/file/$id'
 
@@ -343,6 +344,11 @@ const ApiRestoreDbRoute = ApiRestoreDbRouteImport.update({
   path: '/api/restore-db',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiUpdateRoute = ApiUpdateRouteImport.update({
+  id: '/api/update',
+  path: '/api/update',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiUploadRoute = ApiUploadRouteImport.update({
   id: '/api/upload',
   path: '/api/upload',
@@ -407,6 +413,7 @@ export interface FileRoutesByFullPath {
   '/api/legacy-import': typeof ApiLegacyImportRoute
   '/api/ping': typeof ApiPingRoute
   '/api/restore-db': typeof ApiRestoreDbRoute
+  '/api/update': typeof ApiUpdateRoute
   '/api/upload': typeof ApiUploadRoute
   '/api/file/$id': typeof ApiFileIdRoute
 }
@@ -462,6 +469,7 @@ export interface FileRoutesByTo {
   '/api/legacy-import': typeof ApiLegacyImportRoute
   '/api/ping': typeof ApiPingRoute
   '/api/restore-db': typeof ApiRestoreDbRoute
+  '/api/update': typeof ApiUpdateRoute
   '/api/upload': typeof ApiUploadRoute
   '/': typeof AuthenticatedIndexRoute
   '/api/file/$id': typeof ApiFileIdRoute
@@ -520,6 +528,7 @@ export interface FileRoutesById {
   '/api/legacy-import': typeof ApiLegacyImportRoute
   '/api/ping': typeof ApiPingRoute
   '/api/restore-db': typeof ApiRestoreDbRoute
+  '/api/update': typeof ApiUpdateRoute
   '/api/upload': typeof ApiUploadRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/api/file/$id': typeof ApiFileIdRoute
@@ -579,6 +588,7 @@ export interface FileRouteTypes {
     | '/api/legacy-import'
     | '/api/ping'
     | '/api/restore-db'
+    | '/api/update'
     | '/api/upload'
     | '/api/file/$id'
   fileRoutesByTo: FileRoutesByTo
@@ -634,6 +644,7 @@ export interface FileRouteTypes {
     | '/api/legacy-import'
     | '/api/ping'
     | '/api/restore-db'
+    | '/api/update'
     | '/api/upload'
     | '/'
     | '/api/file/$id'
@@ -691,6 +702,7 @@ export interface FileRouteTypes {
     | '/api/legacy-import'
     | '/api/ping'
     | '/api/restore-db'
+    | '/api/update'
     | '/api/upload'
     | '/_authenticated/'
     | '/api/file/$id'
@@ -706,6 +718,7 @@ export interface RootRouteChildren {
   ApiLegacyImportRoute: typeof ApiLegacyImportRoute
   ApiPingRoute: typeof ApiPingRoute
   ApiRestoreDbRoute: typeof ApiRestoreDbRoute
+  ApiUpdateRoute: typeof ApiUpdateRoute
   ApiUploadRoute: typeof ApiUploadRoute
   ApiFileIdRoute: typeof ApiFileIdRoute
 }
@@ -1083,6 +1096,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiRestoreDbRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/update': {
+      id: '/api/update'
+      path: '/api/update'
+      fullPath: '/api/update'
+      preLoaderRoute: typeof ApiUpdateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/upload': {
       id: '/api/upload'
       path: '/api/upload'
@@ -1207,6 +1227,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiLegacyImportRoute: ApiLegacyImportRoute,
   ApiPingRoute: ApiPingRoute,
   ApiRestoreDbRoute: ApiRestoreDbRoute,
+  ApiUpdateRoute: ApiUpdateRoute,
   ApiUploadRoute: ApiUploadRoute,
   ApiFileIdRoute: ApiFileIdRoute,
 }

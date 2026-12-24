@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAuth } from "@/lib/hospital/auth-middleware";
+import { requireLevel } from "@/lib/hospital/access";
 import { board } from "@/lib/hospital/board.server";
 
 /** More than this and the person narrows the range: the list must stay a list. */
@@ -23,6 +24,7 @@ export const getInvoiceExportData = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) => filters.parse(d))
   .handler(async ({ data, context }) => {
+    await requireLevel(context, "billing", "view");
     const [{ filterInvoices, exportedIds }] = await Promise.all([import("./invoice-export")]);
     const { db } = await board(context.me);
     const rows = filterInvoices(db.patientInvoices, data, exportedIds(db.invoiceExports));
@@ -33,6 +35,7 @@ export const getInvoiceExportData = createServerFn({ method: "POST" })
 export const getExportCounts = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
+    await requireLevel(context, "billing", "view");
     const { db } = await board(context.me);
     const have = new Set(db.patientInvoices.map((i) => i.id));
     const out: Record<string, number> = {};
@@ -47,6 +50,7 @@ export const getExportCounts = createServerFn({ method: "POST" })
       z.object({ period: z.string().max(7), payerId: z.string().max(60).optional() }).parse(d),
     )
     .handler(async ({ data, context }) => {
+      await requireLevel(context, "eInvoicing", "view");
       const { db } = await board(context.me);
       return db.patientInvoices
         .filter((i) => i.date.startsWith(data.period))

@@ -92,6 +92,19 @@ describe("clearing a period on the server", () => {
     expect(result.summary.amount).toBe(100);
   });
 
+  it("includes dependent rows cascaded with a deleted patient, even outside the range", async () => {
+    run(
+      "INSERT INTO medical_visits (id, patient_id, visit_date, created_at) VALUES ('v-nov-later','p-nov','2027-01-05','2027-01-05')",
+    );
+    const preview = await previewPeriodClear(range);
+    expect(preview.count).toBe(4);
+    const result = await applyPeriodClear(me, range);
+    expect(result.summary.count).toBe(4);
+    expect(all("SELECT id FROM medical_visits").map((r) => (r as { id: string }).id)).toEqual([
+      "v-feb",
+    ]);
+  });
+
   it("keeps the trail: an audit row for the clear and a file of what was deleted", async () => {
     const result = await applyPeriodClear(me, range);
     const { db } = await readState();

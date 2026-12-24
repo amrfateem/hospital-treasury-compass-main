@@ -1,7 +1,7 @@
 /**
- * Assembles the portable Windows folders from a production build.
- * Run after `vite build` and `cargo build --release`.
- * Set NO_WEBVIEW2=1 to skip the bundled runtime (uses the Windows one).
+ * Stages the files the NSIS installer needs under build/stage/AlRahmaHospital.
+ * Run after `vite build` and `cargo build --release`; `npm run app:installer` consumes this folder.
+ * Set BUNDLE_WEBVIEW2=1 to bundle the installed WebView2 runtime (default uses Windows' runtime).
  */
 import {
   cpSync,
@@ -17,9 +17,8 @@ import { join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
 
 const root = resolve(".");
-const out = join(root, "release");
+const out = join(root, "build", "stage");
 const serverDir = join(out, "AlRahmaHospital");
-const clientDir = join(out, "AlRahmaHospital-client");
 
 function copy(src, dst) {
   if (!existsSync(src)) throw new Error(`missing ${src}`);
@@ -27,7 +26,7 @@ function copy(src, dst) {
 }
 
 function webviewDir() {
-  if (process.env.NO_WEBVIEW2 === "1") return null;
+  if (process.env.BUNDLE_WEBVIEW2 !== "1") return null;
   if (process.env.WEBVIEW2_DIR) return process.env.WEBVIEW2_DIR;
   const base = "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application";
   if (!existsSync(base)) return null;
@@ -44,7 +43,7 @@ function nodeExe() {
 }
 
 function loaderDll() {
-  const local = join(root, "src-tauri", "target", "release", "WebView2Loader.dll");
+  const local = join(root, "build", "rust", "release", "WebView2Loader.dll");
   if (existsSync(local)) return local;
   const registry = join(process.env.USERPROFILE, ".cargo", "registry", "src");
   if (existsSync(registry)) {
@@ -76,19 +75,19 @@ const winsw = join(root, "tools", "winsw", "AlRahmaService.exe");
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(serverDir, { recursive: true });
-mkdirSync(clientDir, { recursive: true });
 
-for (const dir of [serverDir, clientDir]) {
-  copyFileSync(
-    join(root, "src-tauri", "target", "release", "alrahma-hospital.exe"),
-    join(dir, "AlRahmaHospital.exe"),
-  );
-  copyFileSync(loaderDll(), join(dir, "WebView2Loader.dll"));
-  if (webview) copy(webview, join(dir, "webview2"));
-}
+const builtExe = [
+  join(root, "build", "rust", "release", "AlRahmaHospital.exe"),
+  join(root, "build", "rust", "release", "alrahma-hospital.exe"),
+].find(existsSync);
+if (!builtExe) throw new Error("Built exe not found. Run `cargo build --release` first.");
 
-copy(join(root, ".output", "server"), join(serverDir, "server"));
-copy(join(root, ".output", "public"), join(serverDir, "public"));
+copyFileSync(builtExe, join(serverDir, "AlRahmaHospital.exe"));
+copyFileSync(loaderDll(), join(serverDir, "WebView2Loader.dll"));
+if (webview) copy(webview, join(serverDir, "webview2"));
+
+copy(join(root, "build", "web", "server"), join(serverDir, "server"));
+copy(join(root, "build", "web", "public"), join(serverDir, "public"));
 if (existsSync(join(root, "packaging", "tls")))
   copy(join(root, "packaging", "tls"), join(serverDir, "tls"));
 if (existsSync(join(root, "packaging", "tls-entry.mjs")))
@@ -96,31 +95,20 @@ if (existsSync(join(root, "packaging", "tls-entry.mjs")))
     join(root, "packaging", "tls-entry.mjs"),
     join(serverDir, "server", "tls-entry.mjs"),
   );
+if (existsSync(join(root, "packaging", "pick-port.mjs")))
+  copyFileSync(
+    join(root, "packaging", "pick-port.mjs"),
+    join(serverDir, "server", "pick-port.mjs"),
+  );
 copyFileSync(node, join(serverDir, "node.exe"));
 
-for (const name of ["data", "Backups", "Updates"])
-  mkdirSync(join(serverDir, name), { recursive: true });
-for (const name of [
-  "install-service.ps1",
-  "uninstall-service.ps1",
-  "Trust-AlRahma.ps1",
-  "Run-Update.ps1",
-  "Setup-Network.ps1",
-  "Setup-Network.cmd",
-  "Install-Service.cmd",
-  "Uninstall-Service.cmd",
-  "Trust-Certificate.cmd",
-  "README-AR.txt",
-  "LEGACY-IMPORT-AR.txt",
-]) {
+for (const name of ["README-AR.txt", "LEGACY-IMPORT-AR.txt"]) {
   const p = join(root, "packaging", name);
   if (existsSync(p)) copyFileSync(p, join(serverDir, name));
 }
-if (existsSync(join(root, "trust"))) {
-  copy(join(root, "trust"), join(serverDir, "trust"));
-  copy(join(root, "trust"), join(clientDir, "trust"));
-}
-if (existsSync(winsw)) copyFileSync(winsw, join(serverDir, "AlRahmaService.exe"));
+if (existsSync(join(root, "trust"))) copy(join(root, "trust"), join(serverDir, "trust"));
+if (!existsSync(winsw)) throw new Error("tools/winsw/AlRahmaService.exe is missing.");
+copyFileSync(winsw, join(serverDir, "AlRahmaService.exe"));
 mkdirSync(join(serverDir, "tools"), { recursive: true });
 for (const name of [
   "reset-password.mjs",
@@ -131,33 +119,10 @@ for (const name of [
   const p = join(root, "packaging", name);
   if (existsSync(p)) copyFileSync(p, join(serverDir, "tools", name));
 }
-if (existsSync(join(root, "packaging", "Trust-AlRahma.ps1"))) {
-  copyFileSync(join(root, "packaging", "Trust-AlRahma.ps1"), join(clientDir, "Trust-AlRahma.ps1"));
-}
-for (const name of [
-  "Connect-Client.ps1",
-  "Connect-Client.cmd",
-  "Trust-Certificate.cmd",
-  "LEGACY-IMPORT-AR.txt",
-]) {
-  const p = join(root, "packaging", name);
-  if (existsSync(p)) copyFileSync(p, join(clientDir, name));
-}
-const clientReadme = join(root, "packaging", "README-CLIENT-AR.txt");
-if (existsSync(clientReadme)) {
-  copyFileSync(clientReadme, join(clientDir, "README-AR.txt"));
-}
-
-writeFileSync(
-  join(clientDir, "client.json"),
-  JSON.stringify({ url: process.env.ALRAHMA_CLIENT_URL || "https://alrahma.local" }, null, 2),
-);
 
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 writeFileSync(join(serverDir, "version.txt"), `version=${pkg.version || "0.1.0"}\n`);
-writeFileSync(join(clientDir, "version.txt"), `version=${pkg.version || "0.1.0"}\n`);
 
-console.log("server:", serverDir);
-console.log("client:", clientDir);
+console.log("staged:", serverDir);
 console.log("webview2:", webview ?? "system");
 console.log("node:", node);

@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAuth } from "@/lib/hospital/auth-middleware";
+import { requireAnyLevel, requireLevel } from "@/lib/hospital/access";
 import { board } from "@/lib/hospital/board.server";
 
 /** Lines behind one amount: the account ledger for a period and cost centre. */
@@ -18,6 +19,7 @@ export const getAccountLedger = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
+    await requireAnyLevel(context, ["accounting", "costCenters"], "view");
     const [{ accountLedger, buildJournal }, { dbForBranch }] = await Promise.all([
       import("./ledger"),
       import("./branches"),
@@ -46,6 +48,7 @@ export const getJournalPage = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
+    await requireLevel(context, "accounting", "view");
     const [{ buildJournal }, { dbForBranch }, { matches }] = await Promise.all([
       import("./ledger"),
       import("./branches"),

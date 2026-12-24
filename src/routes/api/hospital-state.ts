@@ -17,8 +17,8 @@ export const Route = createFileRoute("/api/hospital-state")({
           part ? decodeURIComponent(part.slice(SESSION_COOKIE.length + 1)) : undefined,
         );
         if (!me) return new Response("Unauthorized", { status: 401 });
-        const origin = request.headers.get("origin");
-        if (origin && origin !== new URL(request.url).origin)
+        const { originAllowed } = await import("@/lib/hospital/origin");
+        if (!originAllowed(request.headers.get("origin"), request.headers.get("host")))
           return new Response("Forbidden", { status: 403 });
         let input: { since?: number; version?: number };
         try {

@@ -62,52 +62,55 @@ function dropScratch() {
 async function buildFromSql(source: string) {
   dropScratch();
   const target = new Sqlite(scratchPath());
-  // A scratch file that may be thrown away needs no crash safety, and one fsync per INSERT would
-  // turn a few minutes of reading into hours.
-  target.exec("PRAGMA journal_mode = OFF");
-  target.exec("PRAGMA synchronous = OFF");
-  let batch: string[] = [];
-  let bytes = 0;
-  const flush = () => {
-    if (!batch.length) return;
-    try {
-      target.exec(batch.join(";\n"));
-    } catch (e) {
-      throw new Error(`ملف SQL غير سليم: ${e instanceof Error ? e.message : String(e)}`);
-    }
-    batch = [];
-    bytes = 0;
-  };
-  const splitter = createSqlSplitter((statement) => {
-    batch.push(statement);
-    bytes += statement.length;
-    if (bytes >= BATCH_BYTES) flush();
-  });
-
-  const reader = await open(source, "r");
-  const buffer = Buffer.allocUnsafe(1024 * 1024);
-  // Streaming decode: a read boundary can fall inside an Arabic character, and a naive
-  // toString() would replace it with a broken glyph inside the data.
-  const decoder = new TextDecoder("utf-8");
-  let first = true;
   try {
-    for (;;) {
-      const { bytesRead } = await reader.read(buffer, 0, buffer.length, null);
-      if (bytesRead === 0) break;
-      let text = decoder.decode(buffer.subarray(0, bytesRead), { stream: true });
-      if (first) {
-        text = text.replace(/^\uFEFF/, "");
-        first = false;
+    // A scratch file that may be thrown away needs no crash safety, and one fsync per INSERT would
+    // turn a few minutes of reading into hours.
+    target.exec("PRAGMA journal_mode = OFF");
+    target.exec("PRAGMA synchronous = OFF");
+    let batch: string[] = [];
+    let bytes = 0;
+    const flush = () => {
+      if (!batch.length) return;
+      try {
+        target.exec(batch.join(";\n"));
+      } catch (e) {
+        throw new Error(`ملف SQL غير سليم: ${e instanceof Error ? e.message : String(e)}`);
       }
-      splitter.push(text);
+      batch = [];
+      bytes = 0;
+    };
+    const splitter = createSqlSplitter((statement) => {
+      batch.push(statement);
+      bytes += statement.length;
+      if (bytes >= BATCH_BYTES) flush();
+    });
+
+    const reader = await open(source, "r");
+    const buffer = Buffer.allocUnsafe(1024 * 1024);
+    // Streaming decode: a read boundary can fall inside an Arabic character, and a naive
+    // toString() would replace it with a broken glyph inside the data.
+    const decoder = new TextDecoder("utf-8");
+    let first = true;
+    try {
+      for (;;) {
+        const { bytesRead } = await reader.read(buffer, 0, buffer.length, null);
+        if (bytesRead === 0) break;
+        let text = decoder.decode(buffer.subarray(0, bytesRead), { stream: true });
+        if (first) {
+          text = text.replace(/^\uFEFF/, "");
+          first = false;
+        }
+        splitter.push(text);
+      }
+    } finally {
+      await reader.close();
     }
+    splitter.push(decoder.decode());
+    splitter.end();
+    flush();
   } finally {
-    await reader.close();
+    target.close();
   }
-  splitter.push(decoder.decode());
-  splitter.end();
-  flush();
-  target.close();
 }
 
 /** Refuses anything that is not this program's database, before the live file is touched. */
@@ -229,15 +232,22 @@ export async function importDatabase(
   const session = currentSession(options.token);
   const kind = isSqliteFile(source) ? "sqlite" : "sql";
   dropScratch();
-  if (kind === "sql") await buildFromSql(source);
-  else {
-    // A plain database file: copy it so the swap always works on one path.
-    const { copyFile } = await import("node:fs/promises");
-    await copyFile(source, scratchPath());
-  }
+  let inspected: Omit<RestoreSummary, "kind">;
+  try {
+    if (kind === "sql") await buildFromSql(source);
+    else {
+      // A plain database file: copy it so the swap always works on one path.
+      const { copyFile } = await import("node:fs/promises");
+      await copyFile(source, scratchPath());
+    }
 
-  const inspected = inspect(scratchPath());
-  prepareForLaunch(scratchPath(), session);
+    inspected = inspect(scratchPath());
+    prepareForLaunch(scratchPath(), session);
+  } catch (e) {
+    // Close/remove a half-built scratch so a locked file never poisons the next restore.
+    dropScratch();
+    throw e;
+  }
 
   // The previous database is kept by the backup system; a failed backup means nothing is replaced.
   const backup = await runBackup("before-sql-restore");

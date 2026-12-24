@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAuth } from "@/lib/hospital/auth-middleware";
+import { requireLevel } from "@/lib/hospital/access";
 import { textId } from "@/lib/hospital/id-schema";
 import { isoDate } from "@/lib/hospital/format";
 
@@ -17,6 +18,7 @@ async function viewed(me: Parameters<(typeof import("./ops"))["viewFor"]>[1]) {
 export const getInsuredInvoices = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
+    await requireLevel(context, "insurance", "view");
     const { insuredInvoices } = await import("./receipts.server");
     return insuredInvoices(await viewed(context.me));
   });
@@ -25,6 +27,7 @@ export const getInsuredInvoices = createServerFn({ method: "POST" })
 export const getReceivables = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
+    await requireLevel(context, "receivables", "view");
     const { receivablesBoard } = await import("./receipts.server");
     return receivablesBoard(await viewed(context.me), isoDate(new Date()));
   });
@@ -34,6 +37,7 @@ export const getCreditAccount = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) => z.object({ id: textId }).parse(d))
   .handler(async ({ data, context }) => {
+    await requireLevel(context, "receivables", "view");
     const { creditAccountDetail } = await import("./receipts.server");
     return creditAccountDetail(await viewed(context.me), data.id, isoDate(new Date()));
   });
@@ -42,6 +46,7 @@ export const getCreditAccount = createServerFn({ method: "POST" })
 export const getAdmissions = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .handler(async ({ context }) => {
+    await requireLevel(context, "billing", "view");
     const { admissionRows } = await import("./receipts.server");
     return admissionRows(await viewed(context.me), isoDate(new Date()));
   });
@@ -51,6 +56,7 @@ export const getAdmission = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) => z.object({ id: textId }).parse(d))
   .handler(async ({ data, context }) => {
+    await requireLevel(context, "billing", "view");
     const { admissionDetail } = await import("./receipts.server");
     return admissionDetail(await viewed(context.me), data.id, isoDate(new Date()));
   });
@@ -70,6 +76,7 @@ export const getReceipts = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
+    await requireLevel(context, "billing", "view");
     const { receiptsRegister } = await import("./receipts.server");
     const { dayPages } = await import("./paging");
     const board = await viewed(context.me);
@@ -95,6 +102,7 @@ export const getAdmissionAccount = createServerFn({ method: "POST" })
     z.object({ id: textId, invoiceId: z.string().max(60).optional() }).parse(d),
   )
   .handler(async ({ data, context }) => {
+    await requireLevel(context, "billing", "view");
     const board = await viewed(context.me);
     return {
       deposits: board.transactions.filter((t) => t.source === "deposit" && t.ref === data.id),

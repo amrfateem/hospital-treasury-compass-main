@@ -15,11 +15,14 @@ function arg(name) {
   return i >= 0 ? process.argv[i + 1] : undefined;
 }
 
-const dbPath =
-  arg("db") ||
-  (process.env.ALRAHMA_DATA_DIR
-    ? join(process.env.ALRAHMA_DATA_DIR, "hospital.db")
-    : resolve("data", "hospital.db"));
+function defaultDataDir() {
+  if (process.env.ALRAHMA_DATA_DIR) return process.env.ALRAHMA_DATA_DIR;
+  const programData = process.env.PROGRAMDATA || "C:\\ProgramData";
+  const installed = join(programData, "AlRahmaHospital", "data");
+  return existsSync(join(programData, "AlRahmaHospital")) ? installed : resolve("data");
+}
+
+const dbPath = arg("db") || join(defaultDataDir(), "hospital.db");
 
 if (!existsSync(dbPath)) {
   console.error(`Database not found: ${dbPath}`);

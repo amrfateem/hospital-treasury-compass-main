@@ -73,6 +73,28 @@ describe("money read model reconciliation", () => {
     expect(drifted.invoices).toEqual({ doc: 2, sql: 1 });
   });
 
+  it("removes a SQL row when one id is replaced by another at the same length", async () => {
+    const first = await readState();
+    const withAB = {
+      ...first.db,
+      patientInvoices: [
+        ...first.db.patientInvoices,
+        invoice("a", "2026-11-20"),
+        invoice("b", "2026-11-21"),
+      ],
+    };
+    const saved = await saveState(first.version, first.db, withAB);
+    expect(saved).not.toBeNull();
+    const second = await readState();
+    const b = second.db.patientInvoices.find((i) => i.id === "b")!;
+    const withBC = { ...second.db, patientInvoices: [b, invoice("c", "2026-11-22")] };
+    const saved2 = await saveState(second.version, second.db, withBC);
+    expect(saved2).not.toBeNull();
+    const after = await readState();
+    expect(moneyReadModelDrift(after.db)).toMatchObject({ ok: true });
+    expect(after.db.patientInvoices.map((i) => i.id).sort()).toEqual(["b", "c"]);
+  });
+
   it("treats a shared-folder snapshot from another installation as foreign", async () => {
     const dir = join(root, "backups", "db");
     const { mkdirSync, writeFileSync } = await import("node:fs");

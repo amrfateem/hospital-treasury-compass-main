@@ -19,10 +19,18 @@ async function request<T>(input: { since?: number } = {}): Promise<T> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
   });
+  if (response.status === 401) throw new SessionExpiredError();
   if (!response.ok)
     throw new Error(response.status === 401 ? "انتهت جلسة الدخول." : "تعذر تحميل بيانات المستشفى.");
   return response.json() as Promise<T>;
 }
+export class SessionExpiredError extends Error {
+  constructor() {
+    super("انتهت جلسة الدخول.");
+    this.name = "SessionExpiredError";
+  }
+}
+
 export const getHospitalState = () => request<State>();
 export const getHospitalChanges = (input: { data: { since: number } }) =>
   request<Changes>(input.data);

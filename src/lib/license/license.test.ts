@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { generateKeyPairSync } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -61,5 +62,17 @@ describe("offline licence", () => {
     const tampered = licenseStatus(true);
     expect(tampered.active).toBe(false);
     expect(tampered.reason).toBe("tampered");
+  });
+
+  it("restores the installation from the signed anchor when device.json is deleted", () => {
+    const before = licenseStatus(true);
+    const path = join(root, "data", "device.json");
+    const raw = readFileSync(path, "utf8");
+    rmSync(path);
+    const after = licenseStatus(true);
+    expect(after.deviceId).toBe(before.deviceId);
+    expect(after.reason).toBe("trial");
+    expect(after.trialDaysLeft).toBeLessThanOrEqual(before.trialDaysLeft);
+    expect(readFileSync(path, "utf8")).toBe(raw);
   });
 });

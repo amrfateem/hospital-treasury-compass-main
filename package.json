@@ -1,6 +1,6 @@
 {
   "name": "alrahma-hospital",
-  "version": "0.3.0",
+  "version": "0.3.2",
   "private": true,
   "sideEffects": false,
   "type": "module",
@@ -14,7 +14,12 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "app:build": "vite build && cargo build --release --manifest-path src-tauri/Cargo.toml",
-    "app:package": "node scripts/package.mjs"
+    "app:package": "node scripts/package.mjs",
+    "app:installer": "node scripts/build-installer.mjs",
+    "app:update": "node scripts/make-rahma.mjs",
+    "app:sign": "node scripts/sign-release.mjs",
+    "app:finalize": "node scripts/finalize-release.mjs",
+    "app:release": "npm run app:build && npm run app:package && npm run app:update && npm run app:installer && npm run app:sign && npm run app:finalize"
   },
   "overrides": {
     "rolldown": "1.2.1",

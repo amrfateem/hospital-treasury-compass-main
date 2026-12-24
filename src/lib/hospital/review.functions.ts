@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAuth } from "@/lib/hospital/auth-middleware";
+import { requireAnyLevel } from "@/lib/hospital/access";
 import { board } from "@/lib/hospital/board.server";
 import { reviewState } from "./review-state";
 
@@ -17,6 +18,7 @@ export const getReview = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) => filters.parse(d))
   .handler(async ({ data, context }) => {
+    await requireAnyLevel(context, ["review", "approvals"], "view");
     const { matches } = await import("./search");
     const { db, version } = await board(context.me);
     const inPeriod = db.transactions.filter(

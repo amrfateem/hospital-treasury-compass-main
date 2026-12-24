@@ -2,11 +2,13 @@
  * Test mode: the server switches to a copy of the database, so everything typed while it is on is
  * thrown away at the end and the real file never changes.
  *
- * Order matters on both sides: the copy is complete before the flag says "test", and the flag
- * says "live" before the copy is deleted — a crash in between can then only leave a stray file,
- * never an empty database where the hospital's data should be.
+ * Safety rules: the copy is made through SQLite's consistent backup API while the live database
+ * stays open (so no request can slip in between "closed" and "test"), the flag is written only
+ * after the copy is complete, and on the way out the flag says "live" before the copy is deleted.
+ * The copy gets a distinct epoch so a device that cached test data can never merge it into live
+ * data when the versions happen to meet.
  */
-import { copyFile } from "node:fs/promises";
+import type { DatabaseSync } from "node:sqlite";
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { closeDb, dataDir, db } from "@/lib/local/db.server";
@@ -30,36 +32,48 @@ function dropSandbox() {
   }
 }
 
+// Loaded at runtime: the preview build stubs node:sqlite without `backup`.
+type SqliteBackup = (db: DatabaseSync, path: string) => Promise<number>;
+function sqliteBackup(source: DatabaseSync, path: string) {
+  const mod = process.getBuiltinModule("node:sqlite") as { backup: SqliteBackup };
+  return mod.backup(source, path);
+}
+
+function stampTestEpoch() {
+  const Sqlite = process.getBuiltinModule("node:sqlite")!.DatabaseSync as typeof DatabaseSync;
+  const d = new Sqlite(sandbox());
+  try {
+    d.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('epoch', ?)").run(
+      `test-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    );
+  } finally {
+    d.close();
+  }
+}
+
 /** Copies the live database and starts serving from the copy. */
 export async function enterTestMode() {
   if (isTestMode()) return;
   if (!existsSync(live())) throw new Error("لا توجد قاعدة بيانات بعد.");
-  // One flush, so the copy is the file as it stands right now, including the write-ahead log.
-  try {
-    db().exec("PRAGMA wal_checkpoint(TRUNCATE)");
-  } catch {
-    /* checkpoint is best effort; the copy still reflects the last committed save */
-  }
-  closeDb();
-  dropSandbox();
+  const { resetStateCache } = await import("@/lib/hospital/state.server");
   mkdirSync(dataDir(), { recursive: true });
-  // Asynchronous: a 500 MB copy off a USB would freeze every other device on the network.
-  await copyFile(live(), sandbox());
+  dropSandbox();
+  // Asynchronous snapshot: a 500 MB copy off a USB must not freeze the network, and the live
+  // connection stays open so a concurrent request cannot reopen the live DB after the switch.
+  await sqliteBackup(db(), sandbox());
+  stampTestEpoch();
+  closeDb();
   setTestMode(true);
-  await resetCache();
+  resetStateCache();
 }
 
 /** Back to the live database, and the copy (with everything typed in it) is deleted. */
 export async function exitTestMode() {
   if (!isTestMode()) return;
+  const { resetStateCache } = await import("@/lib/hospital/state.server");
   closeDb();
   setTestMode(false);
   dropSandbox();
-  await resetCache();
-}
-
-async function resetCache() {
-  const { resetStateCache } = await import("@/lib/hospital/state.server");
   resetStateCache();
 }
 
