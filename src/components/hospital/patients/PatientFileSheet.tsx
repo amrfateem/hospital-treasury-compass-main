@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { isDeskRole } from "@/lib/hospital/permissions";
 import { HandCoins, Loader2, Pencil, Trash2, Upload } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,9 +30,12 @@ import {
   MethodSelect,
   Pager,
   usePaged,
-  usePdfExport,
 } from "@/components/hospital/kit";
-import { OfficialDocument, SignatureBlock } from "@/components/hospital/OfficialDocument";
+import {
+  OfficialDocument,
+  setPrintDocumentOpen,
+  SignatureBlock,
+} from "@/components/hospital/OfficialDocument";
 import { StatCard } from "@/components/hospital/ui";
 import { findDepartment } from "@/lib/hospital/constants";
 import { listFiles } from "@/lib/hospital/files.functions";
@@ -497,7 +500,6 @@ export function CollectDialog({
 }) {
   const { me } = useHospitalSession();
   const db = useHospitalDB();
-  const pdf = usePdfExport();
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState(db.lists.paymentMethods[0]?.id ?? "cash");
   const [boxId, setBoxId] = useState(
@@ -514,8 +516,32 @@ export function CollectDialog({
     by: string;
   } | null>(null);
   const [printFailed, setPrintFailed] = useState(false);
+  const [printTrigger, setPrintTrigger] = useState(0);
   const desk = isDeskRole(me?.role);
   const boxName = db.cashboxes.find((b) => b.id === boxId)?.name ?? boxId;
+  useEffect(() => {
+    setPrintDocumentOpen(!!receipt);
+    return () => setPrintDocumentOpen(false);
+  }, [receipt]);
+  useEffect(() => {
+    if (!printTrigger) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      if (cancelled) return;
+      try {
+        window.print();
+        setPrintFailed(false);
+      } catch (e) {
+        console.error(e);
+        setPrintFailed(true);
+      }
+    }, 200);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [printTrigger]);
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     const n = Number(amount || remaining);
@@ -548,17 +574,9 @@ export function CollectDialog({
       date,
       by: me?.name ?? "",
     };
+    setPrintFailed(false);
     setReceipt(next);
-    setTimeout(() => {
-      void pdf
-        .print(
-          "تم حفظ السداد بنجاح، لكن تعذّر فتح نافذة الطباعة. السداد مسجّل ولا يحتاج إعادته.",
-        )
-        .then((ok) => {
-          if (ok) setReceipt(null);
-          else setPrintFailed(true);
-        });
-    }, 150);
+    setPrintTrigger((n) => n + 1);
   }
   return (
     <>
@@ -621,14 +639,13 @@ export function CollectDialog({
               type="button"
               variant="outline"
               onClick={() => {
-                void pdf
-                  .print("تعذّر فتح نافذة الطباعة — السداد مسجّل بالفعل.")
-                  .then((ok) => {
-                    if (ok) {
-                      setPrintFailed(false);
-                      setReceipt(null);
-                    }
-                  });
+                try {
+                  window.print();
+                  setPrintFailed(false);
+                } catch (e) {
+                  console.error(e);
+                  toast.info("تعذّر فتح نافذة الطباعة — السداد مسجّل بالفعل.");
+                }
               }}
             >
               طباعة السند
@@ -646,7 +663,6 @@ export function CollectDialog({
         </DialogContent>
       </Dialog>
       <OfficialDocument
-        ref={pdf.ref}
         settings={db.settings}
         title="سند سداد المتبقي"
         subtitle={receipt ? `بتاريخ ${dateLabel(receipt.date)}` : undefined}
