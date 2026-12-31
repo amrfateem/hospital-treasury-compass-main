@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { isDeskRole } from "@/lib/hospital/permissions";
 import { HandCoins, Loader2, Pencil, Trash2, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -516,31 +517,35 @@ export function CollectDialog({
     by: string;
   } | null>(null);
   const [printFailed, setPrintFailed] = useState(false);
-  const [printTrigger, setPrintTrigger] = useState(0);
   const desk = isDeskRole(me?.role);
   const boxName = db.cashboxes.find((b) => b.id === boxId)?.name ?? boxId;
   useEffect(() => {
     setPrintDocumentOpen(!!receipt);
     return () => setPrintDocumentOpen(false);
   }, [receipt]);
-  useEffect(() => {
-    if (!printTrigger) return;
-    let cancelled = false;
-    const timer = window.setTimeout(() => {
-      if (cancelled) return;
-      try {
-        window.print();
-        setPrintFailed(false);
-      } catch (e) {
-        console.error(e);
-        setPrintFailed(true);
-      }
-    }, 200);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
+  function printVoucher() {
+    let opened = false;
+    const onBeforePrint = () => {
+      opened = true;
     };
-  }, [printTrigger]);
+    window.addEventListener("beforeprint", onBeforePrint, { once: true });
+    try {
+      window.print();
+    } catch (e) {
+      console.error(e);
+      toast.warning("تعذّر فتح نافذة الطباعة — السداد مسجّل بالفعل.");
+      setPrintFailed(true);
+      return;
+    } finally {
+      window.removeEventListener("beforeprint", onBeforePrint);
+    }
+    if (opened) {
+      setPrintFailed(false);
+      setReceipt(null);
+    } else {
+      setPrintFailed(true);
+    }
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -574,9 +579,12 @@ export function CollectDialog({
       date,
       by: me?.name ?? "",
     };
-    setPrintFailed(false);
-    setReceipt(next);
-    setPrintTrigger((n) => n + 1);
+    setPrintDocumentOpen(true);
+    flushSync(() => {
+      setPrintFailed(false);
+      setReceipt(next);
+    });
+    printVoucher();
   }
   return (
     <>
@@ -586,7 +594,7 @@ export function CollectDialog({
             <DialogTitle>سداد الباقي — {patient.fullName}</DialogTitle>
             <DialogDescription>
               المتبقي عليه {egp(remaining)}. اختر الخزينة التي تستلم المبلغ؛ يُضاف المبلغ لإيرادات
-              اليوم ويقل المتبقي في ملفه، وتُفتح طباعة سند السداد تلقائيًا.
+              اليوم ويقل المتبقي في ملفه، وتُفتح طباعة سند السداد.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={submit} className="grid gap-4">
@@ -638,15 +646,7 @@ export function CollectDialog({
             <Button
               type="button"
               variant="outline"
-              onClick={() => {
-                try {
-                  window.print();
-                  setPrintFailed(false);
-                } catch (e) {
-                  console.error(e);
-                  toast.info("تعذّر فتح نافذة الطباعة — السداد مسجّل بالفعل.");
-                }
-              }}
+              onClick={printVoucher}
             >
               طباعة السند
             </Button>
