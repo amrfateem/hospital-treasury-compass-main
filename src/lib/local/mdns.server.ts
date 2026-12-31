@@ -30,9 +30,13 @@ export function lanAddresses(): string[] {
 }
 
 type Record = { name: string; type: "A"; ttl: number; data: string };
+type Rinfo = { address: string; port: number };
 type Mdns = {
-  on(event: "query", cb: (query: { questions?: { name: string; type: string }[] }) => void): void;
-  respond(packet: { answers: Record[] }): void;
+  on(
+    event: "query",
+    cb: (query: { questions?: { name: string; type: string }[] }, rinfo: Rinfo) => void,
+  ): void;
+  respond(packet: { answers: Record[] }, rinfo?: Rinfo): void;
   destroy(cb?: () => void): void;
 };
 
@@ -41,20 +45,26 @@ export async function startMdns(host: string, port: number): Promise<() => void>
   const name = host.toLowerCase().replace(/\.$/, "");
   const mod = await import("multicast-dns");
   const createMdns = (mod.default ?? mod) as unknown as (opts?: object) => Mdns;
-  const server = createMdns();
+  // Multi-homed Windows (Wi-Fi + Hyper-V/WSL) otherwise sends multicast on the wrong interface.
+  const lan = lanAddresses();
+  const server = createMdns(
+    lan.length ? { bind: "0.0.0.0", interface: lan[0] } : { bind: "0.0.0.0" },
+  );
   const answers = (): Record[] =>
     lanAddresses().map((ip) => ({ name, type: "A", ttl: 120, data: ip }));
   const announce = () => {
     const list = answers();
     if (list.length) server.respond({ answers: list });
   };
-  server.on("query", (query) => {
+  server.on("query", (query, rinfo) => {
     const asked = (query.questions ?? []).some(
       (q) => q.name.toLowerCase().replace(/\.$/, "") === name,
     );
     if (!asked) return;
     const list = answers();
-    if (list.length) server.respond({ answers: list });
+    if (!list.length) return;
+    server.respond({ answers: list });
+    if (rinfo?.port && rinfo.port !== 5353) server.respond({ answers: list }, rinfo);
   });
   announce();
   const timer = setInterval(announce, 60_000);
