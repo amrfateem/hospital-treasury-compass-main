@@ -50,6 +50,7 @@ import {
   balanceWith,
   collectionsOf,
   installmentProblem,
+  invoiceRemainingMap,
 } from "./credit";
 import { GROUPS, isControlled } from "./ledger";
 import { contractProblem, nextContractNumber, type ContractInput } from "./hr";
@@ -1166,6 +1167,7 @@ export const OPS = {
     amount: number;
     method: string;
     boxId?: string | undefined;
+    invoiceId?: string | undefined;
   }>("billing", (db, a, ctx) => {
     positive(a.amount);
     const acct = db.creditAccounts.find((x) => x.id === patientAccountId(a.patientId));
@@ -1179,18 +1181,34 @@ export const OPS = {
     } else {
       boxId = deskBox(db, a.boxId, ctx);
     }
-    const bal = accountSummary(db, acct!, a.date).balance;
-    if (a.amount > bal + 0.001) fail(`المتبقي على المريض ${bal} ج.م فقط.`);
+    const target = a.invoiceId
+      ? db.patientInvoices.find(
+          (i) => i.id === a.invoiceId && i.credit?.accountId === acct!.id && !i.cancelledAt,
+        )
+      : undefined;
+    if (a.invoiceId && !target) fail("الإيصال المحدد غير موجود أو غير مربوط بحساب المريض.");
+    const limit = target
+      ? (invoiceRemainingMap(db).get(target.id) ?? 0)
+      : accountSummary(db, acct!, a.date).balance;
+    if (a.amount > limit + 0.001)
+      fail(
+        target
+          ? `المتبقي على الإيصال ${target.number} هو ${limit} ج.م فقط.`
+          : `المتبقي على المريض ${limit} ج.م فقط.`,
+      );
     const tx: Transaction = {
       id: a.id,
       date: a.date,
       department: GENERAL_DEPT_ID,
       kind: "in",
-      description: `تحصيل متبقي من المريض ${acct!.name}`,
+      description: target
+        ? `تحصيل متبقي الإيصال ${target.number} من المريض ${acct!.name}`
+        : `تحصيل متبقي من المريض ${acct!.name}`,
       amount: round2(a.amount),
       receiptId: nextReceiptId(db, "COL", a.date),
       source: "collection",
       ref: acct!.id,
+      invoiceId: target?.id,
       ...txBase(db, boxId, ctx),
       method: a.method || "cash",
       paidTo: acct!.name,

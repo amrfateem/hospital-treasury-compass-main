@@ -160,11 +160,18 @@ function debtsByAccount(db: DB) {
     });
   }
   const collections = new Map<string, number>();
+  const targeted = new Map<string, Map<string, number>>();
   for (const t of db.transactions) {
     if (t.source !== "collection" || !t.ref) continue;
-    collections.set(t.ref, round2((collections.get(t.ref) ?? 0) + t.amount));
+    if (t.invoiceId) {
+      const byInvoice = targeted.get(t.ref) ?? new Map<string, number>();
+      byInvoice.set(t.invoiceId, round2((byInvoice.get(t.invoiceId) ?? 0) + t.amount));
+      targeted.set(t.ref, byInvoice);
+    } else {
+      collections.set(t.ref, round2((collections.get(t.ref) ?? 0) + t.amount));
+    }
   }
-  return { debts, collections };
+  return { debts, collections, targeted };
 }
 
 /**
@@ -172,10 +179,15 @@ function debtsByAccount(db: DB) {
  * invoice id. Accounts missing from creditAccounts (older data) are still evaluated.
  */
 export function invoiceRemainingMap(db: DB): Map<string, number> {
-  const { debts, collections } = debtsByAccount(db);
+  const { debts, collections, targeted } = debtsByAccount(db);
   const out = new Map<string, number>();
   for (const [accountId, list] of debts) {
-    const rows = dueRowsFrom(list, collections.get(accountId) ?? 0, "9999-12-31");
+    const rows = dueRowsFrom(
+      list,
+      collections.get(accountId) ?? 0,
+      "9999-12-31",
+      targeted.get(accountId),
+    );
     for (const row of rows) {
       if (!row.debtId.startsWith("inv-")) continue;
       const id = row.debtId.slice(4);
@@ -185,7 +197,12 @@ export function invoiceRemainingMap(db: DB): Map<string, number> {
   return out;
 }
 
-function dueRowsFrom(debts: CreditDebt[], collected: number, today: string): DueRow[] {
+function dueRowsFrom(
+  debts: CreditDebt[],
+  collected: number,
+  today: string,
+  targeted?: Map<string, number>,
+): DueRow[] {
   const rows: DueRow[] = debts
     .flatMap((d) =>
       d.schedule.map((s) => ({
@@ -200,14 +217,28 @@ function dueRowsFrom(debts: CreditDebt[], collected: number, today: string): Due
       })),
     )
     .sort((a, b) => a.due.localeCompare(b.due) || a.number.localeCompare(b.number));
+  if (targeted) {
+    const left = new Map(targeted);
+    for (const r of rows) {
+      if (!r.debtId.startsWith("inv-")) continue;
+      const id = r.debtId.slice(4);
+      const want = left.get(id) ?? 0;
+      if (want <= 0) continue;
+      const take = round2(Math.min(want, r.remaining));
+      r.paid = round2(r.paid + take);
+      r.remaining = round2(r.remaining - take);
+      left.set(id, round2(want - take));
+    }
+  }
   let pool = round2(collected);
   for (const r of rows) {
-    const take = round2(Math.min(pool, r.amount));
-    r.paid = take;
-    r.remaining = round2(r.amount - take);
+    const take = round2(Math.min(pool, r.remaining));
+    r.paid = round2(r.paid + take);
+    r.remaining = round2(r.remaining - take);
     pool = round2(pool - take);
-    r.lateDays = r.remaining > 0 && r.due < today ? daysBetween(r.due, today) : 0;
   }
+  for (const r of rows)
+    r.lateDays = r.remaining > 0 && r.due < today ? daysBetween(r.due, today) : 0;
   return rows;
 }
 

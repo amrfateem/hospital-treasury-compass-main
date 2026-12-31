@@ -16,7 +16,6 @@ import {
 } from "@/components/hospital/kit";
 import { PatientDialog } from "@/components/hospital/patients/PatientDialog";
 import {
-  CollectDialog,
   PatientFileSheet,
   patientMoneyKey,
 } from "@/components/hospital/patients/PatientFileSheet";
@@ -66,21 +65,11 @@ function PatientsPage() {
   const { version } = useHospitalSession();
   const qc = useQueryClient();
   const canAdd = useCan("patients", "add");
-  const canCollect = useCan("billing", "add");
   const [q, setQ] = useState("");
   const [dept, setDept] = useState("all");
   const [view, setView] = useState<View>("all");
   const [editing, setEditing] = useState<Patient | "new" | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [collecting, setCollecting] = useState<{
-    patientId: string;
-    name: string;
-    mrn: string | null;
-    phone: string | null;
-    total: number;
-    paidBefore: number;
-    remaining: number;
-  } | null>(null);
   const query = useDebounced(q);
 
   const list = useQuery({
@@ -267,24 +256,6 @@ function PatientsPage() {
                 </Td>
                 <Td>
                   <div className="flex flex-wrap justify-end gap-1">
-                    {canCollect && (
-                      <Button
-                        size="sm"
-                        onClick={() =>
-                          setCollecting({
-                            patientId: d.patientId,
-                            name: d.name,
-                            mrn: d.mrn,
-                            phone: d.phone,
-                            total: d.billed,
-                            paidBefore: d.paidAtDesk + d.collected,
-                            remaining: d.remaining,
-                          })
-                        }
-                      >
-                        <HandCoins /> سداد الباقي
-                      </Button>
-                    )}
                     <Button size="sm" variant="outline" onClick={() => setOpenId(d.patientId)}>
                       <FolderOpen /> فتح الملف
                     </Button>
@@ -314,28 +285,6 @@ function PatientsPage() {
         patientId={openId}
         onOpenChange={(o) => !o && (setOpenId(null), void list.refetch())}
         onEdit={(p) => setEditing(p)}
-      />
-      <CollectDialog
-        open={!!collecting}
-        onClose={() => setCollecting(null)}
-        patient={
-          collecting
-            ? {
-                id: collecting.patientId,
-                fullName: collecting.name,
-                mrn: collecting.mrn,
-                phone: collecting.phone,
-              }
-            : { id: "", fullName: "" }
-        }
-        total={collecting?.total ?? 0}
-        paidBefore={collecting?.paidBefore ?? 0}
-        remaining={collecting?.remaining ?? 0}
-        onDone={() => {
-          void qc.invalidateQueries({ queryKey: patientMoneyKey });
-          void qc.invalidateQueries({ queryKey: ["patients"] });
-          void list.refetch();
-        }}
       />
     </div>
   );

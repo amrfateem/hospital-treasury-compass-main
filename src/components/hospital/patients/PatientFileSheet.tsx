@@ -45,6 +45,7 @@ import {
   useCan,
   useHospitalDB,
   useHospitalSession,
+  type PatientInvoice,
 } from "@/lib/hospital/store";
 import { ACCEPTED_FILES, errorText, uploadPrivateFile } from "@/lib/hospital/upload";
 import {
@@ -119,7 +120,10 @@ function PatientFile({
     queryFn: () =>
       listFiles({ data: { ownerKind: "patient", ownerId: id } }),
   });
-  const [collecting, setCollecting] = useState(false);
+  const [collecting, setCollecting] = useState<{
+    invoice: PatientInvoice;
+    remaining: number;
+  } | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [uploading, setUploading] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -254,11 +258,6 @@ function PatientFile({
             المتبقي: {egp(m.remaining)}
           </span>
         )}
-        {m && m.remaining > 0 && canCollect && (
-          <Button onClick={() => setCollecting(true)}>
-            <HandCoins /> سداد الباقي
-          </Button>
-        )}
         {canEdit && (
           <Button variant="outline" onClick={() => onEdit(p)}>
             <Pencil /> تعديل البيانات
@@ -320,14 +319,24 @@ function PatientFile({
                             .join("، ")}
                         </span>
                       </span>
-                      <span className="text-left">
+                      <span className="flex flex-col items-end gap-1 text-left">
                         <span className="num block font-semibold">{money(a.patientShare)}</span>
                         {own > 0 ? (
                           left > 0.001 ? (
-                            <span className="num text-xs text-expense">
-                              متبقي {money(left)}
-                              {left < own - 0.005 ? ` من ${money(own)}` : ""}
-                            </span>
+                            <>
+                              <span className="num text-xs text-expense">
+                                متبقي {money(left)}
+                                {left < own - 0.005 ? ` من ${money(own)}` : ""}
+                              </span>
+                              {canCollect && (
+                                <Button
+                                  size="sm"
+                                  onClick={() => setCollecting({ invoice: inv, remaining: left })}
+                                >
+                                  <HandCoins /> سداد الباقي
+                                </Button>
+                              )}
+                            </>
                           ) : (
                             <span className="text-xs text-income">سُدِّد المتبقي</span>
                           )
@@ -462,12 +471,11 @@ function PatientFile({
       </Tabs>
 
       <CollectDialog
-        open={collecting}
-        onClose={() => setCollecting(false)}
+        open={!!collecting}
+        onClose={() => setCollecting(null)}
         patient={p}
-        total={m?.billed ?? 0}
-        paidBefore={m ? m.paidAtDesk + m.collected : 0}
-        remaining={m?.remaining ?? 0}
+        invoice={collecting?.invoice ?? null}
+        remaining={collecting?.remaining ?? 0}
         onDone={() => {
           void qc.invalidateQueries({ queryKey: patientMoneyKey });
           void qc.invalidateQueries({ queryKey: ["patient-receipts", id] });
@@ -487,20 +495,18 @@ export function CollectDialog({
   open,
   onClose,
   patient,
-  total,
-  paidBefore,
+  invoice,
   remaining,
   onDone,
 }: {
   open: boolean;
   onClose: () => void;
   patient: { id: string; fullName: string; mrn?: string | null; phone?: string | null };
-  total: number;
-  paidBefore: number;
+  invoice: PatientInvoice | null;
   remaining: number;
   onDone: () => void;
 }) {
-  const { me, version } = useHospitalSession();
+  const { me } = useHospitalSession();
   const db = useHospitalDB();
   const [printer] = useReceiptPrinter();
   const [amount, setAmount] = useState("");
@@ -512,11 +518,7 @@ export function CollectDialog({
   );
   const desk = isDeskRole(me?.role);
   const boxName = db.cashboxes.find((b) => b.id === boxId)?.name ?? boxId;
-  const receiptsQ = useQuery({
-    queryKey: ["patient-receipts", patient.id, version],
-    queryFn: () => getPatientReceipts({ data: { patientId: patient.id } }),
-    enabled: open && !!patient.id,
-  });
+  const invoiceInfo = invoice ? invoiceAmounts(invoice) : null;
 
   function printVoucher(info: Parameters<typeof thermalPaymentHtml>[1]) {
     const html = thermalPaymentHtml(db, info, {
@@ -532,6 +534,7 @@ export function CollectDialog({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (!invoice) return;
     const n = Number(amount || remaining);
     if (!(n > 0)) {
       toast.error("اكتب مبلغ السداد.");
@@ -540,6 +543,7 @@ export function CollectDialog({
     const date = isoDate(new Date());
     const collected = await collectPatientRemaining({
       patientId: patient.id,
+      invoiceId: invoice.id,
       date,
       amount: n,
       method,
@@ -548,19 +552,16 @@ export function CollectDialog({
     if (!collected) return;
     const remainingAfter = Math.max(0, remaining - n);
     const methodName = db.lists.paymentMethods.find((m) => m.id === method)?.name ?? method;
-    const openReceipts = (receiptsQ.data?.invoices ?? []).filter(
-      (inv) => (receiptsQ.data?.remaining[inv.id] ?? 0) > 0,
-    );
-    const whatFor = [
-      ...new Set(openReceipts.flatMap((inv) => inv.items.map((it) => it.description))),
-    ].join("، ");
+    const whatFor = invoice.items.map((it) => it.description).join("، ");
+    const totalInvoice = invoiceInfo?.patientShare ?? Math.max(0, remaining + n);
+    const paidBefore = Math.max(0, totalInvoice - remaining);
     const voucher = {
       number: collected.transaction?.receiptId,
       patientName: patient.fullName,
       mrn: patient.mrn ?? undefined,
       phone: patient.phone ?? undefined,
       amount: n,
-      total: Math.max(total || 0, paidBefore + n + remainingAfter),
+      total: totalInvoice,
       paidBefore,
       remainingAfter,
       whatFor: whatFor || "رصيد متبقي على حساب المريض",
@@ -582,10 +583,17 @@ export function CollectDialog({
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent dir="rtl" className="sm:max-w-md">
         <DialogHeader className="text-right sm:text-right">
-          <DialogTitle>سداد الباقي — {patient.fullName}</DialogTitle>
+          <DialogTitle>
+            سداد الباقي — {patient.fullName}
+            {invoice ? ` — إيصال ${invoice.number}` : ""}
+          </DialogTitle>
           <DialogDescription>
-            المتبقي عليه {egp(remaining)}. اختر الخزينة التي تستلم المبلغ؛ يُضاف المبلغ لإيرادات
-            اليوم ويقل المتبقي في ملفه، ويُطبع إيصال بسداد المتبقي على طابعة الإيصالات.
+            المتبقي على الإيصال {egp(remaining)}
+            {invoice?.items.length
+              ? ` (${invoice.items.map((it) => it.description).join("، ")})`
+              : ""}
+            . اختر الخزينة التي تستلم المبلغ؛ يُضاف المبلغ لإيرادات اليوم ويُطبع إيصال بالسداد على
+            طابعة الإيصالات.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-4">

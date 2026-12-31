@@ -177,6 +177,8 @@ export interface Transaction {
   receiptId: string;
   source: TxSource;
   ref?: string | undefined;
+  /** Collection targeted to one credit receipt; untargeted collections settle oldest debts first. */
+  invoiceId?: string | undefined;
   createdAt: number;
   /** Cash box the money went into / out of (default: main treasury). */
   boxId?: string | undefined;

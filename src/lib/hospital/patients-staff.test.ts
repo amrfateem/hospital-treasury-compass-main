@@ -69,6 +69,39 @@ describe("remaining amount on a patient receipt", () => {
     ).toThrow(OpError);
   });
 
+  it("targeted invoice collection settles only that receipt", () => {
+    let db = withReceipt(300);
+    db = runOp(
+      db,
+      "savePatientInvoice",
+      {
+        id: "inv2",
+        input: receipt({
+          date: "2026-11-15",
+          remaining: 200,
+          items: [{ description: "خدمة ثانية", qty: 1, unitPrice: 600 }],
+        }) as never,
+      },
+      ctx(owner, 1_500),
+    );
+    db = runOp(
+      db,
+      "collectPatientRemaining",
+      {
+        id: "c1",
+        patientId: PID,
+        invoiceId: "inv2",
+        date: "2026-11-15",
+        amount: 100,
+        method: "cash",
+      },
+      ctx(owner, 2_000),
+    );
+    expect(invoiceRemainingMap(db).get("inv1")).toBe(300);
+    expect(invoiceRemainingMap(db).get("inv2")).toBe(100);
+    expect(patientMoney(db, [PID])[PID]!.remaining).toBe(400);
+  });
+
   it("desk collection goes into the chosen cash treasury on the collector's shift", () => {
     let db = withReceipt(300);
     db = runOp(db, "openShift", { id: "sh-desk", openingFloat: 0 }, ctx(desk));
