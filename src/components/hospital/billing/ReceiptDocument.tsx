@@ -83,8 +83,6 @@ export const ReceiptDocument = forwardRef<
               م
             </th>
             <th style={{ border: "none", padding: "10px 8px" }}>البيان</th>
-            <th style={{ border: "none", padding: "10px 8px" }}>الكمية</th>
-            <th style={{ border: "none", padding: "10px 8px" }}>سعر الوحدة</th>
             <th style={{ border: "none", padding: "10px 8px", borderStartEndRadius: 10 }}>
               القيمة
             </th>
@@ -110,25 +108,7 @@ export const ReceiptDocument = forwardRef<
                   padding: "10px 8px",
                 }}
               >
-                {invoice.department === "icu" ? "إقامة بالعناية (يوم)" : "إقامة (يوم)"}
-              </td>
-              <td
-                style={{
-                  border: "none",
-                  borderBottom: "1px solid var(--doc-line)",
-                  padding: "10px 8px",
-                }}
-              >
-                {int(a.days)}
-              </td>
-              <td
-                style={{
-                  border: "none",
-                  borderBottom: "1px solid var(--doc-line)",
-                  padding: "10px 8px",
-                }}
-              >
-                {money(invoice.stay.roomRate)}
+                {invoice.department === "icu" ? "إقامة بالعناية" : "إقامة"}
               </td>
               <td
                 style={{
@@ -160,25 +140,7 @@ export const ReceiptDocument = forwardRef<
                   padding: "10px 8px",
                 }}
               >
-                إشراف طبي (يوم)
-              </td>
-              <td
-                style={{
-                  border: "none",
-                  borderBottom: "1px solid var(--doc-line)",
-                  padding: "10px 8px",
-                }}
-              >
-                {int(a.days)}
-              </td>
-              <td
-                style={{
-                  border: "none",
-                  borderBottom: "1px solid var(--doc-line)",
-                  padding: "10px 8px",
-                }}
-              >
-                {money(invoice.stay.supervisionRate)}
+                إشراف طبي
               </td>
               <td
                 style={{
@@ -219,24 +181,6 @@ export const ReceiptDocument = forwardRef<
                   padding: "10px 8px",
                 }}
               >
-                {int(it.qty)}
-              </td>
-              <td
-                style={{
-                  border: "none",
-                  borderBottom: "1px solid var(--doc-line)",
-                  padding: "10px 8px",
-                }}
-              >
-                {money(it.unitPrice)}
-              </td>
-              <td
-                style={{
-                  border: "none",
-                  borderBottom: "1px solid var(--doc-line)",
-                  padding: "10px 8px",
-                }}
-              >
                 {money(it.qty * it.unitPrice)}
               </td>
             </tr>
@@ -257,7 +201,7 @@ export const ReceiptDocument = forwardRef<
           <tbody>
             <tr className="doc-subtotal" data-pdf-break>
               <td
-                colSpan={4}
+                colSpan={2}
                 className="text-start"
                 style={{
                   border: "none",
@@ -280,7 +224,7 @@ export const ReceiptDocument = forwardRef<
             {a.discount > 0 && (
               <tr className="doc-subtotal" data-pdf-break>
                 <td
-                  colSpan={4}
+                  colSpan={2}
                   className="text-start"
                   style={{
                     border: "none",
@@ -305,7 +249,7 @@ export const ReceiptDocument = forwardRef<
               <>
                 <tr className="doc-subtotal" data-pdf-break>
                   <td
-                    colSpan={4}
+                    colSpan={2}
                     className="text-start"
                     style={{
                       border: "none",
@@ -327,7 +271,7 @@ export const ReceiptDocument = forwardRef<
                 </tr>
                 <tr className="doc-subtotal" data-pdf-break>
                   <td
-                    colSpan={4}
+                    colSpan={2}
                     className="text-start"
                     style={{
                       border: "none",
@@ -352,7 +296,7 @@ export const ReceiptDocument = forwardRef<
             {a.credit > 0 && !ownRest && (
               <tr className="doc-subtotal" data-pdf-break>
                 <td
-                  colSpan={4}
+                  colSpan={2}
                   className="text-start"
                   style={{
                     border: "none",
@@ -379,7 +323,7 @@ export const ReceiptDocument = forwardRef<
               style={{ color: "var(--doc-teal)", fontSize: 17, fontWeight: 800 }}
             >
               <td
-                colSpan={4}
+                colSpan={2}
                 className="text-start"
                 style={{
                   border: "none",
@@ -403,7 +347,7 @@ export const ReceiptDocument = forwardRef<
               <>
                 <tr className="doc-subtotal" data-pdf-break>
                   <td
-                    colSpan={4}
+                    colSpan={2}
                     className="text-start"
                     style={{
                       border: "none",
@@ -425,7 +369,7 @@ export const ReceiptDocument = forwardRef<
                 </tr>
                 <tr className="doc-subtotal" data-pdf-break>
                   <td
-                    colSpan={4}
+                    colSpan={2}
                     className="text-start"
                     style={{
                       border: "none",
@@ -454,7 +398,7 @@ export const ReceiptDocument = forwardRef<
                 style={{ color: "var(--doc-teal)", fontSize: 17, fontWeight: 800 }}
               >
                 <td
-                  colSpan={4}
+                  colSpan={2}
                   className="text-start"
                   style={{
                     border: "none",

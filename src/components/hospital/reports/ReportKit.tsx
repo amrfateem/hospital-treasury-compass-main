@@ -31,7 +31,6 @@ export type ReportView =
       kind: "group";
       rows: ReportGroup[];
       first: string;
-      qty?: string;
       amount?: string;
       dates?: boolean;
     }
@@ -42,7 +41,7 @@ export function groupView(
   title: string,
   rows: ReportGroup[],
   first: string,
-  extra: { qty?: string; amount?: string; dates?: boolean } = {},
+  extra: { amount?: string; dates?: boolean } = {},
 ): ReportView {
   return { key, title, kind: "group", rows, first, ...extra };
 }
@@ -71,7 +70,6 @@ function GroupTable({ view }: { view: Extract<ReportView, { kind: "group" }> }) 
         <HeadRow>
           <Th>{view.first}</Th>
           <Th num>العدد</Th>
-          {view.qty && <Th num>{view.qty}</Th>}
           <Th num>{view.amount ?? "المبلغ"}</Th>
           <Th className="w-56">النسبة</Th>
         </HeadRow>
@@ -81,7 +79,6 @@ function GroupTable({ view }: { view: Extract<ReportView, { kind: "group" }> }) 
           <tr key={g.key} className="border-b last:border-0 hover:bg-muted/30">
             <Td className="font-medium">{groupLabel(view, g)}</Td>
             <Td num>{int(g.count)}</Td>
-            {view.qty && <Td num>{int(g.qty)}</Td>}
             <Td num className="font-semibold">
               {money(g.total)}
             </Td>
@@ -100,12 +97,11 @@ function GroupTable({ view }: { view: Extract<ReportView, { kind: "group" }> }) 
             </Td>
           </tr>
         ))}
-        {!view.rows.length && <EmptyRow cols={view.qty ? 5 : 4} text="مفيش حركة في الفترة دي." />}
+        {!view.rows.length && <EmptyRow cols={4} text="مفيش حركة في الفترة دي." />}
         {!!view.rows.length && (
           <tr className="bg-muted/40 font-bold">
             <Td>الإجمالي</Td>
             <Td num>{int(view.rows.reduce((s, g) => s + g.count, 0))}</Td>
-            {view.qty && <Td num>{int(view.rows.reduce((s, g) => s + g.qty, 0))}</Td>}
             <Td num>{money(total)}</Td>
             <Td />
           </tr>
@@ -185,7 +181,6 @@ function DocView({ view }: { view: ReportView }) {
           <tr data-pdf-break>
             <th>{view.first}</th>
             <th>العدد</th>
-            {view.qty && <th>{view.qty}</th>}
             <th>{view.amount ?? "المبلغ"}</th>
             <th>النسبة</th>
           </tr>
@@ -195,7 +190,6 @@ function DocView({ view }: { view: ReportView }) {
             <tr key={g.key} data-pdf-break>
               <td className="text-start">{groupLabel(view, g)}</td>
               <td>{int(g.count)}</td>
-              {view.qty && <td>{int(g.qty)}</td>}
               <td>{money(g.total)}</td>
               <td>{Math.round(g.share * 100)}٪</td>
             </tr>
@@ -203,7 +197,6 @@ function DocView({ view }: { view: ReportView }) {
           <tr className="doc-total" data-pdf-break>
             <td className="text-start">الإجمالي</td>
             <td>{int(view.rows.reduce((s, g) => s + g.count, 0))}</td>
-            {view.qty && <td>{int(view.rows.reduce((s, g) => s + g.qty, 0))}</td>}
             <td>{money(total)}</td>
             <td />
           </tr>
@@ -249,11 +242,10 @@ function DocView({ view }: { view: ReportView }) {
 function csvOf(view: ReportView): [string[], unknown[][]] {
   if (view.kind === "group")
     return [
-      [view.first, "العدد", ...(view.qty ? [view.qty] : []), view.amount ?? "المبلغ", "النسبة %"],
+      [view.first, "العدد", view.amount ?? "المبلغ", "النسبة %"],
       view.rows.map((g) => [
         groupLabel(view, g),
         g.count,
-        ...(view.qty ? [g.qty] : []),
         g.total,
         Math.round(g.share * 1000) / 10,
       ]),

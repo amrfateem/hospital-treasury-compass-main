@@ -771,8 +771,7 @@ function EInvoiceDialog({
             <HeadRow>
               <Th>البيان</Th>
               <Th>كود الصنف (EGS)</Th>
-              <Th num>الكمية</Th>
-              <Th num>سعر الوحدة</Th>
+              <Th num>السعر</Th>
               <Th num>خصم</Th>
               <Th>الضريبة</Th>
               <Th />
@@ -797,16 +796,6 @@ function EInvoiceDialog({
                     onChange={(e) => setLine(i, { itemCode: e.target.value })}
                     aria-label="كود الصنف"
                     className="h-8 w-32"
-                  />
-                </Td>
-                <Td>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    value={l.qty}
-                    onChange={(e) => setLine(i, { qty: Number(e.target.value) })}
-                    aria-label="الكمية"
-                    className="h-8 w-20"
                   />
                 </Td>
                 <Td>

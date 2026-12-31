@@ -92,6 +92,7 @@ describe("thermal receipt", () => {
         mrn: "MRN-1",
         amount: 100,
         total: 900,
+        paidBefore: 400,
         remainingAfter: 400,
         whatFor: "صورة دم كاملة",
         methodName: "نقدي",
@@ -107,8 +108,11 @@ describe("thermal receipt", () => {
     expect(html).toContain("أحمد &lt;علي&gt;");
     expect(html).toContain("الإجمالي");
     expect(html).toContain(money(900));
-    expect(html).toContain("المبلغ المدفوع");
+    expect(html).toContain("المدفوع سابقًا");
+    expect(html).toContain(money(400));
+    expect(html).toContain("المدفوع الآن");
     expect(html).toContain(money(100));
+    expect(html).not.toContain(">ك</th>");
     expect(html).toContain("المتبقي على المريض");
     expect(html).toContain(money(400));
     expect(html).toContain("COL-0001");

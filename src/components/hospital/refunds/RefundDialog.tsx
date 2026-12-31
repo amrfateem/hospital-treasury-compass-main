@@ -12,7 +12,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { BoxSelect, FieldRow, MethodSelect } from "@/components/hospital/kit";
-import { egp, int, isoDate, money } from "@/lib/hospital/format";
+import { egp, isoDate, money } from "@/lib/hospital/format";
 import { refundable } from "@/lib/hospital/refunds";
 import { requestRefund, useHospitalDB, type PatientInvoice } from "@/lib/hospital/store";
 
@@ -25,7 +25,7 @@ export function RefundDialog({
   onOpenChange: (o: boolean) => void;
 }) {
   const db = useHospitalDB();
-  const [qty, setQty] = useState<Record<number, string>>({});
+  const [selected, setSelected] = useState<Record<number, boolean>>({});
   const [reason, setReason] = useState("");
   const [date, setDate] = useState(isoDate(new Date()));
   const [boxId, setBoxId] = useState(
@@ -35,7 +35,7 @@ export function RefundDialog({
   const [error, setError] = useState("");
 
   useEffect(() => {
-    setQty({});
+    setSelected({});
     setReason("");
     setError("");
     setDate(isoDate(new Date()));
@@ -48,7 +48,7 @@ export function RefundDialog({
   const picked = r
     ? r.lines.map((l) => ({
         l,
-        q: Math.min(l.left, Math.max(0, Math.floor(Number(qty[l.index]) || 0))),
+        q: selected[l.index] ? l.left : 0,
       }))
     : [];
   const sum = picked.reduce((s, p) => s + p.q * p.l.unitShare, 0);
@@ -58,7 +58,7 @@ export function RefundDialog({
     e.preventDefault();
     if (!invoice) return;
     const lines = picked.filter((p) => p.q > 0).map((p) => ({ index: p.l.index, qty: p.q }));
-    if (!lines.length) return setError("اختر الخدمات المرتجعة أو اضغط «تحديد كل الخدمات».");
+    if (!lines.length) return setError("اختر الخدمات المرتجعة.");
     if (!reason.trim()) return setError("اكتب سبب المرتجع.");
     if (
       requestRefund({
@@ -96,7 +96,9 @@ export function RefundDialog({
                 size="sm"
                 variant="outline"
                 onClick={() =>
-                  setQty(Object.fromEntries(r.lines.map((l) => [l.index, String(l.left)])))
+                  setSelected(
+                    Object.fromEntries(r.lines.filter((l) => l.left > 0).map((l) => [l.index, true])),
+                  )
                 }
               >
                 تحديد كل الخدمات (إلغاء الإيصال)
@@ -107,9 +109,8 @@ export function RefundDialog({
                 <thead>
                   <tr className="border-b bg-secondary/60 text-xs text-secondary-foreground">
                     <th className="px-3 py-2 text-right">الخدمة</th>
-                    <th className="px-3 py-2 text-left">الكمية</th>
-                    <th className="px-3 py-2 text-left">دفع المريض / وحدة</th>
-                    <th className="px-3 py-2 text-left">الكمية المرتجعة</th>
+                    <th className="px-3 py-2 text-left">المتاح للرد</th>
+                    <th className="px-3 py-2 text-left">اختيار</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -124,25 +125,18 @@ export function RefundDialog({
                         )}
                       </td>
                       <td className="num px-3 py-2 text-left">
-                        {int(l.qty)}
-                        {l.left < l.qty && (
-                          <span className="block text-[11px] text-muted-foreground">
-                            متاح {int(l.left)}
-                          </span>
-                        )}
+                        {money(l.unitShare * l.left)}
                       </td>
-                      <td className="num px-3 py-2 text-left">{money(l.unitShare)}</td>
                       <td className="px-3 py-2">
-                        <Input
-                          aria-label={`الكمية المرتجعة من ${l.description}`}
-                          type="number"
-                          min="0"
-                          max={l.left}
+                        <input
+                          type="checkbox"
+                          aria-label={`اختيار ${l.description}`}
+                          checked={!!selected[l.index]}
                           disabled={!l.left}
-                          value={qty[l.index] ?? ""}
-                          onChange={(e) => setQty({ ...qty, [l.index]: e.target.value })}
-                          placeholder="٠"
-                          className="mr-auto h-8 w-20"
+                          onChange={(e) =>
+                            setSelected({ ...selected, [l.index]: e.target.checked })
+                          }
+                          className="size-4 accent-primary"
                         />
                       </td>
                     </tr>

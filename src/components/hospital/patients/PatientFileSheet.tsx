@@ -466,6 +466,7 @@ function PatientFile({
         onClose={() => setCollecting(false)}
         patient={p}
         total={m?.billed ?? 0}
+        paidBefore={m ? m.paidAtDesk + m.collected : 0}
         remaining={m?.remaining ?? 0}
         onDone={() => {
           void qc.invalidateQueries({ queryKey: patientMoneyKey });
@@ -487,6 +488,7 @@ export function CollectDialog({
   onClose,
   patient,
   total,
+  paidBefore,
   remaining,
   onDone,
 }: {
@@ -494,6 +496,7 @@ export function CollectDialog({
   onClose: () => void;
   patient: { id: string; fullName: string; mrn?: string | null; phone?: string | null };
   total: number;
+  paidBefore: number;
   remaining: number;
   onDone: () => void;
 }) {
@@ -557,7 +560,8 @@ export function CollectDialog({
       mrn: patient.mrn ?? undefined,
       phone: patient.phone ?? undefined,
       amount: n,
-      total: Math.max(total || 0, remaining),
+      total: Math.max(total || 0, paidBefore + n + remainingAfter),
+      paidBefore,
       remainingAfter,
       whatFor: whatFor || "رصيد متبقي على حساب المريض",
       methodName,

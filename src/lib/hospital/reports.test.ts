@@ -88,11 +88,11 @@ describe("revenue report", () => {
     expect(revenueReport(d, NOV).totals.netAfterRefunds).toBe(550);
   });
 
-  it("counts services with their quantities and includes both range ends", () => {
+  it("groups services by total and includes both range ends", () => {
     const r = revenueReport(db(), { from: "2026-11-10", to: "2026-12-01" });
     expect(r.totals.count).toBe(3);
     const cbc = r.byService.find((s) => s.label.startsWith("صورة دم"))!;
-    expect([cbc.qty, cbc.total]).toEqual([4, 400]);
+    expect(cbc.total).toBe(400);
   });
 });
 

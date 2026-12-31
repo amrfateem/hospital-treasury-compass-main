@@ -37,7 +37,6 @@ export interface ReportGroup {
   key: string;
   label: string;
   count: number;
-  qty: number;
   total: number;
   /** Share of the grand total (0..1). */
   share: number;
@@ -48,15 +47,13 @@ export function groupRows<T>(
   rows: T[],
   key: (r: T) => { key: string; label: string },
   amount: (r: T) => number,
-  qty: (r: T) => number = () => 1,
   sortByKey = false,
 ): ReportGroup[] {
   const map = new Map<string, ReportGroup>();
   for (const r of rows) {
     const k = key(r);
-    const g = map.get(k.key) ?? { ...k, count: 0, qty: 0, total: 0, share: 0 };
+    const g = map.get(k.key) ?? { ...k, count: 0, total: 0, share: 0 };
     g.count++;
-    g.qty = r2(g.qty + qty(r));
     g.total = r2(g.total + amount(r));
     map.set(k.key, g);
   }
@@ -96,7 +93,6 @@ export interface RevenueLine {
 export interface ServiceRow {
   description: string;
   department: string;
-  qty: number;
   total: number;
 }
 
@@ -117,7 +113,7 @@ export function revenueReport(db: HospitalDB, f: ReportFilters) {
       const services = [
         ...(a.room > 0 ? [`إقامة ${a.days} يوم`] : []),
         ...(a.supervision > 0 ? [`إشراف طبي ${a.days} يوم`] : []),
-        ...inv.items.map((it) => (it.qty > 1 ? `${it.description} ×${it.qty}` : it.description)),
+        ...inv.items.map((it) => it.description),
       ].join("، ");
       return {
         id: inv.id,
@@ -148,21 +144,18 @@ export function revenueReport(db: HospitalDB, f: ReportFilters) {
     const rows: ServiceRow[] = inv.items.map((it) => ({
       description: it.description.trim(),
       department: inv.department,
-      qty: it.qty,
       total: r2(it.qty * it.unitPrice),
     }));
     if (a.room > 0)
       rows.push({
-        description: "إقامة (يوم)",
+        description: "إقامة",
         department: inv.department,
-        qty: a.days,
         total: a.room,
       });
     if (a.supervision > 0)
       rows.push({
-        description: "إشراف طبي (يوم)",
+        description: "إشراف طبي",
         department: inv.department,
-        qty: a.days,
         total: a.supervision,
       });
     return rows;
@@ -216,7 +209,6 @@ export function revenueReport(db: HospitalDB, f: ReportFilters) {
         label: `${s.description} — ${dept(s.department)}`,
       }),
       (s) => s.total,
-      (s) => s.qty,
     ),
     byDoctor: groupRows(
       lines,
@@ -237,7 +229,6 @@ export function revenueReport(db: HospitalDB, f: ReportFilters) {
       lines,
       (l) => dayKey(l.date),
       (l) => l.total,
-      () => 1,
       true,
     ),
   };
@@ -354,7 +345,6 @@ export function paymentsReport(db: HospitalDB, f: ReportFilters) {
       lines,
       (l) => dayKey(l.date),
       (l) => l.amount,
-      () => 1,
       true,
     ),
   };
@@ -445,14 +435,12 @@ export function pettyReport(db: HospitalDB, f: ReportFilters) {
       lines,
       (l) => monthKey(l.date),
       (l) => l.amount,
-      () => 1,
       true,
     ),
     byDay: groupRows(
       lines,
       (l) => dayKey(l.date),
       (l) => l.amount,
-      () => 1,
       true,
     ),
   };

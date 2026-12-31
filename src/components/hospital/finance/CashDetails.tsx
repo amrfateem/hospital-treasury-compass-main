@@ -584,7 +584,6 @@ function DetailDialog({
               <thead>
                 <tr className="border-b text-xs text-muted-foreground">
                   <th className="py-2 text-start">الخدمة</th>
-                  <th className="py-2">الكمية</th>
                   <th className="py-2 text-end">القيمة</th>
                 </tr>
               </thead>
@@ -592,7 +591,6 @@ function DetailDialog({
                 {invoice.invoice.items.map((it, i) => (
                   <tr key={i} className="border-b last:border-0">
                     <td className="py-2">{it.description}</td>
-                    <td className="py-2 text-center">{it.qty}</td>
                     <td className="py-2 text-end">{money(it.qty * it.unitPrice)}</td>
                   </tr>
                 ))}

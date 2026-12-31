@@ -242,9 +242,7 @@ function Account({
                             {c.stockItemId ? " (من المخزن)" : ""}
                           </span>
                         </td>
-                        <td className="num px-3 py-2 text-left">
-                          {int(c.qty)} × {money(c.unitPrice)}
-                        </td>
+                        <td className="num px-3 py-2 text-left">{money(c.unitPrice)}</td>
                         <td className="num px-3 py-2 text-left font-semibold">
                           {money(c.qty * c.unitPrice)}
                         </td>
@@ -629,7 +627,6 @@ function AddCharge({ adm, today }: { adm: Admission; today: string }) {
   const db = useHospitalDB();
   const [dept, setDept] = useState("lab");
   const [q, setQ] = useState("");
-  const [qty, setQty] = useState("1");
   const [manual, setManual] = useState({ description: "", price: "" });
   const entries = useMemo<Entry[]>(() => {
     const { own, shared } = servicesForDesk(db.lists.services, { department: dept, stay: true });
@@ -657,7 +654,6 @@ function AddCharge({ adm, today }: { adm: Admission; today: string }) {
     return list;
   }, [db.lists, db.stockItems, db.stockMoves, dept, today]);
   const shown = entries.filter((e) => matches(q, e.name, e.group)).slice(0, 60);
-  const n = Math.max(1, Math.floor(Number(qty) || 1));
 
   function add(e: Entry) {
     if (!(e.price > 0)) {
@@ -669,7 +665,7 @@ function AddCharge({ adm, today }: { adm: Admission; today: string }) {
         date: today < adm.date ? adm.date : today,
         department: dept,
         description: e.name,
-        qty: n,
+        qty: 1,
         unitPrice: e.price,
         kind: e.kind,
         stockItemId: e.stockItemId,
@@ -681,7 +677,7 @@ function AddCharge({ adm, today }: { adm: Admission; today: string }) {
   return (
     <section className="rounded-lg border bg-muted/30 p-3">
       <h3 className="mb-2 text-sm font-semibold">إضافة خدمة أو دواء على الحساب</h3>
-      <div className="grid gap-4 sm:grid-cols-[14rem_1fr_5rem]">
+      <div className="grid gap-4 sm:grid-cols-[14rem_1fr]">
         <DeptSelect
           value={dept}
           onChange={(v) => {
@@ -700,13 +696,6 @@ function AddCharge({ adm, today }: { adm: Admission; today: string }) {
             aria-label="بحث في خدمات القسم"
           />
         </div>
-        <Input
-          aria-label="الكمية"
-          type="number"
-          min="1"
-          value={qty}
-          onChange={(e) => setQty(e.target.value)}
-        />
       </div>
       <div className="mt-2 grid max-h-56 gap-1.5 overflow-y-auto sm:grid-cols-2">
         {shown.map((e) => (
@@ -752,7 +741,7 @@ function AddCharge({ adm, today }: { adm: Admission; today: string }) {
               date: today < adm.date ? adm.date : today,
               department: dept,
               description: manual.description.trim(),
-              qty: n,
+              qty: 1,
               unitPrice: Number(manual.price),
             })
           ) {

@@ -1,4 +1,4 @@
-import { FolderOpen, Loader2, Minus, Plus, Search, Stethoscope, Trash2, X } from "lucide-react";
+import { FolderOpen, Loader2, Plus, Search, Stethoscope, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -441,26 +441,15 @@ export function InvoiceDialog({
   }, [allGroups, sharedServices, catalogGroup, catalogQuery]);
 
   function addService(svc: CatalogEntry) {
-    const chosen = qtyOf(svc.name);
-    if (svc.stockItemId && (svc.balance ?? 0) <= chosen) {
+    if (items.some((i) => i.description.trim() === svc.name)) return;
+    if (svc.stockItemId && (svc.balance ?? 0) <= 0) {
       toast.error(`لا يوجد رصيد كافٍ من «${svc.name}» في المخزن.`);
       return;
     }
-    if (
-      svc.stockItemId &&
-      svc.reorderLevel != null &&
-      (svc.balance ?? 0) - (chosen + 1) <= svc.reorderLevel
-    ) {
+    if (svc.stockItemId && svc.reorderLevel != null && (svc.balance ?? 0) - 1 <= svc.reorderLevel) {
       toast.warning(
-        `تنبيه نقص: «${svc.name}» سيصل إلى ${int((svc.balance ?? 0) - (chosen + 1))} ${svc.unit ?? ""} — حد التنبيه ${int(svc.reorderLevel)}.`,
+        `تنبيه نقص: «${svc.name}» سيصل إلى ${int((svc.balance ?? 0) - 1)} ${svc.unit ?? ""} — حد التنبيه ${int(svc.reorderLevel)}.`,
       );
-    }
-    const at = items.findIndex((i) => i.description.trim() === svc.name);
-    if (at >= 0) {
-      setItems(
-        items.map((it, i) => (i === at ? { ...it, qty: String((Number(it.qty) || 0) + 1) } : it)),
-      );
-      return;
     }
     const row: ItemDraft = {
       description: svc.name,
@@ -472,10 +461,6 @@ export function InvoiceDialog({
     const emptyIdx = items.findIndex((i) => !i.description.trim() && !i.unitPrice);
     setItems(emptyIdx >= 0 ? items.map((it, i) => (i === emptyIdx ? row : it)) : [...items, row]);
   }
-  const qtyOf = (name: string) =>
-    items
-      .filter((i) => i.description.trim() === name)
-      .reduce((s, i) => s + (Number(i.qty) || 0), 0);
   const setItem = (idx: number, k: keyof ItemDraft, v: string) =>
     setItems(items.map((it, i) => (i === idx ? { ...it, [k]: v } : it)));
 
@@ -539,9 +524,9 @@ export function InvoiceDialog({
       if (stay.dischargeDate && stay.dischargeDate < stay.admitDate)
         return setError("تاريخ الخروج قبل تاريخ الدخول.");
       if (!(Number(stay.roomRate) > 0)) return setError("اكتب سعر يوم الإقامة.");
-    } else if (!valid.length) return setError("أضف خدمة واحدة على الأقل بكمية وسعر.");
+    } else if (!valid.length) return setError("أضف خدمة واحدة على الأقل بسعر.");
     if (valid.length !== parsed.filter((i) => i.description || i.unitPrice).length)
-      return setError("أكمل بيانات كل الخدمات (البيان والكمية والسعر) أو احذف الصف الناقص.");
+      return setError("أكمل بيانات كل الخدمات (البيان والسعر) أو احذف الصف الناقص.");
     if (payer && !(Number(payerPct) >= 0 && Number(payerPct) <= 100))
       return setError("نسبة التغطية يجب أن تكون بين ٠ و١٠٠.");
     if (creditId !== NONE && !(Number(creditAmt) > 0))
@@ -974,13 +959,12 @@ export function InvoiceDialog({
                 {items.map((it, idx) => (
                   <div
                     key={idx}
-                    className="grid grid-cols-[4rem_1fr_auto] items-center gap-4 border-b pb-2 last:border-0 sm:grid-cols-[1fr_4.5rem_6.5rem_auto] sm:border-0 sm:pb-0"
+                    className="grid grid-cols-[1fr_auto] items-center gap-4 border-b pb-2 last:border-0 sm:grid-cols-[1fr_6.5rem_auto] sm:border-0 sm:pb-0"
                   >
                     <Input
                       aria-label="بيان الخدمة"
                       placeholder="بيان الخدمة"
                       list="service-names"
-                      className="col-span-3 sm:col-span-1"
                       value={it.description}
                       onChange={(e) => {
                         const v = e.target.value;
@@ -1000,13 +984,6 @@ export function InvoiceDialog({
                           ),
                         );
                       }}
-                    />
-                    <Input
-                      aria-label="الكمية"
-                      type="number"
-                      min="1"
-                      value={it.qty}
-                      onChange={(e) => setItem(idx, "qty", e.target.value)}
                     />
                     {(() => {
                       const svc = catalogFor(it);
@@ -1036,7 +1013,7 @@ export function InvoiceDialog({
                       );
                     })()}
                     {lineHasShare(it) && (
-                      <div className="col-span-3 flex flex-wrap items-center gap-2 rounded-md bg-primary/5 px-2 py-1.5 text-xs order-last sm:col-span-4">
+                      <div className="col-span-2 order-last flex flex-wrap items-center gap-2 rounded-md bg-primary/5 px-2 py-1.5 text-xs sm:col-span-3">
                         <Stethoscope className="size-3.5 text-primary" />
                         <span className="font-semibold text-primary">ليها حق للطبيب —</span>
                         <span className="text-muted-foreground">الطبيب اللي طلبها / عملها:</span>
@@ -1397,13 +1374,13 @@ export function InvoiceDialog({
                   </h4>
                   <div className="grid gap-1.5">
                     {svcs.map((s) => {
-                      const q = qtyOf(s.name);
+                      const selected = items.some((i) => i.description.trim() === s.name);
                       return (
                         <div
                           key={s.id}
                           className={cn(
                             "flex items-center gap-1 rounded-md border bg-card text-sm transition-colors",
-                            q > 0 && "border-primary bg-primary/5",
+                            selected && "border-primary bg-primary/5",
                           )}
                         >
                           <button
@@ -1434,37 +1411,6 @@ export function InvoiceDialog({
                               {s.price ? money(s.price) : "بدون سعر بيع"}
                             </span>
                           </button>
-                          {q > 0 && (
-                            <span className="flex shrink-0 items-center gap-0.5 pl-1">
-                              <span className="num min-w-5 rounded bg-primary px-1 text-center text-xs font-bold text-primary-foreground">
-                                {int(q)}
-                              </span>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className="size-6"
-                                aria-label={`إنقاص ${s.name}`}
-                                onClick={() => {
-                                  const at = items.findIndex(
-                                    (i) => i.description.trim() === s.name,
-                                  );
-                                  const n = (Number(items[at]!.qty) || 0) - 1;
-                                  setItems(
-                                    n > 0
-                                      ? items.map((it, i) =>
-                                          i === at ? { ...it, qty: String(n) } : it,
-                                        )
-                                      : items.length > 1
-                                        ? items.filter((_, i) => i !== at)
-                                        : [emptyItem()],
-                                  );
-                                }}
-                              >
-                                <Minus className="size-3.5" />
-                              </Button>
-                            </span>
-                          )}
                         </div>
                       );
                     })}

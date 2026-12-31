@@ -103,10 +103,10 @@ export function thermalReceiptHtml(
     if (inv.stay.room) info.push(["السرير", inv.stay.room]);
   }
 
-  const items: [string, number, number][] = [];
-  if (inv.stay && a.room > 0) items.push(["إقامة (يوم)", a.days, a.room]);
-  if (inv.stay && a.supervision > 0) items.push(["إشراف طبي (يوم)", a.days, a.supervision]);
-  for (const it of inv.items) items.push([it.description, it.qty, it.qty * it.unitPrice]);
+  const items: [string, number][] = [];
+  if (inv.stay && a.room > 0) items.push([inv.department === "icu" ? "إقامة بالعناية" : "إقامة", a.room]);
+  if (inv.stay && a.supervision > 0) items.push(["إشراف طبي", a.supervision]);
+  for (const it of inv.items) items.push([it.description, it.qty * it.unitPrice]);
 
   const totals = [line("الإجمالي", money(a.subtotal))];
   if (a.discount > 0) totals.push(line("الخصم", `(${money(a.discount)})`));
@@ -132,13 +132,10 @@ export function thermalReceiptHtml(
     ${info.map(([k, v]) => line(k, esc(v))).join("")}
     </section>
     <table>
-      <thead><tr><th class="d">البيان</th><th>ك</th><th class="v">القيمة</th></tr></thead>
+      <thead><tr><th class="d">البيان</th><th class="v">القيمة</th></tr></thead>
       <tbody>
         ${items
-          .map(
-            ([d, q, v]) =>
-              `<tr><td class="d">${esc(d)}</td><td>${esc(int(q))}</td><td class="v">${esc(money(v))}</td></tr>`,
-          )
+          .map(([d, v]) => `<tr><td class="d">${esc(d)}</td><td class="v">${esc(money(v))}</td></tr>`)
           .join("")}
       </tbody>
     </table>
@@ -195,7 +192,7 @@ header p { margin: 2px 0; font-size: ${px(narrow ? 9 : 10.5)}; overflow-wrap: an
 table { width: 100%; border-collapse: collapse; margin: 8px 0; table-layout: fixed; }
 th { border-top: 2px solid #000; border-bottom: 1px solid #000; font-weight: 800; padding: 5px 2px; }
 td { padding: 6px 2px; vertical-align: top; border-bottom: 1px dotted #000; text-align: center; overflow-wrap: anywhere; }
-th:nth-child(2) { width: 12%; } th.v { width: 31%; }
+th.d { width: 69%; } th.v { width: 31%; }
 .d { text-align: right; } .v { text-align: left; }
 .totals { border-bottom: 1px solid #000; padding: 3px 0 8px; margin-bottom: 5px; }
 .due { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: #000; color: #fff; border: 2px solid #000; border-radius: 6px; padding: 7px; margin: 7px 0; font-weight: 800; }
@@ -219,6 +216,7 @@ export function thermalPaymentHtml(
     phone?: string | undefined;
     amount: number;
     total: number;
+    paidBefore: number;
     remainingAfter: number;
     whatFor: string;
     methodName: string;
@@ -257,12 +255,13 @@ export function thermalPaymentHtml(
       ${info.phone ? row("التليفون", esc(info.phone)) : ""}
     </section>
     <table>
-      <thead><tr><th class="d">البيان</th><th>ك</th><th class="v">القيمة</th></tr></thead>
-      <tbody><tr><td class="d">${esc(whatFor)}</td><td>١</td><td class="v">${esc(money(info.amount))}</td></tr></tbody>
+      <thead><tr><th class="d">البيان</th><th class="v">القيمة</th></tr></thead>
+      <tbody><tr><td class="d">${esc(whatFor)}</td><td class="v">${esc(money(info.amount))}</td></tr></tbody>
     </table>
     <section class="totals">
       ${line("الإجمالي", `${esc(money(info.total))} ج.م`)}
-      <div class="due"><span>المبلغ المدفوع</span><b>${esc(money(info.amount))} ج.م</b></div>
+      ${line("المدفوع سابقًا", `${esc(money(info.paidBefore))} ج.م`)}
+      <div class="due"><span>المدفوع الآن</span><b>${esc(money(info.amount))} ج.م</b></div>
       <div class="due remaining"><span>المتبقي على المريض</span><b>${esc(money(info.remainingAfter))} ج.م</b></div>
     </section>
     ${line("طريقة الدفع", esc(info.methodName))}
@@ -306,7 +305,7 @@ header p { margin: 2px 0; font-size: ${px(narrow ? 9 : 10.5)}; overflow-wrap: an
 table { width: 100%; border-collapse: collapse; margin: 8px 0; table-layout: fixed; }
 th { border-top: 2px solid #000; border-bottom: 1px solid #000; font-weight: 800; padding: 5px 2px; }
 td { padding: 6px 2px; vertical-align: top; border-bottom: 1px dotted #000; text-align: center; overflow-wrap: anywhere; }
-th:nth-child(2) { width: 12%; } th.v { width: 31%; }
+th.d { width: 69%; } th.v { width: 31%; }
 .d { text-align: right; } .v { text-align: left; }
 .totals { border-bottom: 1px solid #000; padding: 3px 0 8px; margin-bottom: 5px; }
 .due { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: #000; color: #fff; border: 2px solid #000; border-radius: 6px; padding: 7px; margin: 7px 0; font-weight: 800; }

@@ -89,7 +89,6 @@ function RevenueReportsPage() {
   const views = [
     groupView("dept", "حسب القسم", r.byDepartment, "القسم", { amount: "صافي الإيراد" }),
     groupView("service", "حسب الخدمة", r.byService, "الخدمة — القسم", {
-      qty: "الكمية",
       amount: "القيمة قبل الخصم",
     }),
     groupView("doctor", "حسب الطبيب", r.byDoctor, "الطبيب", { amount: "صافي الإيراد" }),
