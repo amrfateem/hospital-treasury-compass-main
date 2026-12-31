@@ -56,6 +56,13 @@ if (tls) {
       .replace(/;\s*SameSite=None\b/gi, "; SameSite=Lax")
       .replace(/;\s*Partitioned\b/gi, "");
   const proxy = createServer((req, res) => {
+    const headers = { ...req.headers, host: req.headers.host || "alrahma.local" };
+    // The upstream server is HTTPS, so its CSRF check expects https:// origins; the browser on
+    // LAN HTTP sends http:// origins. Rewrite only the origin/referer scheme.
+    for (const key of ["origin", "referer"]) {
+      if (typeof headers[key] === "string" && headers[key].startsWith("http://"))
+        headers[key] = headers[key].replace(/^http:\/\//, "https://");
+    }
     const upstream = httpsRequest(
       {
         host: "127.0.0.1",
@@ -63,10 +70,12 @@ if (tls) {
         method: req.method,
         path: req.url || "/",
         rejectUnauthorized: false,
-        headers: { ...req.headers, host: req.headers.host || "alrahma.local" },
+        headers,
       },
       (ures) => {
         const headers = { ...ures.headers };
+        if (typeof headers.location === "string" && headers.location.startsWith("https://"))
+          headers.location = headers.location.replace(/^https:\/\//, "http://");
         if (headers["set-cookie"])
           headers["set-cookie"] = headers["set-cookie"].map(lanCookie);
         res.writeHead(ures.statusCode || 502, headers);
