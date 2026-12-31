@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import qrcode from "qrcode-generator";
 import { Check, Copy, Globe2, Info } from "lucide-react";
 import { toast } from "sonner";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -81,18 +82,24 @@ export function ServerAddress({
     addresses?.urls[0] ??
     (typeof window === "undefined" ? "http://alrahma.local" : window.location.origin);
   const labelFor = (url: string) => {
-    if (!url.includes(".nip.io")) {
-      try {
-        const host = new URL(url).hostname;
-        if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) return "عنوان الشبكة (للموبايل)";
-      } catch {
-        /* ignore */
-      }
-      if (url.startsWith("https:")) return "HTTPS (شهادة داخلية)";
-      return "الاسم المحلي (mDNS)";
+    if (url.includes(".nip.io")) return "اسم DNS يعمل على الموبايل";
+    try {
+      if (/^\d+\.\d+\.\d+\.\d+$/.test(new URL(url).hostname)) return "عنوان الشبكة (للموبايل)";
+    } catch {
+      /* ignore */
     }
-    return "اسم DNS يعمل على الموبايل";
+    return "رابط السيرفر";
   };
+  const qrSrc = useMemo(() => {
+    try {
+      const qr = qrcode(0, "M");
+      qr.addData(primary);
+      qr.make();
+      return qr.createDataURL(4, 2);
+    } catch {
+      return "";
+    }
+  }, [primary]);
   // Staff type the name alone; port 80/443 never belongs in the address.
   const label = primary
     .replace(/^https?:\/\//, "")
@@ -135,6 +142,18 @@ export function ServerAddress({
             افتح أحد هذه الروابط من متصفح أي جهاز على نفس الشبكة، ثم سجّل الدخول بحسابك.
           </p>
         </div>
+        {qrSrc && (
+          <div className="flex flex-col items-center gap-1 border-b px-4 py-3">
+            <img
+              src={qrSrc}
+              alt={`QR ${primary}`}
+              className="size-40 rounded-md bg-white p-1"
+            />
+            <p className="text-[11px] text-muted-foreground">
+              امسح الكود بكاميرا الموبايل لفتح الرابط
+            </p>
+          </div>
+        )}
         <ul className="max-h-64 overflow-y-auto p-2">
           {(addresses?.urls ?? [primary]).map((url) => (
             <li key={url}>
@@ -162,9 +181,8 @@ export function ServerAddress({
         <div className="flex items-start gap-2 border-t px-4 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
           <Info className="mt-0.5 size-3.5 shrink-0" />
           <span>
-            على الموبايل استخدم أول رابط (عنوان الشبكة IP) أو رابط DNS. الاسم المحلي
-            (alrahma.local) يعتمد على mDNS وقد لا يعمل على بعض الهواتف. لا بد أن يكون الجهاز على
-            نفس شبكة السيرفر.
+            على الموبايل امسح الكود أو استخدم أول رابط (عنوان الشبكة IP). لا بد أن يكون الجهاز
+            على نفس شبكة السيرفر.
           </span>
         </div>
       </PopoverContent>

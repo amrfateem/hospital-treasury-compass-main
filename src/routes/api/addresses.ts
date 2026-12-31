@@ -17,8 +17,7 @@ export const Route = createFileRoute("/api/addresses")({
         const suffix = port === 80 || port === 443 ? "" : `:${port}`;
         const scheme = tls ? "https" : "http";
         const ips = lanAddresses();
-        const https = [`${scheme}://${host}${suffix}`, ...ips.map((ip) => `${scheme}://${ip}${suffix}`)];
-        let urls = https;
+        let urls = ips.map((ip) => `${scheme}://${ip}${suffix}`);
         const dataDir = process.env["ALRAHMA_DATA_DIR"];
         if (dataDir) {
           try {
@@ -33,7 +32,7 @@ export const Route = createFileRoute("/api/addresses")({
                     ...ips.map((ip) => `http://${ip}${httpSuffix}`),
                     ...ips.map((ip) => `http://alrahma.${ip}.nip.io${httpSuffix}`),
                   ]
-                : [`http://${host}${httpSuffix}`];
+                : [];
             }
           } catch {
             /* keep HTTPS list */

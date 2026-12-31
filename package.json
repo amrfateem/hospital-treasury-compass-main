@@ -1,6 +1,6 @@
 {
   "name": "alrahma-hospital",
-  "version": "0.3.10",
+  "version": "0.3.11",
   "private": true,
   "sideEffects": false,
   "type": "module",
@@ -73,6 +73,7 @@
     "jspdf": "^4.2.1",
     "lucide-react": "^0.575.0",
     "multicast-dns": "^7.2.5",
+    "qrcode-generator": "^2.0.4",
     "react": "^19.2.0",
     "react-day-picker": "^9.14.0",
     "react-dom": "^19.2.0",
