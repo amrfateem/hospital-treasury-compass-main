@@ -547,7 +547,6 @@ describe("staff advances deducted from salary in installments", () => {
         reason: "ظرف طارئ",
       },
     });
-    db = run(db, "decideAdvance", { id: "a1", approve: true }, fin);
     db = run(
       db,
       "payAdvance",
@@ -557,7 +556,7 @@ describe("staff advances deducted from salary in installments", () => {
     return db;
   }
 
-  it("needs approval and a finance manager to pay it", () => {
+  it("can be paid directly; a role without payroll permission cannot", () => {
     let db = base();
     db = run(db, "requestAdvance", {
       id: "a1",
@@ -571,12 +570,10 @@ describe("staff advances deducted from salary in installments", () => {
       },
     });
     expect(() =>
-      run(db, "payAdvance", { id: "a1", date: "2026-11-05", boxId: "main", method: "cash" }, fin),
-    ).toThrow(/لم تُعتمد/);
-    db = run(db, "decideAdvance", { id: "a1", approve: true }, fin);
-    expect(() =>
       run(db, "payAdvance", { id: "a1", date: "2026-11-05", boxId: "main", method: "cash" }, desk),
     ).toThrow();
+    db = run(db, "payAdvance", { id: "a1", date: "2026-11-05", boxId: "main", method: "cash" }, fin);
+    expect(db.advances[0]!.status).toBe("paid");
   });
 
   it("splits 3000 over 4 months as 750 each", () => {

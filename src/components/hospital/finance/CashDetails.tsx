@@ -265,8 +265,6 @@ export function CashDetails({
 
   return (
     <>
-      {approveBox()}
-
       <FilterBar>
         <SearchBox
           value={query}
@@ -352,9 +350,6 @@ export function CashDetails({
         <span className="text-muted-foreground">
           إجمالي القيود لنفس الفترة: <b className="num">{money(ledgerTotal)}</b>
         </span>
-        {approvalCount > 0 && (
-          <span className="font-semibold text-copper">{approvalCount} بانتظار الاعتماد</span>
-        )}
       </div>
 
       {tab === "revenue" ? (
@@ -405,9 +400,6 @@ export function CashDetails({
                   </Td>
                   <Td className="text-xs">
                     {invoice.unlocked ? "مفتوح للتعديل" : invoice.printedAt ? "مطبوع" : "غير مطبوع"}
-                    {pendingChanges.some((r) => r.invoiceId === invoice.id) && (
-                      <span className="ms-1 text-copper">• طلب معلق</span>
-                    )}
                   </Td>
                   <Td>
                     <Button

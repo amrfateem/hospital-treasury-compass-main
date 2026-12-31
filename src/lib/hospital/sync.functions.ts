@@ -11,6 +11,31 @@ const state = () => import("./state.server");
 
 /** Work outside the document that must follow some operations (after they are saved). */
 async function afterOp(op: string, args: unknown, before: HospitalDB) {
+  if (op === "resetSystem") {
+    const parts = (args as { parts?: string[] }).parts ?? [];
+    if (!parts.includes("patients")) return;
+    const { run, all, transaction } = await import("@/lib/local/db.server");
+    const { unlinkSync } = await import("node:fs");
+    const { safeFilePath } = await import("@/lib/hospital/files.server");
+    const files = all<{ id: string; path: string }>(
+      "SELECT id, path FROM stored_files WHERE owner_kind = 'patient'",
+    );
+    transaction(() => {
+      for (const f of files) run("DELETE FROM stored_files WHERE id = ?", f.id);
+      run("DELETE FROM appointments");
+      run("DELETE FROM lab_orders");
+      run("DELETE FROM medical_visits");
+      run("DELETE FROM patients");
+    });
+    for (const f of files) {
+      try {
+        unlinkSync(safeFilePath(f.path));
+      } catch {
+        /* missing file is fine */
+      }
+    }
+    return;
+  }
   if (op === "savePatientInvoice") {
     const a = args as { input?: { patientId?: string | null; department?: string | null } };
     const patientId = a.input?.patientId;
@@ -25,11 +50,12 @@ async function afterOp(op: string, args: unknown, before: HospitalDB) {
     );
     return;
   }
-  if (op !== "decidePatientDelete") return;
-  const a = args as { id: string; approve: boolean };
-  if (!a.approve) return;
+  if (op !== "decidePatientDelete" && op !== "requestPatientDelete") return;
+  const a = args as { id: string; approve?: boolean; patientId?: string };
+  if (op === "decidePatientDelete" && !a.approve) return;
   const req = before.patientDeleteRequests.find((r) => r.id === a.id);
-  if (!req) return;
+  const patientId = op === "requestPatientDelete" ? a.patientId : req?.patientId;
+  if (!patientId) return;
   const [{ all, run, transaction }, { unlinkSync }, { safeFilePath }] = await Promise.all([
     import("@/lib/local/db.server"),
     import("node:fs"),
@@ -37,13 +63,13 @@ async function afterOp(op: string, args: unknown, before: HospitalDB) {
   ]);
   const files = all<{ id: string; path: string }>(
     "SELECT id, path FROM stored_files WHERE owner_kind = 'patient' AND owner_id = ?",
-    req.patientId,
+    patientId,
   );
   // The rows go in one transaction; the files leave afterwards, so a crash never leaves rows
   // deleted while a second copy of the same rows is still committed.
   transaction(() => {
     for (const f of files) run("DELETE FROM stored_files WHERE id = ?", f.id);
-    run("DELETE FROM patients WHERE id = ?", req.patientId);
+    run("DELETE FROM patients WHERE id = ?", patientId);
   });
   for (const f of files) {
     try {
@@ -80,9 +106,6 @@ export const applyHospitalOp = createServerFn({ method: "POST" })
   })
   .handler(async ({ data, context }): Promise<OpResponse> => {
     const me = context.me as Me;
-    const { licenseStatus } = await import("@/lib/license/license.server");
-    if (!licenseStatus().active)
-      throw new Error("النسخة غير مفعّلة — أدخل رقم التفعيل من شاشة البرنامج.");
     // The server's own date decides fiscal and daily locks; a client clock must not.
     const today = isoDate(new Date());
     const s = await state();

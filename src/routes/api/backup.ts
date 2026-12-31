@@ -37,12 +37,6 @@ export const Route = createFileRoute("/api/backup")({
         );
         if (!me) return new Response("Unauthorized", { status: 401 });
         if (me.role !== "admin") return new Response("Forbidden", { status: 403 });
-        const { licenseStatus } = await import("@/lib/license/license.server");
-        if (!licenseStatus().active)
-          return Response.json(
-            { ok: false, error: "النسخة غير مفعّلة — أدخل رقم التفعيل من شاشة البرنامج." },
-            { status: 403 },
-          );
         const { originAllowed } = await import("@/lib/hospital/origin");
         if (!originAllowed(request.headers.get("origin"), request.headers.get("host")))
           return new Response("Forbidden", { status: 403 });

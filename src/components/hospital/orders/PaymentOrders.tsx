@@ -40,7 +40,6 @@ import { StatusBadge } from "./StatusBadge";
 import { findDepartment, GENERAL_DEPT_ID } from "@/lib/hospital/constants";
 import { dateLabel, egp, isoDate, money } from "@/lib/hospital/format";
 import {
-  decidePaymentOrder,
   deletePaymentOrder,
   findBox,
   listLabel,
@@ -50,7 +49,6 @@ import {
   savePaymentOrder,
   unpayPaymentOrder,
   useCan,
-  useCanApprove,
   useHospitalDB,
   type OrderStatus,
   type PaymentOrder,
@@ -60,7 +58,6 @@ export function PaymentOrders() {
   const db = useHospitalDB();
   const canEdit = useCan("orders");
   const canAdd = useCan("orders", "add");
-  const approver = useCanApprove();
   const [status, setStatus] = useState<"all" | OrderStatus>("all");
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<PaymentOrder | null | "new">(null);
@@ -169,33 +166,7 @@ export function PaymentOrders() {
               </Td>
               <Td>
                 <div className="flex flex-wrap justify-end gap-1">
-                  {o.status === "pending" && approver(o) && (
-                    <>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() =>
-                          decidePaymentOrder(o.id, true) && toast.success("تم اعتماد أمر الصرف.")
-                        }
-                      >
-                        <Check /> اعتماد
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        aria-label="رفض"
-                        className="text-destructive"
-                        onClick={() => {
-                          const note = window.prompt("سبب الرفض:") ?? undefined;
-                          if (note !== undefined && decidePaymentOrder(o.id, false, note))
-                            toast.success("تم رفض أمر الصرف.");
-                        }}
-                      >
-                        <X />
-                      </Button>
-                    </>
-                  )}
-                  {o.status === "approved" && canAdd && (
+                  {o.status !== "paid" && o.status !== "rejected" && canAdd && (
                     <Button size="sm" onClick={() => setPaying(o)}>
                       <Banknote /> صرف
                     </Button>
@@ -223,7 +194,7 @@ export function PaymentOrders() {
                   >
                     <FileDown />
                   </Button>
-                  {o.status === "pending" && canEdit && (
+                  {o.status !== "paid" && o.status !== "rejected" && canEdit && (
                     <Button
                       size="icon"
                       variant="ghost"
@@ -279,7 +250,7 @@ export function PaymentOrders() {
               ["المبلغ", egp(printing.amount)],
               ["الحالة", ORDER_STATUS_LABELS[printing.status]],
               ["طالب الصرف", printing.requestedBy],
-              ["المعتمد", printing.decidedBy ?? "—"],
+              ["طلبه", printing.requestedBy ?? "—"],
               ["صُرف من", printing.status === "paid" ? findBox(db, printing.boxId).name : "—"],
             ]}
           />
@@ -322,7 +293,7 @@ function OrderDialog({
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (savePaymentOrder({ ...f, amount: Number(f.amount) }, order)) {
-      toast.success(order ? "تم تعديل أمر الصرف." : "تم إنشاء أمر الصرف — بانتظار الاعتماد.");
+      toast.success(order ? "تم تعديل أمر الصرف." : "تم إنشاء أمر الصرف — جاهز للصرف.");
       onOpenChange(false);
     }
   }
@@ -333,7 +304,7 @@ function OrderDialog({
           <DialogTitle className="font-display text-2xl">
             {order ? "تعديل أمر صرف" : "أمر صرف جديد"}
           </DialogTitle>
-          <DialogDescription>لا يُصرف أي مبلغ إلا بعد اعتماد الأمر من المختص.</DialogDescription>
+          <DialogDescription>يُصرف المبلغ مباشرة من الخزينة المختارة.</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-4">
           <div className="grid gap-5 sm:grid-cols-2">

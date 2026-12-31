@@ -129,6 +129,7 @@ export function InvoiceDialog({
   });
   const [catalogQuery, setCatalogQuery] = useState("");
   const [catalogGroup, setCatalogGroup] = useState("all");
+  const [showStock, setShowStock] = useState(false);
   const [error, setError] = useState("");
   /** Treasury picked by hand ("" = the department's default: ICU → ICU, others → main). */
   const [cashBoxId, setCashBoxId] = useState("");
@@ -215,6 +216,7 @@ export function InvoiceDialog({
     );
     setCatalogQuery("");
     setCatalogGroup("all");
+    setShowStock(false);
     setError("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, invoice, defaultDesk]);
@@ -402,9 +404,9 @@ export function InvoiceDialog({
       desk.pharmacy
         ? [...stockCatalog, ...deskServices]
         : desk.surgery
-          ? [...deskServices, ...stockCatalog]
+          ? [...deskServices, ...(showStock ? stockCatalog : [])]
           : deskServices,
-    [desk.pharmacy, desk.surgery, stockCatalog, deskServices],
+    [desk.pharmacy, desk.surgery, stockCatalog, deskServices, showStock],
   );
   const catalogFor = (it: ItemDraft) =>
     findDeskService(it.description, sectionServices, sharedServices) as CatalogEntry | undefined;
@@ -1345,6 +1347,19 @@ export function InvoiceDialog({
                   aria-label="بحث في قائمة الأسعار"
                 />
               </div>
+              {desk.surgery && (
+                <button
+                  type="button"
+                  aria-pressed={showStock}
+                  onClick={() => {
+                    setShowStock((v) => !v);
+                    setCatalogGroup("all");
+                  }}
+                  className={cn("chip-filter mt-2 w-full justify-center", showStock && "chip-filter-active")}
+                >
+                  {showStock ? "إخفاء مستهلكات المخزن" : "إضافة مستهلكات من المخزن (اختياري)"}
+                </button>
+              )}
               {(allGroups.length > 1 || sharedServices.length > 0) && !catalogQuery.trim() && (
                 <div
                   className="mt-2 flex flex-wrap gap-1"

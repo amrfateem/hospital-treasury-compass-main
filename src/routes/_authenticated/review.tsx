@@ -2,7 +2,6 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   AlertTriangle,
   CheckCircle2,
-  ClipboardCheck,
   FileDown,
   History,
   MessageSquareWarning,
@@ -39,7 +38,6 @@ import {
 import { OfficialDocument, SignatureBlock } from "@/components/hospital/OfficialDocument";
 import { StatusBadge } from "@/components/hospital/orders/StatusBadge";
 import { findDepartment } from "@/lib/hospital/constants";
-import { pendingRequests } from "@/lib/hospital/approvals";
 import { getReview } from "@/lib/hospital/review.functions";
 import { getInvoiceBriefs } from "@/lib/hospital/money.functions";
 
@@ -48,20 +46,13 @@ import { dateLabel, int, isoDate, money, monthLabel, periodOf } from "@/lib/hosp
 import {
   can,
   clearReview,
-  decideInvoiceChange,
-  decidePatientDelete,
-  decidePaymentOrder,
-  decidePettyRequest,
-  decideIssueOrder,
   listLabel,
-  decidePurchaseOrder,
   findBox,
   ROLE_LABELS,
   reviewTransaction,
   SECTIONS,
   TX_SOURCE_LABELS,
   useHospitalDB,
-  useCanApprove,
   useHospitalSession,
   type HospitalDB,
   type Transaction,
@@ -70,16 +61,16 @@ import {
 export const Route = createFileRoute("/_authenticated/review")({
   head: () => ({
     meta: [
-      { title: "المراجعة الداخلية والاعتمادات | مستشفى الرحمة التخصصي" },
+      { title: "المراجعة الداخلية | مستشفى الرحمة التخصصي" },
       {
         name: "description",
         content:
-          "مراجعة كل حركة مالية واعتمادها أو تسجيل ملاحظة، اعتماد أوامر الصرف والطلبيات، وسجل كامل لكل عملية على النظام.",
+          "مراجعة كل حركة مالية وتسجيل ملاحظة، وسجل كامل لكل عملية على النظام.",
       },
-      { property: "og:title", content: "المراجعة والاعتمادات | مستشفى الرحمة التخصصي" },
+      { property: "og:title", content: "المراجعة الداخلية | مستشفى الرحمة التخصصي" },
       {
         property: "og:description",
-        content: "رقابة داخلية: مراجعة الحركات، الاعتمادات، وسجل العمليات.",
+        content: "رقابة داخلية: مراجعة الحركات وسجل العمليات.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -93,30 +84,18 @@ function ReviewPage() {
   const db = useHospitalDB();
   if (!me) return null;
   const seeReview = can(me, "review", "view");
-  const seeApprovals = can(me, "approvals", "view");
-  const pending = pendingRequests(db).length;
   return (
     <div className="mx-auto max-w-7xl">
       <PageHeader
         eyebrow="المراجعة والرقابة"
-        title="المراجعة الداخلية والاعتمادات"
-        description="المراجع يعتمد كل حركة مالية أو يسجل ملاحظة عليها، والمختص يعتمد أوامر الصرف والطلبيات، وكل عملية على النظام مسجلة باسم من قام بها ووقتها."
+        title="المراجعة الداخلية"
+        description="المراجع يسجل ملاحظة على أي حركة مالية، وكل عملية على النظام مسجلة باسم من قام بها ووقتها."
       />
       <Tabs defaultValue={seeReview ? "tx" : "approvals"} dir="rtl">
         <TabsList className="mb-6 flex h-auto w-full justify-start gap-1 overflow-x-auto bg-muted p-1">
           {seeReview && (
             <TabsTrigger value="tx" className="flex-none gap-1.5">
               <ScanSearch className="size-4" /> مراجعة الحركات المالية
-            </TabsTrigger>
-          )}
-          {seeApprovals && (
-            <TabsTrigger value="approvals" className="flex-none gap-1.5">
-              <ClipboardCheck className="size-4" /> الاعتمادات المعلقة
-              {pending > 0 && (
-                <span className="num rounded-full bg-copper px-1.5 text-[10px] text-copper-foreground">
-                  {pending}
-                </span>
-              )}
             </TabsTrigger>
           )}
           {seeReview && (
@@ -128,11 +107,6 @@ function ReviewPage() {
         {seeReview && (
           <TabsContent value="tx">
             <TxReview canEdit={can(me, "review", "edit")} />
-          </TabsContent>
-        )}
-        {seeApprovals && (
-          <TabsContent value="approvals">
-            <Approvals />
           </TabsContent>
         )}
         {seeReview && (
@@ -396,215 +370,6 @@ function TxReview({ canEdit }: { canEdit: boolean }) {
         <SignatureBlock roles={["المراجع الداخلي", "المدير المالي", "مدير المستشفى"]} />
       </OfficialDocument>
     </div>
-  );
-}
-
-function Approvals() {
-  const db = useHospitalDB();
-  const { me } = useHospitalSession();
-  const approver = useCanApprove();
-  const pay = db.paymentOrders.filter((o) => o.status === "pending");
-  const petty = db.pettyRequests.filter((r) => r.status === "pending");
-  const pos = db.purchaseOrders.filter((o) => o.status === "pending");
-  const iss = db.issueOrders.filter((o) => o.status === "pending");
-  const reqs = db.editRequests.filter((r) => r.status === "pending");
-  const delPatients = db.patientDeleteRequests.filter((r) => r.status === "pending");
-  const { data: briefs = [] } = useQuery({
-    queryKey: ["invoice-briefs", reqs.map((r) => r.invoiceId).join(",")],
-    queryFn: () =>
-      getInvoiceBriefs({ data: { ids: reqs.map((r) => r.invoiceId) } }),
-    enabled: reqs.length > 0,
-  });
-  const inv = (id: string) => briefs.find((i) => i.id === id);
-  const item = (id: string) => db.stockItems.find((i) => i.id === id);
-  const empty =
-    !pay.length &&
-    !petty.length &&
-    !pos.length &&
-    !iss.length &&
-    !reqs.length &&
-    !delPatients.length;
-  return (
-    <div className="grid gap-6">
-      <p className="rounded-lg border border-dashed bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
-        {me?.role === "finance"
-          ? "أنت المدير المالي: تعتمد أو ترفض كل الطلبات هنا، عدا الطلبات التي قدّمتها بنفسك."
-          : me?.role === "admin"
-            ? "الاعتماد للمدير المالي. يمكنك كمدير مستشفى اعتماد الطلبات التي قدّمها المدير المالي نفسه فقط."
-            : "الاعتماد للمدير المالي فقط — تظهر لك الطلبات للمتابعة."}
-      </p>
-      {empty && (
-        <div className="ledger-card p-10 text-center text-muted-foreground">
-          <CheckCircle2 className="mx-auto mb-2 size-8 text-income" />
-          لا توجد طلبات بانتظار الاعتماد.
-        </div>
-      )}
-      {pay.length > 0 && (
-        <ApprovalCard title="أوامر صرف نقدية" link="/orders">
-          {pay.map((o) => (
-            <ApprovalRow
-              key={o.id}
-              number={o.number}
-              title={`${o.beneficiary} — ${o.description}`}
-              meta={`طلبه ${o.requestedBy} • ${dateLabel(o.date)}`}
-              amount={o.amount}
-              canEdit={approver(o)}
-              onApprove={() => decidePaymentOrder(o.id, true)}
-              onReject={() => {
-                const note = window.prompt("سبب الرفض:");
-                if (note !== null) decidePaymentOrder(o.id, false, note);
-              }}
-            />
-          ))}
-        </ApprovalCard>
-      )}
-      {petty.length > 0 && (
-        <ApprovalCard title="طلبات صرف نثريات" link="/petty-cash">
-          {petty.map((r) => (
-            <ApprovalRow
-              key={r.id}
-              number={r.number}
-              title={`${r.description}${r.paidTo ? ` — المستلم: ${r.paidTo}` : ""}`}
-              meta={`${listLabel(db.lists.pettyCategories, r.category)} • ${findDepartment(db.departments, r.department).name} • طلبه ${r.requestedBy} • ${dateLabel(r.date)}`}
-              amount={r.amount}
-              canEdit={approver(r)}
-              onApprove={() => decidePettyRequest(r.id, true)}
-              onReject={() => {
-                const note = window.prompt("سبب الرفض:");
-                if (note !== null) decidePettyRequest(r.id, false, note);
-              }}
-            />
-          ))}
-        </ApprovalCard>
-      )}
-      {pos.length > 0 && (
-        <ApprovalCard title="طلبيات شراء" link="/orders">
-          {pos.map((o) => (
-            <ApprovalRow
-              key={o.id}
-              number={o.number}
-              title={`${o.supplierName} — ${o.lines.map((l) => `${l.description} (${l.qty})`).join("، ")}`}
-              meta={`طلبها ${o.requestedBy} • ${dateLabel(o.date)}`}
-              amount={o.lines.reduce((s, l) => s + l.qty * l.unitPrice, 0)}
-              canEdit={approver(o)}
-              onApprove={() => decidePurchaseOrder(o.id, true)}
-              onReject={() => window.confirm("رفض الطلبية؟") && decidePurchaseOrder(o.id, false)}
-            />
-          ))}
-        </ApprovalCard>
-      )}
-      {iss.length > 0 && (
-        <ApprovalCard title="طلبات الأقسام من المخزن" link="/orders">
-          {iss.map((o) => (
-            <ApprovalRow
-              key={o.id}
-              number={o.number}
-              title={`${findDepartment(db.departments, o.department).name} — ${o.lines.map((l) => `${item(l.stockItemId)?.name ?? "صنف"} (${l.qty})`).join("، ")}`}
-              meta={`طلبه ${o.by} • المستلم ${o.receiver} • ${dateLabel(o.date)}`}
-              canEdit={approver(o)}
-              onApprove={() => decideIssueOrder(o.id, true)}
-              onReject={() => {
-                const note = window.prompt("سبب الرفض:");
-                if (note !== null) decideIssueOrder(o.id, false, note);
-              }}
-            />
-          ))}
-        </ApprovalCard>
-      )}
-      {reqs.length > 0 && (
-        <ApprovalCard title="طلبات تعديل / حذف إيصالات مرضى" link="/billing">
-          {reqs.map((r) => {
-            const i = inv(r.invoiceId);
-            return (
-              <ApprovalRow
-                key={r.id}
-                number={i?.number ?? "—"}
-                title={`${r.action === "delete" ? "حذف" : "تعديل"} إيصال ${i?.patientName ?? ""} — السبب: ${r.reason}`}
-                meta={`طلبه ${r.requestedBy}`}
-                canEdit={approver(r)}
-                onApprove={() => decideInvoiceChange(r.id, true)}
-                onReject={() => decideInvoiceChange(r.id, false)}
-              />
-            );
-          })}
-        </ApprovalCard>
-      )}
-      {delPatients.length > 0 && (
-        <ApprovalCard title="طلبات حذف ملفات مرضى" link="/patients">
-          {delPatients.map((r) => (
-            <ApprovalRow
-              key={r.id}
-              number={r.patientMrn}
-              title={`حذف ملف المريض ${r.patientName} — السبب: ${r.reason}`}
-              meta={`طلبه ${r.requestedBy} • الموافقة تحذف الملف الطبي ومرفقاته نهائيًا، وتبقى إيصالاته المالية في السجلات`}
-              canEdit={approver(r)}
-              onApprove={() => {
-                if (!window.confirm(`اعتماد حذف ملف ${r.patientName} نهائيًا؟`)) return;
-                void decidePatientDelete(r.id, true).then(
-                  (ok) => ok && toast.success("تم اعتماد الحذف وحُذف ملف المريض."),
-                );
-              }}
-              onReject={() => void decidePatientDelete(r.id, false)}
-            />
-          ))}
-        </ApprovalCard>
-      )}
-    </div>
-  );
-}
-
-function ApprovalCard({
-  title,
-  link,
-  children,
-}: {
-  title: string;
-  link: "/orders" | "/billing" | "/petty-cash" | "/patients";
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="ledger-card overflow-hidden">
-      <div className="flex items-center justify-between border-b bg-secondary/60 px-4 py-3">
-        <h2 className="font-bold">{title}</h2>
-        <Link to={link} className="text-xs text-primary hover:underline">
-          فتح الصفحة
-        </Link>
-      </div>
-      <ul>{children}</ul>
-    </section>
-  );
-}
-
-function ApprovalRow(p: {
-  number: string;
-  title: string;
-  meta: string;
-  amount?: number;
-  canEdit: boolean;
-  onApprove: () => void;
-  onReject: () => void;
-}) {
-  return (
-    <li className="flex flex-col gap-3 border-b px-4 py-3 last:border-0 md:flex-row md:items-center">
-      <span className="font-mono text-xs" dir="ltr">
-        {p.number}
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="text-sm">{p.title}</p>
-        <p className="text-[11px] text-muted-foreground">{p.meta}</p>
-      </div>
-      {p.amount !== undefined && <span className="num font-semibold">{money(p.amount)} ج.م</span>}
-      {p.canEdit && (
-        <div className="flex gap-1">
-          <Button size="sm" onClick={p.onApprove}>
-            <CheckCircle2 /> اعتماد
-          </Button>
-          <Button size="sm" variant="ghost" className="text-destructive" onClick={p.onReject}>
-            رفض
-          </Button>
-        </div>
-      )}
-    </li>
   );
 }
 

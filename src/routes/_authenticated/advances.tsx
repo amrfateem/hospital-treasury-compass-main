@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Banknote, Check, Clock, HandCoins, Plus, Trash2, Users, Wallet, X } from "lucide-react";
+import { Banknote, HandCoins, Plus, Trash2, Users, Wallet } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -39,13 +39,11 @@ import { deductedOf, dueFor, installmentOf, remainingOf } from "@/lib/hospital/a
 import { dateLabel, egp, int, isoDate, money, monthLabel, periodOf } from "@/lib/hospital/format";
 import {
   canSpendDirectly,
-  decideAdvance,
   deleteAdvance,
   ORDER_STATUS_LABELS,
   payAdvance,
   requestAdvance,
   useCan,
-  useCanApprove,
   useHospitalDB,
   useHospitalSession,
   type Advance,
@@ -59,7 +57,7 @@ export const Route = createFileRoute("/_authenticated/advances")({
       {
         name: "description",
         content:
-          "سلف العاملين: طلب واعتماد المدير المالي وصرف، ثم خصم القسط من المرتب كل شهر تلقائيًا عند ترحيل الرواتب.",
+          "سلف العاملين: تسجيل وصرف، ثم خصم القسط من المرتب كل شهر تلقائيًا عند ترحيل الرواتب.",
       },
       { property: "og:title", content: "سلف الموظفين | مستشفى الرحمة التخصصي" },
       {
@@ -82,7 +80,6 @@ function AdvancesPage() {
   const db = useHospitalDB();
   const { me } = useHospitalSession();
   const canAdd = useCan("payroll", "add");
-  const canApprove = useCanApprove();
   const manager = !!me && canSpendDirectly(me);
   const [show, setShow] = useState<"open" | "all" | Advance["status"]>("open");
   const [query, setQuery] = useState("");
@@ -109,21 +106,14 @@ function AdvancesPage() {
     .reduce((s, a) => s + remainingOf(a), 0);
   const paged = usePaged(rows, `${show}|${query}`);
   const dueNow = db.advances.reduce((s, a) => s + dueFor(a, period), 0);
-  const pending = db.advances.filter((a) => a.status === "pending");
-  const approved = db.advances.filter((a) => a.status === "approved");
-
-  function decide(a: Advance, approve: boolean) {
-    const note = approve ? undefined : (window.prompt("سبب الرفض (اختياري):") ?? undefined);
-    if (decideAdvance(a.id, approve, note))
-      toast.success(approve ? "تم اعتماد السلفة — يصرفها المدير المالي." : "تم رفض طلب السلفة.");
-  }
+  const ready = db.advances.filter((a) => a.status === "pending" || a.status === "approved");
 
   return (
     <div className="mx-auto max-w-7xl">
       <PageHeader
         eyebrow="المصروفات وشؤون العاملين"
         title="سلف الموظفين"
-        description="الموظف ياخد سلفة بعد اعتماد المدير المالي، وتتخصم من مرتبه على أقساط شهرية تلقائيًا لما رواتب الشهر تترحّل للخزينة."
+        description="الموظف ياخد سلفة وتتخصم من مرتبه على أقساط شهرية تلقائيًا لما رواتب الشهر تترحّل للخزينة."
         actions={
           <>
             <Button variant="outline" asChild>
@@ -142,18 +132,11 @@ function AdvancesPage() {
 
       <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,12.5rem),1fr))] gap-4">
         <StatCard
-          label="بانتظار الاعتماد"
-          value={int(pending.length)}
-          icon={Clock}
-          tone="copper"
-          hint={`${money(pending.reduce((s, a) => s + a.amount, 0))} ج.م`}
-        />
-        <StatCard
-          label="معتمدة — لم تُصرف"
-          value={int(approved.length)}
-          icon={Check}
+          label="جاهزة للصرف"
+          value={int(ready.length)}
+          icon={Banknote}
           tone="primary"
-          hint={`${money(approved.reduce((s, a) => s + a.amount, 0))} ج.م`}
+          hint={`${money(ready.reduce((s, a) => s + a.amount, 0))} ج.م`}
         />
         <StatCard
           label="المتبقي على الموظفين"
@@ -259,22 +242,7 @@ function AdvancesPage() {
                 </Td>
                 <Td>
                   <div className="flex justify-end gap-1">
-                    {a.status === "pending" && canApprove(a) && (
-                      <>
-                        <Button size="sm" className="px-2" onClick={() => decide(a, true)}>
-                          <Check /> اعتماد
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="px-2 text-destructive"
-                          onClick={() => decide(a, false)}
-                        >
-                          <X /> رفض
-                        </Button>
-                      </>
-                    )}
-                    {a.status === "approved" && manager && (
+                    {(a.status === "approved" || a.status === "pending") && manager && (
                       <Button size="sm" className="px-2" onClick={() => setPaying(a)}>
                         <Banknote /> صرف السلفة
                       </Button>
@@ -378,7 +346,7 @@ function NewAdvanceDialog({
         reason,
       })
     ) {
-      toast.success("أُرسل طلب السلفة للمدير المالي للاعتماد.");
+      toast.success("تم تسجيل السلفة — جاهزة للصرف.");
       reset();
       onOpenChange(false);
     }
@@ -393,9 +361,9 @@ function NewAdvanceDialog({
     >
       <DialogContent dir="rtl" className="sm:max-w-lg">
         <DialogHeader className="text-right sm:text-right">
-          <DialogTitle className="font-display text-2xl">طلب سلفة لموظف</DialogTitle>
+          <DialogTitle className="font-display text-2xl">سلفة لموظف</DialogTitle>
           <DialogDescription>
-            تُصرف بعد اعتماد المدير المالي، وتتخصم من المرتب على أقساط شهرية متساوية.
+            تتخصم من المرتب على أقساط شهرية متساوية، وتُصرف من الخزينة مباشرة.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-5 sm:grid-cols-2">
@@ -471,7 +439,7 @@ function NewAdvanceDialog({
           )}
           {error && <p className="text-sm font-medium text-destructive sm:col-span-2">{error}</p>}
           <DialogFooter className="gap-2 sm:col-span-2 sm:justify-start">
-            <Button type="submit">إرسال للاعتماد</Button>
+            <Button type="submit">حفظ السلفة</Button>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               إلغاء
             </Button>

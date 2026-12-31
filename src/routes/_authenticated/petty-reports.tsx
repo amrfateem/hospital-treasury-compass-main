@@ -24,7 +24,7 @@ export const Route = createFileRoute("/_authenticated/petty-reports")({
       {
         name: "description",
         content:
-          "النثريات المصروفة وطلباتها: حسب البند والقسم ومقدم الطلب والخزينة والشهر، مع مسار الاعتماد وتصدير PDF وExcel.",
+          "النثريات المصروفة وطلباتها: حسب البند والقسم ومقدم الطلب والخزينة والشهر، مع تصدير PDF وExcel.",
       },
       { property: "og:title", content: "تقارير النثريات | مستشفى الرحمة التخصصي" },
       { property: "og:description", content: "تفصيل النثريات وطلباتها لأي فترة مع تصدير PDF." },

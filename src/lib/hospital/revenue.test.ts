@@ -111,75 +111,27 @@ describe("reception permissions (enforced by the same rules on the server)", () 
     expect(db.transactions.some((t) => t.ref === "i1")).toBe(true);
   });
 
-  it("lets reception edit before printing but not after", () => {
+  it("lets reception edit and cancel a printed invoice directly, keeping it marked cancelled", () => {
     let db = deskWithInvoice();
-    db = runOp(
-      db,
-      "savePatientInvoice",
-      { id: "i1", input: { ...baseInvoice, discount: 50 } },
-      ctx(desk),
-    );
-    expect(db.transactions.find((t) => t.ref === "i1")!.amount).toBe(350);
     db = runOp(db, "markInvoicePrinted", { id: "i1" }, ctx(desk));
-    expect(() =>
-      runOp(
-        db,
-        "savePatientInvoice",
-        { id: "i1", input: { ...baseInvoice, discount: 0 } },
-        ctx(desk),
-      ),
-    ).toThrow(OpError);
-    expect(() => runOp(db, "deletePatientInvoice", { id: "i1" }, ctx(desk))).toThrow(OpError);
-  });
-
-  it("ignores a forged 'not printed' flag sent from the browser", () => {
-    const db = runOp(deskWithInvoice(), "markInvoicePrinted", { id: "i1" }, ctx(desk));
-    const forged = { ...baseInvoice, discount: 0, printedAt: undefined, unlocked: true };
-    expect(() => runOp(db, "savePatientInvoice", { id: "i1", input: forged }, ctx(desk))).toThrow(
-      OpError,
-    );
-  });
-
-  it("allows exactly one edit after the finance manager approves the request", () => {
-    let db = runOp(deskWithInvoice(), "markInvoicePrinted", { id: "i1" }, ctx(desk));
-    db = runOp(
-      db,
-      "requestInvoiceChange",
-      { id: "r1", invoiceId: "i1", action: "edit", reason: "خطأ في السعر" },
-      ctx(desk),
-    );
-    expect(() => runOp(db, "decideInvoiceChange", { id: "r1", approve: true }, ctx(desk))).toThrow(
-      OpError,
-    );
-    db = runOp(db, "decideInvoiceChange", { id: "r1", approve: true }, ctx(financeMgr));
     db = runOp(
       db,
       "savePatientInvoice",
       { id: "i1", input: { ...baseInvoice, discount: 20 } },
       ctx(desk),
     );
-    expect(db.patientInvoices[0]!.unlocked).toBe(false);
-    expect(() =>
-      runOp(
-        db,
-        "savePatientInvoice",
-        { id: "i1", input: { ...baseInvoice, discount: 30 } },
-        ctx(desk),
-      ),
-    ).toThrow(OpError);
+    db = runOp(db, "deletePatientInvoice", { id: "i1", reason: "مكرر" }, ctx(desk));
+    expect(db.patientInvoices).toHaveLength(1);
+    expect(db.patientInvoices[0]!.cancelledAt).toBeTruthy();
+    expect(db.patientInvoices[0]!.cancelReason).toBe("مكرر");
+    expect(db.transactions.filter((t) => t.ref === "i1")).toHaveLength(0);
   });
 
-  it("deletes a printed invoice only through an approved delete request", () => {
-    let db = runOp(deskWithInvoice(), "markInvoicePrinted", { id: "i1" }, ctx(desk));
-    db = runOp(
-      db,
-      "requestInvoiceChange",
-      { id: "r1", invoiceId: "i1", action: "delete", reason: "مكرر" },
-      ctx(desk),
-    );
-    db = runOp(db, "decideInvoiceChange", { id: "r1", approve: true }, ctx(financeMgr));
-    expect(db.patientInvoices).toHaveLength(0);
-    expect(db.transactions.filter((t) => t.ref === "i1")).toHaveLength(0);
+  it("ignores forged status fields sent from the browser", () => {
+    const db = deskWithInvoice();
+    const forged = { ...baseInvoice, discount: 0, cancelledAt: 123, cancelledBy: "x" };
+    const after = runOp(db, "savePatientInvoice", { id: "i1", input: forged }, ctx(desk));
+    expect(after.patientInvoices[0]!.cancelledAt).toBeUndefined();
   });
 
   it("blocks reception from manager-only operations", () => {
@@ -535,7 +487,7 @@ describe("supplier accounts", () => {
     expect(db.transactions.map((t) => t.amount)).toEqual([400]);
   });
 
-  it("lets only finance or the director delete a supplier payment", () => {
+  it("lets a user with supplier-account edit permission delete a supplier payment directly", () => {
     let db = emptyDB();
     db = runOp(
       db,
@@ -558,8 +510,7 @@ describe("supplier accounts", () => {
       role: "auditor",
       perms: { supplierAccounts: "edit" },
     };
-    expect(() => runOp(db, "deleteSupplierPayment", { id: "sp" }, ctx(clerk))).toThrow(OpError);
-    db = runOp(db, "deleteSupplierPayment", { id: "sp" }, ctx(financeMgr));
+    db = runOp(db, "deleteSupplierPayment", { id: "sp" }, ctx(clerk));
     expect(db.supplierPayments).toHaveLength(0);
     expect(db.transactions).toHaveLength(0);
   });

@@ -150,15 +150,30 @@ const upsert = <T extends { id: string }>(list: T[], item: T) =>
 /* ---------------- Rules (covered by store.test.ts) ---------------- */
 
 export type ResetMode = "data" | "everything";
+export type ResetPart = "patients" | "billing" | "treasury" | "stock" | "hr";
+
+export const RESET_PARTS: { id: ResetPart; label: string }[] = [
+  { id: "patients", label: "المرضى والملفات الطبية والمواعيد" },
+  { id: "billing", label: "الإيصالات والمرتجعات والحسابات الآجلة" },
+  { id: "treasury", label: "الخزينة والمصروفات والنثريات والأوامر" },
+  { id: "stock", label: "حركات المخزون وأذون الصرف" },
+  { id: "hr", label: "الموظفين والرواتب والسلف" },
+];
 
 /**
  * "تصفير النظام": "data" wipes every operational record but keeps departments, lists (incl.
  * service prices), doctors, stock items, cash boxes and hospital settings. "everything" restores
- * all of those to their defaults too.
+ * defaults too, but doctors, service prices and stock definitions are never erased.
  */
 export function resetDB(db: HospitalDB, mode: ResetMode): HospitalDB {
   const empty = emptyDB();
-  if (mode === "everything") return empty;
+  if (mode === "everything")
+    return {
+      ...empty,
+      doctors: db.doctors,
+      stockItems: db.stockItems,
+      lists: { ...empty.lists, services: db.lists.services },
+    };
   return {
     ...empty,
     departments: db.departments,
@@ -170,6 +185,52 @@ export function resetDB(db: HospitalDB, mode: ResetMode): HospitalDB {
     medicalDevices: db.medicalDevices,
     calibrationGuides: db.calibrationGuides,
   };
+}
+
+/** Selective reset: only the chosen areas are cleared; master data is always kept. */
+export function resetParts(db: HospitalDB, parts: ResetPart[]): HospitalDB {
+  const has = (p: ResetPart) => parts.includes(p);
+  const next: HospitalDB = { ...db };
+  if (has("patients")) {
+    next.patientDeleteRequests = [];
+    next.fileHandovers = [];
+  }
+  if (has("billing")) {
+    next.patientInvoices = [];
+    next.refunds = [];
+    next.creditAccounts = [];
+    next.creditCharges = [];
+    next.invoiceExports = [];
+    next.invoiceDrafts = [];
+    next.eInvoices = [];
+    next.editRequests = [];
+  }
+  if (has("treasury")) {
+    next.transactions = [];
+    next.transfers = [];
+    next.dailyClosings = [];
+    next.bankStatements = [];
+    next.paymentOrders = [];
+    next.pettyRequests = [];
+    next.purchaseOrders = [];
+    next.supplierInvoices = [];
+    next.supplierPayments = [];
+    next.fiscalYears = [];
+    next.journalEntries = [];
+  }
+  if (has("stock")) {
+    next.stockMoves = [];
+    next.issueOrders = [];
+  }
+  if (has("hr")) {
+    next.employees = [];
+    next.contracts = [];
+    next.payrollPostings = [];
+    next.advances = [];
+    next.doctorPayouts = [];
+  }
+  if (parts.length) next.auditLog = [];
+  return next;
 }
 
 /** How many records point at a department; a department in use cannot be deleted. */
@@ -753,7 +814,17 @@ export type EInvoiceInput = Omit<
 
 export type PatientInvoiceInput = Omit<
   PatientInvoice,
-  "id" | "number" | "createdAt" | "shiftId" | "createdBy" | "printedAt" | "unlocked" | "insurerPaid"
+  | "id"
+  | "number"
+  | "createdAt"
+  | "shiftId"
+  | "createdBy"
+  | "printedAt"
+  | "unlocked"
+  | "insurerPaid"
+  | "cancelledAt"
+  | "cancelledBy"
+  | "cancelReason"
 > & {
   /** Unpaid part of the patient's share; kept on the patient's own account (see patientAccountId). */
   remaining?: number | undefined;
@@ -1013,15 +1084,17 @@ export const OPS = {
         insurerPaid: _ip,
         admissionId: _ad,
         depositApplied: _da,
+        cancelledAt: _ca,
+        cancelledBy: _cb,
+        cancelReason: _cr,
         remaining,
         ...input
       } = raw as PatientInvoice & { remaining?: number };
       const existing = db.patientInvoices.find((x) => x.id === id) ?? null;
       if (existing?.admissionId)
         fail("هذه فاتورة خروج مريض مقيم — تُعدَّل من صفحة حساب المريض المقيم.");
+      if (existing?.cancelledAt) fail("هذا الإيصال ملغي ولا يمكن تعديله.");
       if (!input.patientName?.trim()) fail("اكتب اسم المريض.");
-      if (needsReceiptApproval(ctx.actor) && existing && !canReceptionEdit(existing))
-        fail("لا يمكن تعديل إيصال بعد طباعته إلا بموافقة المدير المالي — اطلب صلاحية التعديل.");
       const cap = ctx.actor.controls?.maxDiscountPct;
       if (cap !== null && cap !== undefined && ctx.actor.role !== "admin") {
         const am = invoiceAmounts(input as PatientInvoice);
@@ -1163,24 +1236,20 @@ export const OPS = {
       if (!rec) fail("هذا اليوم ليس مقفولًا.");
       if (list[list.length - 1]!.date !== date)
         fail("أعد فتح الأيام الأحدث أولًا — تُفتح الأيام بعكس ترتيب إقفالها.");
-      if (rec!.reopen?.status === "pending")
-        fail("يوجد طلب إعادة فتح لهذا اليوم بانتظار اعتماد المدير المالي.");
-      const direct = ctx.actor.role === "admin";
       const reopen = {
         reason: reason.trim(),
         requestedBy: ctx.actor.name,
         requestedById: ctx.actor.id,
         requestedRole: ctx.actor.role,
         requestedAt: ctx.now,
-        status: direct ? ("approved" as const) : ("pending" as const),
-        ...(direct ? { decidedBy: ctx.actor.name, decidedAt: ctx.now } : {}),
+        status: "approved" as const,
+        decidedBy: ctx.actor.name,
+        decidedAt: ctx.now,
       };
       return {
         ...db,
         dailyClosings: db.dailyClosings.map((c) =>
-          c.id === rec!.id
-            ? { ...c, reopen, status: direct ? ("reopened" as const) : c.status }
-            : c,
+          c.id === rec!.id ? { ...c, reopen, status: "reopened" as const } : c,
         ),
       };
     },
@@ -1268,14 +1337,10 @@ export const OPS = {
     "patients",
     (db, a, ctx) => {
       if (!a.reason.trim()) fail("اكتب سبب حذف ملف المريض.");
-      if (
-        db.patientDeleteRequests.some((r) => r.patientId === a.patientId && r.status === "pending")
-      )
-        fail("يوجد طلب حذف لهذا المريض بانتظار اعتماد المدير المالي.");
       const acct = db.creditAccounts.find((x) => x.id === patientAccountId(a.patientId));
       if (acct) {
         const bal = accountSummary(db, acct, ctx.today).balance;
-        if (bal > 0.001) fail(`على المريض مبلغ متبقٍ ${bal} ج.م — حصّله أولًا قبل طلب حذف الملف.`);
+        if (bal > 0.001) fail(`على المريض مبلغ متبقٍ ${bal} ج.م — حصّله أولًا قبل حذف الملف.`);
       }
       return {
         ...db,
@@ -1291,7 +1356,9 @@ export const OPS = {
             requestedById: ctx.actor.id,
             requestedRole: ctx.actor.role,
             requestedAt: ctx.now,
-            status: "pending",
+            status: "approved",
+            decidedBy: ctx.actor.name,
+            decidedAt: ctx.now,
           },
         ],
       };
@@ -1321,16 +1388,33 @@ export const OPS = {
     },
   ),
 
-  deletePatientInvoice: op<{ id: string }>("billing", (db, { id }, ctx) => {
-    const inv = db.patientInvoices.find((x) => x.id === id);
-    if (!inv) return db;
-    if (inv.admissionId) fail("فاتورة الخروج تُلغى بإعادة فتح حساب المريض المقيم.");
-    if (db.refunds.some((r) => r.invoiceId === id && r.status !== "rejected"))
-      fail("على هذا الإيصال مرتجع — احذف المرتجع أولًا.");
-    if (needsReceiptApproval(ctx.actor))
-      fail("إلغاء أي إيصال يتم بطلب إلغاء يعتمده المدير المالي — من زر «طلب إلغاء».");
-    return withoutPatientInvoice(db, id);
-  }),
+  deletePatientInvoice: op<{ id: string; reason?: string | undefined }>(
+    "billing",
+    (db, { id, reason }, ctx) => {
+      const inv = db.patientInvoices.find((x) => x.id === id);
+      if (!inv || inv.cancelledAt) return db;
+      if (inv.admissionId) fail("فاتورة الخروج تُلغى بإعادة فتح حساب المريض المقيم.");
+      return {
+        ...db,
+        patientInvoices: db.patientInvoices.map((i) =>
+          i.id === id
+            ? {
+                ...i,
+                cancelledAt: ctx.now,
+                cancelledBy: ctx.actor.name,
+                cancelReason: reason?.trim() || undefined,
+                unlocked: undefined,
+              }
+            : i,
+        ),
+        transactions: db.transactions.filter(
+          (t) => !((t.source === "invoice" || t.source === "insurer") && t.ref === id),
+        ),
+        stockMoves: db.stockMoves.filter((m) => !(m.source === "sale" && m.ref === id)),
+        editRequests: db.editRequests.filter((r) => !(r.invoiceId === id && r.status === "pending")),
+      };
+    },
+  ),
 
   markInvoicePrinted: op<{ id: string }>(
     "billing",
@@ -2112,8 +2196,9 @@ export const OPS = {
       if (!input.beneficiary.trim()) fail("اكتب اسم المستفيد.");
       if (!input.description.trim()) fail("اكتب سبب الصرف.");
       const existing = db.paymentOrders.find((o) => o.id === id);
-      if (existing && existing.status !== "pending")
-        fail("لا يمكن تعديل أمر صرف بعد اعتماده أو رفضه.");
+      if (existing && existing.status === "paid")
+        fail("لا يمكن تعديل أمر صرف بعد صرفه.");
+      if (existing && existing.status === "rejected") fail("لا يمكن تعديل أمر صرف مرفوض.");
       const clean = {
         ...input,
         beneficiary: input.beneficiary.trim(),
@@ -2130,7 +2215,7 @@ export const OPS = {
               "ORD",
               input.date,
             ),
-            status: "pending",
+            status: "approved",
             requestedBy: ctx.actor.name,
             requestedById: ctx.actor.id,
             requestedRole: ctx.actor.role,
@@ -2166,7 +2251,8 @@ export const OPS = {
     (db, a, ctx) => {
       const o = db.paymentOrders.find((x) => x.id === a.id);
       if (!o) fail("أمر الصرف غير موجود.");
-      if (o!.status !== "approved") fail("لا يُصرف أمر إلا بعد اعتماده.");
+      if (o!.status === "paid") fail("تم صرف أمر الصرف بالفعل.");
+      if (o!.status === "rejected") fail("أمر الصرف مرفوض.");
       requireBox(db, a.boxId);
       const tx: Transaction = {
         id: `tx-${o!.id}`,
@@ -2225,7 +2311,9 @@ export const OPS = {
       if (!lines.length) fail("أضف صنفًا واحدًا على الأقل.");
       for (const l of lines) positive(l.qty, "الكمية يجب أن تكون أكبر من صفر.");
       const existing = db.purchaseOrders.find((o) => o.id === id);
-      if (existing && existing.status !== "pending") fail("لا يمكن تعديل الطلبية بعد اعتمادها.");
+      if (existing && (existing.receipts?.length || existing.status === "received"))
+        fail("لا يمكن تعديل الطلبية بعد بدء الاستلام.");
+      if (existing && existing.status === "rejected") fail("لا يمكن تعديل طلبية مرفوضة.");
       const clean = {
         ...input,
         supplierName: input.supplierName.trim(),
@@ -2250,7 +2338,7 @@ export const OPS = {
               "PUR",
               input.date,
             ),
-            status: "pending",
+            status: "approved",
             requestedBy: ctx.actor.name,
             requestedById: ctx.actor.id,
             requestedRole: ctx.actor.role,
@@ -2281,8 +2369,7 @@ export const OPS = {
   receivePurchaseOrder: op<ReceiveInput>("orders", (db, a, ctx) => {
     const po = db.purchaseOrders.find((x) => x.id === a.poId);
     if (!po) fail("الطلبية غير موجودة.");
-    if (po!.status !== "approved" && po!.status !== "partial")
-      fail("لا يتم الاستلام إلا على طلبية معتمدة.");
+    if (po!.status === "rejected") fail("هذه الطلبية مرفوضة.");
     const got = a.lines.filter((l) => Number(l.qty) > 0);
     if (!got.length) fail("اكتب الكمية المستلمة لصنف واحد على الأقل.");
     for (const g of got) {
@@ -2411,8 +2498,8 @@ export const OPS = {
     for (const l of lines)
       if (!db.stockItems.some((i) => i.id === l.stockItemId)) fail("صنف غير موجود في المخزن.");
     const existing = db.issueOrders.find((o) => o.id === id);
-    if (existing && issueStatus(existing) !== "pending")
-      fail("لا يمكن تعديل الطلب بعد اعتماده أو رفضه.");
+    if (existing && issueStatus(existing) === "issued")
+      fail("لا يمكن تعديل الطلب بعد صرفه من المخزن.");
     const clean = {
       ...input,
       receiver: input.receiver.trim(),
@@ -2429,7 +2516,7 @@ export const OPS = {
             "ISS",
             input.date,
           ),
-          status: "pending",
+          status: "approved",
           by: ctx.actor.name,
           requestedById: ctx.actor.id,
           requestedRole: ctx.actor.role,
@@ -2463,7 +2550,8 @@ export const OPS = {
   deliverIssueOrder: op<{ id: string; date: string }>("stock", (db, a, ctx) => {
     const o = db.issueOrders.find((x) => x.id === a.id);
     if (!o) fail("الطلب غير موجود.");
-    if (issueStatus(o!) !== "approved") fail("لا يُصرف من المخزن إلا بعد اعتماد المدير المالي.");
+    if (issueStatus(o!) === "issued") fail("تم صرف هذا الطلب من المخزن بالفعل.");
+    if (issueStatus(o!) === "rejected") fail("هذا الطلب مرفوض.");
     const want = new Map<string, number>();
     for (const l of o!.lines) want.set(l.stockItemId, (want.get(l.stockItemId) ?? 0) + l.qty);
     for (const [itemId, qty] of want) {
@@ -2794,7 +2882,17 @@ export const OPS = {
   })),
 
   /* ----- Whole-system (owner only) ----- */
-  resetSystem: op<{ mode: ResetMode }>("system", (db, { mode }) => resetDB(db, mode)),
+  resetSystem: op<{ mode?: ResetMode | undefined; parts?: ResetPart[] | undefined }>(
+    "system",
+    (db, a) => {
+      if (a.mode) return resetDB(db, a.mode);
+      const parts = (a.parts ?? []).filter((p): p is ResetPart =>
+        RESET_PARTS.some((x) => x.id === p),
+      );
+      if (!parts.length) fail("اختر على الأقل جزءًا لتصفيره.");
+      return resetParts(db, parts);
+    },
+  ),
   /* ---------- Credit accounts (الآجل) ---------- */
   saveCreditAccount: op<CreditAccount>("receivables", (db, a, ctx) => {
     if (!a.name?.trim()) fail("اكتب اسم الحساب.");
@@ -3606,7 +3704,8 @@ export const OPS = {
     "add",
   ),
   reopenAdmission: op<{ admissionId: string }>("billing", (db, { admissionId }, ctx) => {
-    requireDirectSpender(ctx);
+    if (ctx.actor.role !== "admin" && ctx.actor.role !== "finance")
+      fail("إعادة فتح حساب المريض المقيم للمدير المالي أو مدير المستشفى فقط.");
     const adm = db.admissions.find((a) => a.id === admissionId);
     if (!adm || adm.status !== "discharged") fail("الحساب غير موجود أو مازال مفتوحًا.");
     if (db.refunds.some((r) => r.invoiceId === adm!.invoiceId && r.status !== "rejected"))
@@ -3633,6 +3732,8 @@ export const OPS = {
       date: string;
       lines: { index: number; qty: number }[];
       reason: string;
+      boxId?: string | undefined;
+      method?: string | undefined;
     };
   }>(
     "billing",
@@ -3640,10 +3741,14 @@ export const OPS = {
       if (db.refunds.some((r) => r.id === id)) fail("الطلب موجود بالفعل.");
       const inv = db.patientInvoices.find((i) => i.id === input.invoiceId);
       if (!inv) fail("الإيصال غير موجود.");
+      if (inv!.cancelledAt) fail("هذا الإيصال ملغي.");
       if (!input.reason?.trim()) fail("اكتب سبب المرتجع.");
       const plan = refundPlan(inv!, db.refunds, input.lines);
       if ("error" in plan) fail(plan.error);
       const ok = plan as Exclude<typeof plan, { error: string }>;
+      const direct = !!(input.boxId || input.method);
+      const boxId = direct ? deskBox(db, input.boxId, ctx) : MAIN_BOX_ID;
+      if (direct) enoughCash(db, boxId, ok.amount);
       const r: Refund = {
         id,
         number: nextNumber(
@@ -3659,13 +3764,58 @@ export const OPS = {
         lines: ok.lines,
         amount: ok.amount,
         reason: input.reason.trim(),
-        status: "pending",
+        status: direct ? "paid" : "pending",
         requestedBy: ctx.actor.name,
         requestedById: ctx.actor.id,
         requestedRole: ctx.actor.role,
         createdAt: ctx.now,
+        ...(direct
+          ? { paidBy: ctx.actor.name, paidOn: input.date, boxId, method: input.method || "cash" }
+          : {}),
       };
-      return { ...db, refunds: [...db.refunds, r] };
+      if (!direct) return { ...db, refunds: [...db.refunds, r] };
+      const sale = (itemId: string) =>
+        db.stockMoves.find(
+          (m) =>
+            m.itemId === itemId &&
+            (m.source === "sale" || m.source === "admission") &&
+            (m.ref === inv!.id || m.ref === inv!.admissionId),
+        );
+      const back: StockMove[] = r.lines
+        .filter((l) => l.stockItemId && db.stockItems.some((i) => i.id === l.stockItemId))
+        .map((l, i) => ({
+          id: `sm-rf-${r.id}-${i}`,
+          itemId: l.stockItemId!,
+          date: input.date,
+          type: "in" as const,
+          qty: l.qty,
+          unitCost: sale(l.stockItemId!)?.unitCost ?? 0,
+          salePrice: l.unitPrice,
+          note: `مرتجع من المريض ${inv!.patientName} — ${r.number}`,
+          source: "return" as const,
+          ref: r.id,
+          createdAt: ctx.now,
+        }));
+      const tx: Transaction = {
+        id: `rf-${r.id}`,
+        date: input.date,
+        department: r.department,
+        kind: "out",
+        description: `مرتجع للمريض ${r.patientName} — إيصال ${r.invoiceNumber}: ${r.lines.map((l) => l.description).join("، ")}`,
+        amount: r.amount,
+        receiptId: r.number,
+        source: "refund",
+        ref: r.id,
+        ...txBase(db, boxId, ctx),
+        method: input.method || "cash",
+        paidTo: r.patientName,
+      };
+      return {
+        ...db,
+        refunds: [...db.refunds, r],
+        transactions: [...db.transactions, tx],
+        stockMoves: back.length ? [...db.stockMoves, ...back] : db.stockMoves,
+      };
     },
     "add",
   ),
@@ -3819,10 +3969,12 @@ export const OPS = {
         months,
         startPeriod: input.startPeriod,
         reason: input.reason.trim(),
-        status: "pending",
+        status: "approved",
         requestedBy: ctx.actor.name,
         requestedById: ctx.actor.id,
         requestedRole: ctx.actor.role,
+        decidedBy: ctx.actor.name,
+        decidedAt: ctx.now,
         createdAt: ctx.now,
         deductions: [],
       };
@@ -3858,8 +4010,8 @@ export const OPS = {
       requireDirectSpender(ctx);
       const adv = db.advances.find((x) => x.id === a.id);
       if (!adv) fail("السلفة غير موجودة.");
-      if (adv!.status !== "approved")
-        fail(adv!.status === "paid" ? "تم صرف هذه السلفة من قبل." : "السلفة لم تُعتمد بعد.");
+      if (adv!.status === "paid") fail("تم صرف هذه السلفة من قبل.");
+      if (adv!.status === "rejected") fail("هذه السلفة مرفوضة.");
       requireBox(db, a.boxId);
       enoughCash(db, a.boxId, adv!.amount);
       const tx: Transaction = {

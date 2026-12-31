@@ -159,6 +159,7 @@ export interface InvoiceAmountsInput {
   stay?: StayInput | undefined;
   payer?: { payerId: string; percent: number } | undefined;
   credit?: { amount: number } | undefined;
+  cancelledAt?: number | undefined;
 }
 
 /**
@@ -167,6 +168,22 @@ export interface InvoiceAmountsInput {
  * share (a receivable) and the patient's share (collected in cash now).
  */
 export function invoiceAmounts(inv: InvoiceAmountsInput) {
+  if (inv.cancelledAt) {
+    return {
+      items: 0,
+      days: 0,
+      room: 0,
+      supervision: 0,
+      subtotal: 0,
+      discount: 0,
+      total: 0,
+      coverage: 0,
+      insurerShare: 0,
+      patientShare: 0,
+      credit: 0,
+      paidNow: 0,
+    };
+  }
   const items = patientInvoiceTotals(inv.items, 0).subtotal;
   const inpatient = inv.kind === "inpatient" && !!inv.stay;
   const days = inpatient ? stayDays(inv.stay!.admitDate, inv.stay!.dischargeDate) : 0;
@@ -407,6 +424,7 @@ export function doctorReceiptShare(
 
 /** True when the doctor appears on the receipt (treating, anaesthetist or on one of its lines). */
 export function doctorOnInvoice(doctorId: string, inv: DoctorInvoiceInput) {
+  if (inv.cancelledAt) return false;
   return (
     inv.doctorId === doctorId ||
     inv.anesthetistId === doctorId ||

@@ -89,66 +89,29 @@ describe("one main treasury — every desk person collects in their own shift", 
   });
 });
 
-describe("cancelling a receipt needs approval", () => {
-  it("refuses a direct cancel by the person who made it, even before printing", () => {
-    expect(() =>
-      runOp(labReceipt(), "deletePatientInvoice", { id: "i1" }, ctx(lab, 1_200)),
-    ).toThrow(OpError);
-  });
-
-  it("refuses a direct cancel by the accountant and the finance manager", () => {
-    const db = runOp(
-      withBank(),
-      "savePatientInvoice",
-      { id: "a1", input: receipt },
-      ctx(accountant),
-    );
-    expect(() => runOp(db, "deletePatientInvoice", { id: "a1" }, ctx(accountant, 1_200))).toThrow(
-      OpError,
-    );
-    expect(() => runOp(db, "deletePatientInvoice", { id: "a1" }, ctx(finance, 1_200))).toThrow(
-      OpError,
-    );
-  });
-
-  it("cancels only after the finance manager approves, and keeps who did what", () => {
-    let db = runOp(
-      labReceipt(),
-      "requestInvoiceChange",
-      { id: "r1", invoiceId: "i1", action: "delete", reason: "مكرر" },
-      ctx(lab, 1_200),
-    );
+describe("cancelling a receipt is direct and keeps it marked cancelled", () => {
+  it("the receipt creator cancels directly and the receipt stays in the list as cancelled", () => {
+    const db = runOp(labReceipt(), "deletePatientInvoice", { id: "i1", reason: "مكرر" }, ctx(lab, 1_200));
     expect(db.patientInvoices).toHaveLength(1);
-    expect(() =>
-      runOp(db, "decideInvoiceChange", { id: "r1", approve: true }, ctx(accountant, 1_300)),
-    ).toThrow(OpError);
-    db = runOp(db, "decideInvoiceChange", { id: "r1", approve: true }, ctx(finance, 1_300));
-    expect(db.patientInvoices).toHaveLength(0);
-    const req = db.editRequests[0]!;
-    expect(req.snapshot).toMatchObject({ paidNow: 400, createdBy: "د. هالة", boxId: "main" });
-    expect(req.decidedBy).toBe("المدير المالي");
+    expect(db.patientInvoices[0]!.cancelledAt).toBeTruthy();
+    expect(db.patientInvoices[0]!.cancelledBy).toBe("د. هالة");
+    expect(db.transactions.filter((t) => t.ref === "i1" || t.id === "tx-i1")).toHaveLength(0);
   });
 
-  it("sends the finance manager's own cancel request to the director", () => {
-    let db = runOp(withBank(), "savePatientInvoice", { id: "f1", input: receipt }, ctx(finance));
-    db = runOp(
-      db,
-      "requestInvoiceChange",
-      { id: "r2", invoiceId: "f1", action: "delete", reason: "خطأ" },
-      ctx(finance, 1_100),
-    );
-    expect(() =>
-      runOp(db, "decideInvoiceChange", { id: "r2", approve: true }, ctx(finance, 1_200)),
-    ).toThrow(OpError);
-    db = runOp(db, "decideInvoiceChange", { id: "r2", approve: true }, ctx(director, 1_200));
-    expect(db.patientInvoices).toHaveLength(0);
+  it("accountant and finance manager cancel directly too", () => {
+    let db = runOp(withBank(), "savePatientInvoice", { id: "a1", input: receipt }, ctx(accountant));
+    db = runOp(db, "deletePatientInvoice", { id: "a1" }, ctx(accountant, 1_200));
+    expect(db.patientInvoices[0]!.cancelledAt).toBeTruthy();
+    db = runOp(withBank(), "savePatientInvoice", { id: "f1", input: receipt }, ctx(finance));
+    db = runOp(db, "deletePatientInvoice", { id: "f1" }, ctx(finance, 1_200));
+    expect(db.patientInvoices[0]!.cancelledAt).toBeTruthy();
   });
 });
 
-describe("money out needs the finance manager", () => {
-  it("lets the accountant raise a payment order but not approve it or pay an expense directly", () => {
+describe("money out is direct within section permissions", () => {
+  it("records a payment order already ready to pay, and the accountant still cannot add expenses", () => {
     expect(can(accountant, "expenses", "add")).toBe(false);
-    let db = runOp(
+    const db = runOp(
       emptyDB(),
       "savePaymentOrder",
       {
@@ -164,11 +127,6 @@ describe("money out needs the finance manager", () => {
       },
       ctx(accountant),
     );
-    expect(db.paymentOrders[0]!.status).toBe("pending");
-    expect(() =>
-      runOp(db, "decidePaymentOrder", { id: "po1", approve: true }, ctx(accountant, 1_100)),
-    ).toThrow(OpError);
-    db = runOp(db, "decidePaymentOrder", { id: "po1", approve: true }, ctx(finance, 1_100));
     expect(db.paymentOrders[0]!.status).toBe("approved");
   });
 });

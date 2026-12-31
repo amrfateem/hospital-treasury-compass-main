@@ -6,7 +6,6 @@ import {
   FileText,
   HandCoins,
   ListChecks,
-  Lock,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -56,13 +55,10 @@ import { getReceipts } from "@/lib/hospital/receipts.functions";
 import { layoutOf, useReceiptPrinter } from "@/lib/hospital/receipt-printer";
 import { isNativePrint, printReceiptNative } from "@/lib/hospital/native-print";
 import { printableWidth, printHtml, thermalReceiptHtml } from "@/lib/hospital/thermal-receipt";
-import { needsReceiptApproval } from "@/lib/hospital/permissions";
 import {
-  canReceptionEdit,
   deletePatientInvoice,
   listLabel,
   markInvoicePrinted,
-  requestInvoiceChange,
   useCan,
   useHospitalDB,
   useHospitalSession,
@@ -111,8 +107,6 @@ function BillingPage() {
   const canEdit = useCan("billing");
   const canServices = useCan("settings");
   const [printer, setPrinter] = useReceiptPrinter();
-  // Everyone but the director asks the finance manager before changing a printed receipt or cancelling any receipt.
-  const asks = !!me && needsReceiptApproval(me);
   const [period, setPeriod] = useState(() => periodOf(new Date()));
   const [desk, setDesk] = useState<ReceiptDeskKey | "all">("all");
   const [query, setQuery] = useState("");
@@ -172,9 +166,6 @@ function BillingPage() {
   const discounts = data?.totals.discounts ?? 0;
   const restTotal = data?.totals.rest ?? 0;
   const insurer = data?.totals.insurer ?? 0;
-  const pendingReq = new Set(
-    db.editRequests.filter((r) => r.status === "pending").map((r) => r.invoiceId),
-  );
   const refunded = new Set(
     db.refunds.filter((r) => r.status !== "rejected").map((r) => r.invoiceId),
   );
@@ -257,19 +248,6 @@ function BillingPage() {
       }
       await printHtml(html, printer.width, printer.page);
     })();
-  }
-
-  async function askChange(inv: PatientInvoice, action: "edit" | "delete") {
-    const reason = window.prompt(
-      `${action === "edit" ? `الإيصال ${inv.number} مطبوع. اكتب سبب طلب التعديل` : `اكتب سبب طلب إلغاء الإيصال ${inv.number}`} ليعتمده ${me?.role === "finance" ? "مدير المستشفى" : "المدير المالي"}:`,
-    );
-    if (reason === null) return;
-    if (!reason.trim()) {
-      toast.error("اكتب سبب الطلب.");
-      return;
-    }
-    if (await requestInvoiceChange(inv.id, action, reason))
-      toast.success("أُرسل الطلب للاعتماد — لن يتغير الإيصال قبل الموافقة.");
   }
 
   return (
@@ -445,10 +423,16 @@ function BillingPage() {
             >
               {day.items.map(({ inv, a, c, rest, remaining }) => {
                 const fromStay = !!inv.admissionId;
-                const locked = fromStay || (asks && !canReceptionEdit(inv));
+                const cancelled = !!inv.cancelledAt;
                 const partial = remaining > 0.001 && remaining < rest - 0.005;
                 return (
-                  <tr key={inv.id} className="border-b last:border-0 hover:bg-muted/50">
+                  <tr
+                    key={inv.id}
+                    className={cn(
+                      "border-b last:border-0 hover:bg-muted/50",
+                      cancelled && "opacity-60",
+                    )}
+                  >
                     <Td className="font-mono text-xs">
                       <span dir="ltr">{inv.number}</span>
                       <div className="mt-1 flex flex-wrap gap-1 font-sans">
@@ -462,9 +446,9 @@ function BillingPage() {
                             مُصدَّر
                           </span>
                         )}
-                        {pendingReq.has(inv.id) && (
-                          <span className="rounded bg-copper/15 px-1.5 text-[10px] text-copper">
-                            طلب قيد الاعتماد
+                        {cancelled && (
+                          <span className="rounded bg-destructive/15 px-1.5 text-[10px] font-semibold text-destructive">
+                            ملغي
                           </span>
                         )}
                         {fromStay && (
@@ -545,24 +529,13 @@ function BillingPage() {
                         <Button
                           size="sm"
                           className="px-2"
+                          disabled={cancelled}
                           aria-label="طباعة على طابعة الإيصالات"
                           onClick={() => printReceipt(inv)}
                         >
                           <ReceiptText /> طباعة
                         </Button>
-                        {canEdit && locked && !fromStay && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="px-2"
-                            disabled={pendingReq.has(inv.id)}
-                            onClick={() => askChange(inv, "edit")}
-                            aria-label="طلب تعديل من المدير"
-                          >
-                            <Lock /> طلب تعديل
-                          </Button>
-                        )}
-                        {canEdit && !locked && (
+                        {canEdit && !fromStay && !cancelled && (
                           <Button
                             variant="ghost"
                             size="icon"
@@ -587,18 +560,18 @@ function BillingPage() {
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             <DropdownMenuItem
-                              disabled={!!job}
+                              disabled={!!job || cancelled}
                               onSelect={() => setJob({ inv, format: "a4" })}
                             >
                               <Printer /> طباعة A4
                             </DropdownMenuItem>
                             <DropdownMenuItem
-                              disabled={!!job}
+                              disabled={!!job || cancelled}
                               onSelect={() => setJob({ inv, format: "a5" })}
                             >
                               <Printer /> طباعة A5
                             </DropdownMenuItem>
-                            {canAdd && a.paidNow > 0 && (
+                            {canAdd && a.paidNow > 0 && !cancelled && (
                               <DropdownMenuItem onSelect={() => setRefundOf(inv)}>
                                 <Undo2 /> إلغاء الإيصال / رد المبلغ للمريض
                               </DropdownMenuItem>
@@ -610,29 +583,26 @@ function BillingPage() {
                                 </Link>
                               </DropdownMenuItem>
                             )}
-                            {canEdit && !fromStay && (asks || !locked) && (
+                            {canEdit && !fromStay && !cancelled && (
                               <>
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem
                                   className="text-destructive focus:text-destructive"
-                                  disabled={asks && pendingReq.has(inv.id)}
                                   onSelect={() => {
-                                    if (asks) {
-                                      void askChange(inv, "delete");
-                                      return;
-                                    }
-                                    if (
-                                      window.confirm(
-                                        `حذف الإيصال ${inv.number}؟ سيُحذف قيده من الخزينة أيضًا.`,
-                                      )
-                                    ) {
-                                      void deletePatientInvoice(inv.id).then((ok) => {
-                                        if (ok) toast.success("تم حذف الإيصال وقيده.");
-                                      });
-                                    }
+                                    const reason = window.prompt(
+                                      `سبب إلغاء الإيصال ${inv.number} (اختياري):`,
+                                      "",
+                                    );
+                                    if (reason === null) return;
+                                    void deletePatientInvoice(inv.id, reason).then((ok) => {
+                                      if (ok)
+                                        toast.success(
+                                          "تم إلغاء الإيصال مع الاحتفاظ به في السجل.",
+                                        );
+                                    });
                                   }}
                                 >
-                                  <Trash2 /> {asks ? "طلب إلغاء الإيصال (بموافقة)" : "حذف الإيصال"}
+                                  <Trash2 /> إلغاء الإيصال
                                 </DropdownMenuItem>
                               </>
                             )}

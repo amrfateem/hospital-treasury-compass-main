@@ -305,6 +305,7 @@ export function buildJournal(db: DB, asOf: string): JournalEntry[] {
   if (doctors.length) {
     const invs = db.patientInvoices.map((i) => netOfRefunds(i, db.refunds ?? []));
     for (const inv of invs) {
+      if (inv.cancelledAt) continue;
       const ids = new Set<string>();
       if (inv.doctorId) ids.add(inv.doctorId);
       if (inv.anesthetistId) ids.add(inv.anesthetistId);

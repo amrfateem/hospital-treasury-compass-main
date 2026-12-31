@@ -8,7 +8,6 @@ import { viewFor } from "./ops";
 import { boxBalance } from "./finance";
 import { buildJournal } from "./ledger";
 import { dashboardTotals, type PeriodTotals } from "./income-expense";
-import { approvableCount } from "./approvals";
 import { controlAlerts } from "./control";
 import { can } from "./permissions";
 import { invoiceAmounts } from "./finance";
@@ -53,7 +52,7 @@ export async function dashboardData(me: Me, today: string, period: string): Prom
       receipts: todays.length,
       paid: todays.reduce((s, i) => s + invoiceAmounts(i).paidNow, 0),
       inpatients: db.admissions.filter((a) => a.status === "open").length,
-      waiting: approvableCount(db, me),
+      waiting: 0,
     },
     month: {
       receipts: monthly.length,

@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { FieldRow } from "@/components/hospital/kit";
+import { BoxSelect, FieldRow, MethodSelect } from "@/components/hospital/kit";
 import { egp, int, isoDate, money } from "@/lib/hospital/format";
 import { refundable } from "@/lib/hospital/refunds";
 import { requestRefund, useHospitalDB, type PatientInvoice } from "@/lib/hospital/store";
@@ -28,6 +28,10 @@ export function RefundDialog({
   const [qty, setQty] = useState<Record<number, string>>({});
   const [reason, setReason] = useState("");
   const [date, setDate] = useState(isoDate(new Date()));
+  const [boxId, setBoxId] = useState(
+    db.cashboxes.find((b) => b.kind !== "bank" && b.active)?.id ?? "main",
+  );
+  const [method, setMethod] = useState(db.lists.paymentMethods[0]?.id ?? "cash");
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -56,10 +60,17 @@ export function RefundDialog({
     const lines = picked.filter((p) => p.q > 0).map((p) => ({ index: p.l.index, qty: p.q }));
     if (!lines.length) return setError("اختر الخدمات المرتجعة أو اضغط «تحديد كل الخدمات».");
     if (!reason.trim()) return setError("اكتب سبب المرتجع.");
-    if (requestRefund({ invoiceId: invoice.id, date, lines, reason: reason.trim() })) {
-      toast.success(
-        "أُرسل طلب المرتجع للمدير المالي. بعد الاعتماد يُصرف المبلغ من صفحة المرتجعات.",
-      );
+    if (
+      requestRefund({
+        invoiceId: invoice.id,
+        date,
+        lines,
+        reason: reason.trim(),
+        boxId,
+        method,
+      })
+    ) {
+      toast.success("تم رد المبلغ للمريض من الخزينة.");
       onOpenChange(false);
     }
   }
@@ -78,7 +89,7 @@ export function RefundDialog({
           <form onSubmit={submit} className="grid gap-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-muted-foreground">
-                بعد الاعتماد يُصرف المبلغ نقدًا من الخزينة المختارة في صفحة المرتجعات.
+                يُرد المبلغ فورًا نقدًا من الخزينة المختارة.
               </p>
               <Button
                 type="button"
@@ -157,6 +168,12 @@ export function RefundDialog({
                   placeholder="مثال: المريض ألغى التحليل قبل سحب العينة"
                 />
               </FieldRow>
+              <FieldRow label="الخزينة التي ترد منها">
+                <BoxSelect value={boxId} onChange={setBoxId} cashOnly label="خزينة الرد" />
+              </FieldRow>
+              <FieldRow label="طريقة الرد">
+                <MethodSelect value={method} onChange={setMethod} label="طريقة رد المبلغ" />
+              </FieldRow>
             </div>
             <div className="grid grid-cols-2 gap-y-1 rounded-lg border border-dashed bg-muted/60 p-3 text-sm">
               <span className="text-muted-foreground">المتاح رده من المدفوع</span>
@@ -167,7 +184,7 @@ export function RefundDialog({
             {error && <p className="text-sm font-medium text-destructive">{error}</p>}
             <DialogFooter className="gap-2 sm:justify-start">
               <Button type="submit" disabled={!r.cashLeft}>
-                إرسال للاعتماد
+                رد المبلغ للمريض
               </Button>
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                 إلغاء

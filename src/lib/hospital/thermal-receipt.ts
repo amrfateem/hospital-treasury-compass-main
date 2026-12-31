@@ -209,6 +209,88 @@ footer p { margin: 4px 0; } .ornament { font-size: ${px(13)}; letter-spacing: 4p
 </style></head><body>${Array.from({ length: copies }, () => slip).join("")}</body></html>`;
 }
 
+/** Thermal voucher for collecting a patient's remaining balance. */
+export function thermalPaymentHtml(
+  db: Pick<HospitalDB, "settings">,
+  info: {
+    patientName: string;
+    mrn?: string | undefined;
+    phone?: string | undefined;
+    amount: number;
+    remainingAfter: number;
+    methodName: string;
+    boxName: string;
+    date: string;
+    by: string;
+  },
+  opts: ThermalOptions,
+) {
+  const s = db.settings;
+  const narrow = opts.width === 58;
+  const printable = printableWidth(opts.width, opts.printableMm);
+  const left = slipLeftMm(opts.width, printable, opts.offsetMm);
+  const k = FONT_SCALE[opts.fontScale ?? "normal"] ?? 1;
+  const px = (n: number) => `${Math.round(n * k * 10) / 10}px`;
+  const row = (label: string, value: string) =>
+    `<div class="row"><span>${esc(label)}</span><b>${value}</b></div>`;
+  const slip = `
+  <div class="slip">
+    <header>
+      <h1>${esc(HOSPITAL.name)}</h1>
+      <p class="owner">${esc(HOSPITAL.owner)}</p>
+      ${s.address ? `<p>${esc(s.address)}</p>` : ""}
+      ${s.phones ? `<p>ت: <span dir="ltr">${esc(s.phones)}</span></p>` : ""}
+    </header>
+    <div class="title">سند سداد المتبقي${opts.reprint ? ' <span class="copy">نسخة مكررة</span>' : ""}</div>
+    <div class="meta">${row("التاريخ", esc(dateLabel(info.date)))}${row("المستلم", esc(info.by || "—"))}</div>
+    <section class="patient">
+      ${row("المريض", esc(info.patientName))}
+      ${info.mrn ? row("رقم الملف", esc(info.mrn)) : ""}
+      ${info.phone ? row("التليفون", esc(info.phone)) : ""}
+      ${row("طريقة الدفع", esc(info.methodName))}
+      ${row("الخزينة", esc(info.boxName))}
+    </section>
+    <div class="due"><span>المبلغ المسدد</span><b>${esc(money(info.amount))} ج.م</b></div>
+    <div class="due remaining"><span>المتبقي بعد السداد</span><b>${esc(money(info.remainingAfter))} ج.م</b></div>
+    <p class="note">تم تسجيل المبلغ وإضافته إلى إيرادات اليوم.</p>
+    <footer>
+      <p>توقيع المستلم: ........................</p>
+      <p>توقيع المريض: ........................</p>
+      ${opts.printedAt ? `<p class="muted">طُبع ${esc(timeOf(opts.printedAt))}</p>` : ""}
+    </footer>
+  </div>`;
+  const copies = Math.min(3, Math.max(1, Math.round(opts.copies || 1)));
+  return `<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>سند سداد المتبقي</title>
+<style>
+@font-face { font-family: Tajawal; font-style: normal; font-weight: 400; src: url(${tajawal400}) format("woff2"); font-display: swap; }
+@font-face { font-family: Tajawal; font-style: normal; font-weight: 700; src: url(${tajawal700}) format("woff2"); font-display: swap; }
+@page { margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #fff; color: #000; }
+body { width: ${opts.width}mm; font-family: Tajawal, Tahoma, Arial, sans-serif; font-size: ${px(narrow ? 10.5 : 12)}; line-height: 1.5; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.slip { width: ${printable}mm; margin: 0 0 0 ${left}mm; padding: 0 ${narrow ? 1 : 1.5}mm 2mm; overflow: hidden; break-after: page; break-inside: avoid; }
+.slip:last-child { break-after: auto; }
+header { text-align: center; border-top: 3px solid #000; border-bottom: 1px solid #000; padding: 8px 0; margin-bottom: 9px; }
+h1 { font-size: ${px(narrow ? 15 : 20)}; font-weight: 800; margin: 0 0 3px; line-height: 1.5; }
+header p { margin: 2px 0; font-size: ${px(narrow ? 9 : 10.5)}; overflow-wrap: anywhere; }
+.owner { font-weight: 700; }
+.title { width: fit-content; max-width: 100%; margin: 9px auto; padding: 4px 10px; background: #000; color: #fff; border-radius: 5px; text-align: center; font-weight: 800; font-size: ${px(narrow ? 11 : 13)}; }
+.copy { display: block; font-size: 0.8em; }
+.row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 2px 0; }
+.row > span { flex-shrink: 0; }
+.row b { min-width: 0; overflow-wrap: anywhere; font-weight: 700; text-align: left; }
+.meta { padding: 4px 0 8px; }
+.patient { border: 1px solid #000; border-radius: 6px; padding: 5px 7px; margin-bottom: 10px; }
+.due { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: #000; color: #fff; border: 2px solid #000; border-radius: 6px; padding: 7px; margin: 7px 0; font-weight: 800; }
+.due span { font-size: ${px(narrow ? 10 : 12)}; } .due b { font-size: ${px(narrow ? 14 : 19)}; white-space: nowrap; }
+.remaining { background: #fff; color: #000; border-style: dashed; }
+.note { margin: 8px 0; text-align: center; font-size: ${px(narrow ? 9 : 10.5)}; }
+footer { text-align: center; margin-top: 10px; font-size: ${px(narrow ? 9 : 10.5)}; }
+footer p { margin: 6px 0; } .muted { font-size: 0.85em; }
+</style></head><body>${Array.from({ length: copies }, () => slip).join("")}</body></html>`;
+}
+
 /** The extra @page rule for the print window ("" in roll mode: the printer's paper is used). */
 export function pageRule(mode: ReceiptPageMode, widthMm: number, heightMm: number) {
   return mode === "exact"

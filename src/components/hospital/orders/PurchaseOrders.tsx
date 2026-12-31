@@ -40,7 +40,6 @@ import { findDepartment, GENERAL_DEPT_ID } from "@/lib/hospital/constants";
 import { dateLabel, egp, isoDate, money } from "@/lib/hospital/format";
 import {
   cancelPurchaseOrder,
-  decidePurchaseOrder,
   deletePurchaseOrder,
   listLabel,
   MAIN_BOX_ID,
@@ -49,7 +48,6 @@ import {
   receivePurchaseOrder,
   savePurchaseOrder,
   useCan,
-  useCanApprove,
   useHospitalDB,
   type PurchaseOrder,
   type PurchaseStatus,
@@ -61,7 +59,6 @@ export function PurchaseOrders() {
   const db = useHospitalDB();
   const canEdit = useCan("orders");
   const canAdd = useCan("orders", "add");
-  const approver = useCanApprove();
   const [status, setStatus] = useState<"all" | PurchaseStatus>("all");
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<PurchaseOrder | null | "new">(null);
@@ -174,31 +171,7 @@ export function PurchaseOrders() {
               </Td>
               <Td>
                 <div className="flex flex-wrap justify-end gap-1">
-                  {o.status === "pending" && approver(o) && (
-                    <>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() =>
-                          decidePurchaseOrder(o.id, true) && toast.success("تم اعتماد الطلبية.")
-                        }
-                      >
-                        <Check /> اعتماد
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        aria-label="رفض"
-                        className="text-destructive"
-                        onClick={() =>
-                          window.confirm("رفض الطلبية؟") && decidePurchaseOrder(o.id, false)
-                        }
-                      >
-                        <X />
-                      </Button>
-                    </>
-                  )}
-                  {(o.status === "approved" || o.status === "partial") && canAdd && (
+                  {(o.status === "pending" || o.status === "approved" || o.status === "partial") && canAdd && (
                     <Button size="sm" onClick={() => setReceiving(o)}>
                       <PackageCheck /> استلام
                     </Button>
@@ -212,7 +185,7 @@ export function PurchaseOrders() {
                   >
                     <FileDown />
                   </Button>
-                  {o.status === "pending" && canEdit && (
+                  {(o.status === "pending" || o.status === "approved") && canEdit && (
                     <Button
                       size="icon"
                       variant="ghost"
@@ -276,7 +249,7 @@ export function PurchaseOrders() {
               ["البند", listLabel(db.lists.expenseCategories, printing.category)],
               ["الحالة", PURCHASE_STATUS_LABELS[printing.status]],
               ["طلبها", printing.requestedBy],
-              ["اعتمدها", printing.decidedBy ?? "—"],
+              ["طلبها", printing.requestedBy ?? "—"],
             ]}
           />
           <table className="doc-table">
@@ -408,7 +381,7 @@ function PODialog({
       po,
     );
     if (ok) {
-      toast.success(po ? "تم تعديل الطلبية." : "تم إنشاء الطلبية — بانتظار الاعتماد.");
+      toast.success(po ? "تم تعديل الطلبية." : "تم إنشاء الطلبية — جاهزة للاستلام.");
       onOpenChange(false);
     }
   }
@@ -421,7 +394,7 @@ function PODialog({
             {po ? "تعديل طلبية" : "طلبية شراء جديدة"}
           </DialogTitle>
           <DialogDescription>
-            بعد الاعتماد يتم الاستلام على المخزن وتسجيل فاتورة المورد.
+            يتم الاستلام على المخزن وتسجيل فاتورة المورد مباشرة.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-4">

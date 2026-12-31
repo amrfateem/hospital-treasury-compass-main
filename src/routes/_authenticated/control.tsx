@@ -54,7 +54,7 @@ const RULES = [
 
 function ControlPage() {
   const db = useHospitalDB();
-  const allowed = useCan("approvals", "view");
+  const allowed = useCan("review", "view");
   const [range, setRange] = useState<Range>(thisMonth);
   const [kind, setKind] = useState<AlertKind | "all">("all");
   const today = isoDate(new Date());

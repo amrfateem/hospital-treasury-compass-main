@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_DOCTORS, DEFAULT_SERVICES } from "./catalog";
 import { DEFAULT_DEPARTMENTS } from "./constants";
 import { emptyDB, normalizeDB, type HospitalDB, type PatientInvoice } from "./model";
-import { canDeleteDepartment, resetDB, withPatientInvoice, withSupplierInvoice } from "./ops";
+import {
+  canDeleteDepartment,
+  resetDB,
+  resetParts,
+  withPatientInvoice,
+  withSupplierInvoice,
+} from "./ops";
 
 function sampleDB(): HospitalDB {
   const db = emptyDB();
@@ -77,11 +83,23 @@ describe("تصفير النظام", () => {
     expect(r.doctors.map((d) => d.id)).toEqual(["d1"]);
     expect(r.stockItems.map((i) => i.id)).toEqual(["si1"]);
   });
-  it("full reset also restores default departments, lists and settings", () => {
+  it("full reset restores defaults but keeps doctors, service prices and stock items", () => {
     const r = resetDB(sampleDB(), "everything");
     expect(r.departments).toHaveLength(DEFAULT_DEPARTMENTS.length);
-    expect(r.lists.services).toHaveLength(DEFAULT_SERVICES.length);
+    expect(r.lists.services).toHaveLength(1);
+    expect(r.doctors.map((d) => d.id)).toEqual(["d1"]);
+    expect(r.stockItems.map((i) => i.id)).toEqual(["si1"]);
     expect(r.settings.address).toBe("");
+  });
+  it("selective reset clears only the chosen areas and keeps doctors/services", () => {
+    const db = sampleDB();
+    db.patientInvoices = [{} as never];
+    db.transactions.push({} as never);
+    const r = resetParts(db, ["billing"]);
+    expect(r.patientInvoices).toHaveLength(0);
+    expect(r.transactions).toHaveLength(2);
+    expect(r.doctors).toHaveLength(1);
+    expect(r.lists.services).toHaveLength(1);
   });
   it("a fresh system starts with no records", () => {
     const db = emptyDB();

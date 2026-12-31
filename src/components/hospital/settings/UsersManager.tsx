@@ -299,19 +299,10 @@ function changedPerms(role: Role, levels: Record<GrantableSection, PermLevel>): 
   return Object.keys(out).length ? out : null;
 }
 
-/** Plain list of what this person can never do alone. */
+/** Plain list of what this role can do and what is recorded. */
 function safeguards(role: Role): string[] {
   if (role === "admin") return ["مدير المستشفى: كل الصلاحيات، وكل عملية بتتسجل باسمه."];
-  const out = [
-    role === "finance"
-      ? "إلغاء أي إيصال أو تعديله بعد الطباعة ← بموافقة مدير المستشفى."
-      : "إلغاء أي إيصال أو تعديله بعد الطباعة ← بموافقة المدير المالي.",
-  ];
-  if (!canSpendDirectly({ role }))
-    out.push(
-      "أي فلوس طالعة (إذن صرف، مصروف، نثرية، مرتجع لمريض، سلفة) ← طلب ومايتصرفش إلا بعد موافقة المدير المالي.",
-    );
-  else out.push("يوافق على طلبات الموظفين — بس عمره ما يوافق على طلب قدّمه بنفسه.");
+  const out = ["الإجراءات المتاحة محددة بصلاحيات الأقسام الممنوحة له."];
   if (isDeskRole(role))
     out.push(
       "بيحصّل في ورديته هو بس على الخزينة الرئيسية، ويشوف حركات ورديته بس، والعجز في التقفيل بيتسجل باسمه.",

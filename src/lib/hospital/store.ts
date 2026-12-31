@@ -40,6 +40,7 @@ import {
   type PurchaseOrderInput,
   type ReceiveInput,
   type ResetMode,
+  type ResetPart,
   type SupplierInvoiceInput,
   type TransactionInput,
   type EInvoiceInput,
@@ -71,6 +72,7 @@ export {
   withSupplierInvoice,
   type PatientInvoiceInput,
   type ResetMode,
+  type ResetPart,
   type SupplierInvoiceInput,
   type TransactionInput,
   type EInvoiceInput,
@@ -685,6 +687,7 @@ const MONEY_OPS: ReadonlySet<OpName> = new Set<OpName>([
   "reopenAdmission",
   "requestPatientDelete",
   "requestRefund",
+  "resetSystem",
   "reviewTransaction",
   "saveSupplierInvoice",
   "saveSupplierPayment",
@@ -785,7 +788,8 @@ export async function savePatientInvoice(
   await syncChanges();
   return (res.data as { invoice?: PatientInvoice | null } | undefined)?.invoice ?? null;
 }
-export const deletePatientInvoice = (id: string) => remote("deletePatientInvoice", { id });
+export const deletePatientInvoice = (id: string, reason?: string) =>
+  remote("deletePatientInvoice", { id, reason });
 export const markInvoicePrinted = (id: string) => remote("markInvoicePrinted", { id });
 export const logInvoiceExport = (a: {
   format: ExportFormat;
@@ -870,6 +874,7 @@ export const deleteCashbox = (id: string) => dispatch("deleteCashbox", { id });
 
 export const saveSettings = (s: HospitalSettings) => dispatch("saveSettings", s);
 export const resetSystem = (mode: ResetMode) => dispatch("resetSystem", { mode });
+export const resetSystemParts = (parts: ResetPart[]) => dispatch("resetSystem", { parts });
 
 export const saveDepartment = (d: Department) => dispatch("saveDepartment", d);
 /** Returns false (and changes nothing) when the department is in use or is a system department. */

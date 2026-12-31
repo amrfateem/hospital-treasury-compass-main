@@ -136,7 +136,7 @@ describe("every money-out is an expense", () => {
     expect(exp[0]).toMatchObject({ source: "petty", amount: 60, boxId: "main", category: "pc1" });
   });
 
-  it("pays a payment order only after someone else approves it, then records the expense", () => {
+  it("pays a payment order directly and records the expense", () => {
     let db: HospitalDB = runOp(
       emptyDB(),
       "savePaymentOrder",
@@ -153,18 +153,6 @@ describe("every money-out is an expense", () => {
       },
       ctx(finance),
     );
-    expect(() =>
-      runOp(
-        db,
-        "payPaymentOrder",
-        { id: "o1", date: "2026-11-15", boxId: "main", method: "cash" },
-        ctx(finance),
-      ),
-    ).toThrow(OpError);
-    expect(() =>
-      runOp(db, "decidePaymentOrder", { id: "o1", approve: true }, ctx(finance)),
-    ).toThrow(OpError);
-    db = runOp(db, "decidePaymentOrder", { id: "o1", approve: true }, ctx(finance2));
     db = runOp(
       db,
       "payPaymentOrder",
@@ -218,41 +206,20 @@ describe("purchase orders and store issue orders", () => {
       },
       ctx(finance),
     );
-    return runOp(db, "decidePurchaseOrder", { id: "po1", approve: true }, ctx(director));
+    return db;
   };
 
-  it("cannot receive before approval or more than ordered", () => {
-    const pending = runOp(
-      withItem(),
-      "savePurchaseOrder",
-      {
-        id: "po1",
-        input: {
-          date: "2026-11-15",
-          supplierName: "س",
-          department: "pharmacy",
-          category: "medical",
-          lines: [{ id: "l1", stockItemId: "gl", description: "", qty: 10, unitPrice: 40 }],
-        },
-      },
-      ctx(finance),
-    );
+  it("refuses receiving more than ordered", () => {
     const rcv = {
       poId: "po1",
       receiptId: "r1",
       date: "2026-11-16",
       payment: "none" as const,
-      lines: [{ lineId: "l1", qty: 4 }],
+      lines: [{ lineId: "l1", qty: 11 }],
     };
-    expect(() => runOp(pending, "receivePurchaseOrder", rcv, ctx(finance))).toThrow(OpError);
-    expect(() =>
-      runOp(
-        order(withItem()),
-        "receivePurchaseOrder",
-        { ...rcv, lines: [{ lineId: "l1", qty: 11 }] },
-        ctx(finance),
-      ),
-    ).toThrow(OpError);
+    expect(() => runOp(order(withItem()), "receivePurchaseOrder", rcv, ctx(finance))).toThrow(
+      OpError,
+    );
   });
 
   it("adds received goods to the store and a credit invoice to the supplier", () => {
@@ -294,7 +261,7 @@ describe("purchase orders and store issue orders", () => {
     ]);
   });
 
-  it("issues to a department only after finance approval and only what is in stock; deleting returns it", () => {
+  it("issues directly only what is in stock; deleting returns it", () => {
     let db = order(withItem());
     db = runOp(
       db,
@@ -322,12 +289,7 @@ describe("purchase orders and store issue orders", () => {
     expect(() =>
       runOp(db, "deliverIssueOrder", { id: "is1", date: "2026-11-17" }, ctx(finance)),
     ).toThrow(OpError);
-    db = runOp(db, "decideIssueOrder", { id: "is1", approve: true }, ctx(finance));
-    expect(() =>
-      runOp(db, "deliverIssueOrder", { id: "is1", date: "2026-11-17" }, ctx(finance)),
-    ).toThrow(OpError);
     db = runOp(db, "saveIssueOrder", { id: "is2", input: issue(3).input }, ctx(director));
-    db = runOp(db, "decideIssueOrder", { id: "is2", approve: true }, ctx(finance));
     db = runOp(db, "deliverIssueOrder", { id: "is2", date: "2026-11-17" }, ctx(finance));
     expect(db.stockMoves.filter((m) => m.type === "out")).toEqual([
       expect.objectContaining({ qty: 3, department: "er" }),

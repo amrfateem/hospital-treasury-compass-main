@@ -63,8 +63,6 @@ import {
   listLabel,
   MAIN_BOX_ID,
   ORDER_STATUS_LABELS,
-  payPettyRequest,
-  requestPetty,
   useCan,
   useHospitalDB,
   useHospitalSession,
@@ -76,7 +74,7 @@ export const Route = createFileRoute("/_authenticated/petty-cash")({
       { title: "النثريات — مصروفات صغيرة من خزنة القسم | مستشفى الرحمة التخصصي" },
       {
         name: "description",
-        content: "طلبات واعتماد وصرف النثريات من الخزينة المختارة، مع المنصرف حسب البند والقسم.",
+        content: "صرف النثريات من الخزينة المختارة، مع المنصرف حسب البند والقسم.",
       },
       { property: "og:title", content: "النثريات | مستشفى الرحمة التخصصي" },
       {
@@ -95,7 +93,7 @@ function PettyCashPage() {
   const { me, version } = useHospitalSession();
   const canEdit = useCan("pettyCash");
   const canAdd = useCan("pettyCash", "add");
-  const direct = !!me && canSpendDirectly(me);
+  const direct = true;
   const [period, setPeriod] = useState(() => periodOf(new Date()));
   const [query, setQuery] = useState("");
   const [dialog, setDialog] = useState(false);
@@ -118,7 +116,6 @@ function PettyCashPage() {
   const balances = data?.balances ?? {};
   // Petty cash has no box of its own: every petty spend leaves the main treasury.
   const balance = balances[MAIN_BOX_ID] ?? 0;
-  const waiting = db.pettyRequests.filter((r) => r.status === "pending" || r.status === "approved");
 
   async function exportPdf() {
     if (pdf.busy) return;
@@ -152,7 +149,7 @@ function PettyCashPage() {
           <>
             {canAdd && (
               <Button onClick={() => setDialog(true)}>
-                <Plus /> {direct ? "صرف نثرية" : "طلب صرف نثرية"}
+                <Plus /> صرف نثرية
               </Button>
             )}
             <Button variant="outline" disabled={pdf.busy} onClick={() => void exportPdf()}>
@@ -178,15 +175,7 @@ function PettyCashPage() {
           hint={`${count} عملية صرف`}
         />
         <StatCard label="منصرف النثريات من أول السنة" value={money(ytd)} icon={Receipt} />
-        <StatCard
-          label="طلبات مستنية"
-          value={String(waiting.length)}
-          icon={Hourglass}
-          hint={`${money(waiting.reduce((s, r) => s + r.amount, 0))} ج.م`}
-        />
       </div>
-
-      <PettyRequests canAdd={canAdd} canEdit={canEdit} balance={balance} balances={balances} />
 
       <FilterBar>
         <MonthYearPicker period={period} onChange={setPeriod} allowAll />
@@ -363,110 +352,6 @@ function TotalsCard({
   );
 }
 
-function PettyRequests({
-  canAdd,
-  canEdit,
-  balance,
-  balances,
-}: {
-  canAdd: boolean;
-  canEdit: boolean;
-  balance: number;
-  balances: Record<string, number>;
-}) {
-  const db = useHospitalDB();
-  const { me } = useHospitalSession();
-  // Open requests first, then the latest decided ones.
-  const rows = useMemo(() => {
-    const open = db.pettyRequests.filter((r) => r.status === "pending" || r.status === "approved");
-    const done = db.pettyRequests
-      .filter((r) => r.status === "rejected" || r.status === "paid")
-      .sort((a, b) => b.createdAt - a.createdAt)
-      .slice(0, 8);
-    return [...open.sort((a, b) => a.createdAt - b.createdAt), ...done];
-  }, [db.pettyRequests]);
-  if (!rows.length) return null;
-  const waiting = rows.filter((r) => r.status === "pending").length;
-  const ready = rows.filter((r) => r.status === "approved").length;
-  return (
-    <section className="ledger-card mb-6 overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-secondary/60 px-4 py-3">
-        <h2 className="flex items-center gap-2 font-bold">
-          <HandCoins className="size-4" /> طلبات صرف النثريات
-        </h2>
-        <p className="text-xs text-muted-foreground">
-          {waiting} بانتظار اعتماد المدير المالي • {ready} معتمد بانتظار الصرف
-        </p>
-      </div>
-      <ul>
-        {rows.map((r) => {
-          const mine = me?.id === r.requestedById;
-          const boxId = r.boxId ?? MAIN_BOX_ID;
-          const rBalance = balances[boxId] ?? 0;
-          const boxName = db.cashboxes.find((b) => b.id === boxId)?.name ?? "الخزينة";
-          return (
-            <li
-              key={r.id}
-              className="flex flex-col gap-2 border-b px-4 py-3 last:border-0 md:flex-row md:items-center"
-            >
-              <span className="font-mono text-xs" dir="ltr">
-                {r.number}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm">
-                  {r.description}
-                  {r.paidTo ? ` — المستلم: ${r.paidTo}` : ""}
-                </p>
-                <p className="text-[11px] text-muted-foreground">
-                  {listLabel(db.lists.pettyCategories, r.category)} • {boxName} • طلبه{" "}
-                  {mine ? "أنت" : r.requestedBy} • {dateLabel(r.date)}
-                  {r.decidedBy
-                    ? ` • ${r.status === "rejected" ? "رفضه" : "اعتمده"} ${r.decidedBy}`
-                    : ""}
-                  {r.decisionNote ? ` — ${r.decisionNote}` : ""}
-                </p>
-              </div>
-              <span className="num font-semibold">{money(r.amount)} ج.م</span>
-              <StatusBadge status={r.status} label={ORDER_STATUS_LABELS[r.status]} />
-              <div className="flex gap-1">
-                {canAdd && r.status === "approved" && (
-                  <Button
-                    size="sm"
-                    disabled={r.amount > rBalance + 0.001}
-                    title={r.amount > rBalance + 0.001 ? `رصيد ${boxName} لا يكفي` : undefined}
-                    onClick={() => {
-                      if (!window.confirm(`صرف ${egp(r.amount)} من ${boxName}؟`)) return;
-                      void payPettyRequest(r.id, isoDate(new Date())).then((ok) => {
-                        if (ok) toast.success(`تم صرف ${egp(r.amount)}.`);
-                      });
-                    }}
-                  >
-                    <CheckCircle2 /> صرف
-                  </Button>
-                )}
-                {canEdit && r.status !== "paid" && (
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    aria-label="حذف الطلب"
-                    className="text-muted-foreground hover:text-destructive"
-                    onClick={() => {
-                      if (!window.confirm(`حذف الطلب ${r.number}؟`)) return;
-                      if (deletePettyRequest(r.id)) toast.success("تم حذف الطلب.");
-                    }}
-                  >
-                    <Trash2 />
-                  </Button>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
-}
-
 function SpendDialog({
   open,
   onOpenChange,
@@ -508,9 +393,6 @@ function SpendDialog({
         toast.success(`تم صرف ${egp(amount)} نثريات من ${findBox(db, f.boxId).name}.`);
         onOpenChange(false);
       }
-    } else if (await requestPetty({ ...f, amount })) {
-      toast.success("تم إرسال الطلب — يُصرف بعد اعتماد المدير المالي.");
-      onOpenChange(false);
     }
   }
 
@@ -519,12 +401,10 @@ function SpendDialog({
       <DialogContent dir="rtl" className="sm:max-w-lg">
         <DialogHeader className="text-right sm:text-right">
           <DialogTitle className="font-display text-2xl">
-            {direct ? "صرف نثرية" : "طلب صرف نثرية"}
+            صرف نثرية
           </DialogTitle>
           <DialogDescription>
-            {direct
-              ? `بتتصرف من الخزينة المختارة مباشرة — الرصيد المتاح: ${egp(balances[f.boxId] ?? 0)}`
-              : `الطلب يُرسل للمدير المالي، ويُصرف من الخزينة المختارة بعد اعتماده.`}
+            بتتصرف من الخزينة المختارة مباشرة — الرصيد المتاح: ${egp(balances[f.boxId] ?? 0)}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-4">
@@ -589,7 +469,7 @@ function SpendDialog({
           </div>
           {error && <p className="text-sm text-destructive">{error}</p>}
           <DialogFooter className="gap-2 sm:justify-start">
-            <Button type="submit">{direct ? "صرف" : "إرسال الطلب"}</Button>
+            <Button type="submit">صرف</Button>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
               إلغاء
             </Button>

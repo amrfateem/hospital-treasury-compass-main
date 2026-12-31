@@ -104,6 +104,7 @@ export function revenueReport(db: HospitalDB, f: ReportFilters) {
   const dept = (id: string) => findDepartment(db.departments, id).name;
   const invoices = db.patientInvoices.filter(
     (i) =>
+      !i.cancelledAt &&
       i.date >= f.from &&
       i.date <= f.to &&
       pass(f.department, i.department) &&

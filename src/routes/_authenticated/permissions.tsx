@@ -33,6 +33,8 @@ import {
 import { ROLE_LABELS } from "@/lib/hospital/store";
 import { cn } from "@/lib/utils";
 
+const VISIBLE_SECTIONS = SECTIONS.filter((s) => s.key !== "approvals");
+
 export const Route = createFileRoute("/_authenticated/permissions")({
   head: () => ({
     meta: [
@@ -167,10 +169,10 @@ function Matrix({
   });
   const [busy, setBusy] = useState(false);
   useEffect(() => setPerms({ ...defaults, ...(user.permissions ?? {}) }), [user, defaults]);
-  const groups = useMemo(() => [...new Set(SECTIONS.map((s) => s.group))], []);
-  const isDefault = SECTIONS.every((s) => perms[s.key] === defaults[s.key]);
+  const groups = useMemo(() => [...new Set(VISIBLE_SECTIONS.map((s) => s.group))], []);
+  const isDefault = VISIBLE_SECTIONS.every((s) => perms[s.key] === defaults[s.key]);
   const setAll = (level: PermLevel) =>
-    setPerms(Object.fromEntries(SECTIONS.map((s) => [s.key, level])) as typeof perms);
+    setPerms(Object.fromEntries(VISIBLE_SECTIONS.map((s) => [s.key, level])) as typeof perms);
 
   async function submit() {
     setBusy(true);
@@ -211,8 +213,7 @@ function Matrix({
           <div key={g}>
             <p className="mb-2 text-xs font-semibold text-copper">{g}</p>
             <ul className="divide-y rounded-lg border">
-              {SECTIONS.filter((s) => s.group === g).map((s) => {
-                const approvalsLocked = s.key === "approvals" && user.role !== "finance";
+              {VISIBLE_SECTIONS.filter((s) => s.group === g).map((s) => {
                 return (
                   <li key={s.key} className="px-3 py-2.5">
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -223,11 +224,6 @@ function Matrix({
                             الافتراضي للدور: {PERM_LABELS[defaults[s.key]]}
                           </p>
                         )}
-                        {approvalsLocked && (
-                          <p className="text-[10px] text-copper">
-                            الاعتماد للمدير المالي فقط — يمكن لهذا الموظف متابعة الطلبات عرضًا فقط.
-                          </p>
-                        )}
                       </div>
                       <div
                         className="inline-flex shrink-0 rounded-lg border bg-muted p-0.5"
@@ -235,7 +231,7 @@ function Matrix({
                         aria-label={s.label}
                       >
                         {LEVELS.filter(
-                          ({ level }) => !approvalsLocked || level === "none" || level === "view",
+                          ({ level }) => true,
                         ).map(({ level, icon: Icon }) => (
                           <button
                             key={level}

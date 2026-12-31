@@ -30,11 +30,7 @@ export const Route = createFileRoute("/api/restore-db")({
         if (!originAllowed(request.headers.get("origin"), request.headers.get("host")))
           return new Response("Forbidden", { status: 403 });
 
-        const [{ licenseStatus }, { dataDir, isTestMode }] = await Promise.all([
-          import("@/lib/license/license.server"),
-          import("@/lib/local/paths.server"),
-        ]);
-        if (!licenseStatus().active) return new Response("Inactive licence", { status: 403 });
+        const { dataDir, isTestMode } = await import("@/lib/local/paths.server");
         // The sandbox is a copy of the live file; replacing it would look like a real restore.
         if (isTestMode()) return new Response("Test mode", { status: 409 });
 

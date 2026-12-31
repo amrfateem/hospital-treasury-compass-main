@@ -4,6 +4,7 @@
  * The catalog is configuration (editable from the services page), not demo data.
  */
 import type { Doctor, ServiceItem, ServiceKind } from "./model";
+import { LAB_PDF_SERVICES } from "./lab-price-list";
 
 export type ReceiptDeskKey =
   "clinics" | "er" | "lab" | "radiology" | "surgery" | "icu" | "pharmacy" | "other";
@@ -78,7 +79,7 @@ export function deskOf(department: string): ReceiptDesk {
 }
 
 /** Bump when DEFAULT_SERVICES gains items; older saves receive the missing ones once. */
-export const SERVICE_CATALOG_VERSION = 4;
+export const SERVICE_CATALOG_VERSION = 5;
 
 const group = (
   department: string,
@@ -547,6 +548,8 @@ export const DEFAULT_SERVICES: ServiceItem[] = [
     ["shockwave", "جلسة موجات تصادمية", 500],
     ["pack10", "باقة ١٠ جلسات", 2200],
   ]),
+  /* ---------- بنك الدم ---------- */
+  ...LAB_PDF_SERVICES,
   /* ---------- بنك الدم ---------- */
   ...group("bloodbank", "بنك الدم", [
     ["crossmatch", "فصيلة وتوافق", 150],

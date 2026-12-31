@@ -232,9 +232,8 @@ export function canApprove(
   return false;
 }
 
-/** Roles that may spend money directly; everyone else goes through a payment order. */
-export const canSpendDirectly = (actor: PermActor) =>
-  actor.role === "admin" || actor.role === "finance";
+/** Approvals are removed: direct spending is allowed for any role whose section permission allows it. */
+export const canSpendDirectly = (_actor: PermActor) => true;
 /** Doctors' shares are paid at the end of each shift/day by the accountant (or finance / the director). */
 export const canPayDoctorDaily = (actor: PermActor) =>
   canSpendDirectly(actor) || actor.role === "accountant";

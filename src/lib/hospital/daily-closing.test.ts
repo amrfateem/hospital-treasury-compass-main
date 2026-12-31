@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { closeDayBlocker, dayReport, unclosedDays } from "./daily-closing";
 import { emptyDB, type Actor, type HospitalDB } from "./model";
 import { OpError, runOp, viewFor, type OpCtx } from "./ops";
-import { allNotices } from "./notifications";
 
 const director: Actor = { id: "u-dir", name: "المدير", role: "admin" };
 const finance: Actor = { id: "u-fin", name: "المدير المالي", role: "finance" };
@@ -132,58 +131,23 @@ describe("daily closing — a closed day is frozen", () => {
   });
 });
 
-describe("daily closing — reopening needs the finance manager", () => {
+describe("daily closing — reopening is direct", () => {
   const closed = () => close(close(base(), "2026-11-15", 1000), "2026-11-16", 1350);
   const id16 = (db: HospitalDB) => db.dailyClosings.find((c) => c.date === "2026-11-16")!.id;
 
-  it("accountant asks, finance manager approves, then the day can be corrected and closed again", () => {
+  it("the finance manager reopens directly, then the day can be corrected and closed again", () => {
     let db = runOp(
       closed(),
       "requestDayReopen",
       { date: "2026-11-16", reason: "مصروف متسجل غلط" },
-      ctx(accountant),
+      ctx(finance),
     );
-    expect(allNotices(db).find((n) => n.kind === "dayReopen")?.status).toBe("pending");
-    // Still locked while waiting.
-    expect(() => runOp(db, "deleteTransaction", { id: "c" }, ctx(finance))).toThrow(/مقفول/);
-    expect(() =>
-      runOp(db, "decideDayReopen", { id: id16(db), approve: true }, ctx(accountant)),
-    ).toThrow(OpError);
-    db = runOp(db, "decideDayReopen", { id: id16(db), approve: true }, ctx(finance));
+    expect(db.dailyClosings.find((c) => c.date === "2026-11-16")!.status).toBe("reopened");
     db = runOp(db, "deleteTransaction", { id: "c" }, ctx(finance));
     db = close(db, "2026-11-16", 1500);
     const recs = db.dailyClosings.filter((c) => c.date === "2026-11-16");
     expect(recs.map((c) => c.status).sort()).toEqual(["closed", "reopened"]);
     expect(recs.find((c) => c.status === "closed")!.closing).toBe(1700);
-  });
-
-  it("a rejected request leaves the day closed", () => {
-    let db = runOp(
-      closed(),
-      "requestDayReopen",
-      { date: "2026-11-16", reason: "سبب" },
-      ctx(accountant),
-    );
-    db = runOp(db, "decideDayReopen", { id: id16(db), approve: false }, ctx(finance));
-    expect(() => runOp(db, "deleteTransaction", { id: "c" }, ctx(finance))).toThrow(/مقفول/);
-  });
-
-  it("the finance manager cannot approve their own request; another finance manager or the director can", () => {
-    const db = runOp(
-      closed(),
-      "requestDayReopen",
-      { date: "2026-11-16", reason: "سبب" },
-      ctx(finance),
-    );
-    expect(() =>
-      runOp(db, "decideDayReopen", { id: id16(db), approve: true }, ctx(finance)),
-    ).toThrow(/بنفسك/);
-    expect(() =>
-      runOp(db, "decideDayReopen", { id: id16(db), approve: true }, ctx(finance2)),
-    ).not.toThrow();
-    expect(() =>
-      runOp(db, "decideDayReopen", { id: id16(db), approve: true }, ctx(director)),
-    ).not.toThrow();
   });
 
   it("the director reopens directly", () => {

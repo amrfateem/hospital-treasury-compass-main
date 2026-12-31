@@ -15,10 +15,10 @@ export const Route = createFileRoute("/_authenticated/orders")({
       {
         name: "description",
         content:
-          "أوامر صرف النقدية بالاعتماد، طلبيات الشراء واستلامها على المخزن، وأذون الصرف المخزني للأقسام.",
+          "أوامر صرف النقدية، طلبيات الشراء واستلامها على المخزن، وأذون الصرف المخزني للأقسام.",
       },
       { property: "og:title", content: "أوامر الصرف والطلبيات | مستشفى الرحمة التخصصي" },
-      { property: "og:description", content: "دورة مستندية كاملة: طلب، اعتماد، صرف أو استلام." },
+      { property: "og:description", content: "دورة مستندية كاملة: طلب، صرف أو استلام." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -28,8 +28,8 @@ export const Route = createFileRoute("/_authenticated/orders")({
 
 function OrdersPage() {
   const db = useHospitalDB();
-  const pendingPay = db.paymentOrders.filter((o) => o.status === "pending");
-  const toPay = db.paymentOrders.filter((o) => o.status === "approved");
+  const pendingPay = db.paymentOrders.filter((o) => o.status === "pending" || o.status === "approved");
+  const toPay = db.paymentOrders.filter((o) => o.status === "paid");
   const toReceive = db.purchaseOrders.filter(
     (o) => o.status === "approved" || o.status === "partial",
   );
@@ -41,18 +41,18 @@ function OrdersPage() {
       <PageHeader
         eyebrow="المصروفات والمخازن"
         title="أوامر الصرف والطلبيات"
-        description="كل صرف نقدي يمر بأمر صرف، وكل طلبية شراء، وكل طلب قسم من المخزن — لا يُنفَّذ شيء منها إلا بعد موافقة المدير المالي."
+        description="كل صرف نقدي يمر بأمر صرف، وكل طلبية شراء، وكل طلب قسم من المخزن — تُنفَّذ مباشرة حسب صلاحيات كل مستخدم."
       />
       <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,12.5rem),1fr))] gap-4">
         <StatCard
-          label="أوامر صرف بانتظار الاعتماد"
+          label="أوامر صرف جاهزة للصرف"
           value={int(pendingPay.length)}
           icon={ClipboardCheck}
           tone="copper"
           hint={`${money(pendingPay.reduce((s, o) => s + o.amount, 0))} ج.م`}
         />
         <StatCard
-          label="معتمدة بانتظار الصرف"
+          label="أوامر صرف مصروفة"
           value={int(toPay.length)}
           icon={Banknote}
           tone="primary"
@@ -67,7 +67,7 @@ function OrdersPage() {
           label="طلبات أقسام مفتوحة"
           value={int(storeRequests.length)}
           icon={PackageMinus}
-          hint="بانتظار الاعتماد أو التسليم"
+          hint="جاهزة للتسليم من المخزن"
         />
       </div>
       <Tabs defaultValue="payment" dir="rtl">

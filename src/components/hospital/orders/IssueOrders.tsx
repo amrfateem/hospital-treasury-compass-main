@@ -1,4 +1,4 @@
-import { Check, FileDown, PackageCheck, Pencil, Plus, Trash2, X } from "lucide-react";
+import { FileDown, PackageCheck, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -41,7 +41,6 @@ import { findDepartment } from "@/lib/hospital/constants";
 import { stockStatus } from "@/lib/hospital/finance";
 import { dateLabel, isoDate, periodOf } from "@/lib/hospital/format";
 import {
-  decideIssueOrder,
   deleteIssueOrder,
   deliverIssueOrder,
   ISSUE_STATUS_LABELS,
@@ -49,7 +48,6 @@ import {
   newId,
   saveIssueOrder,
   useCan,
-  useCanApprove,
   useHospitalDB,
   type IssueOrder,
   type IssueStatus,
@@ -61,7 +59,6 @@ export function IssueOrders() {
   const canAdd = useCan("orders", "add");
   const canEdit = useCan("orders");
   const canDeliver = useCan("stock", "add");
-  const approver = useCanApprove();
   const today = isoDate(new Date());
   const [period, setPeriod] = useState(() => periodOf(new Date()));
   const [status, setStatus] = useState<"all" | IssueStatus>("all");
@@ -97,17 +94,10 @@ export function IssueOrders() {
     [db.issueOrders, period, status, dept, query],
   );
 
-  function reject(o: IssueOrder) {
-    const note = window.prompt("سبب الرفض:");
-    if (note !== null && decideIssueOrder(o.id, false, note)) toast.success("تم رفض الطلب.");
-  }
-
   return (
     <div>
       <p className="mb-4 rounded-lg border border-dashed bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
-        أي قسم يطلب أصنافًا من المخزن بطلب صرف، ولا يُسلَّم شيء إلا بعد{" "}
-        <b className="text-foreground">موافقة المدير المالي</b>، ثم يسلّمه أمين المخزن ويُخصم من
-        الرصيد بأقرب صلاحية أولًا.
+        طلب صرف من المخزن يُسلَّم مباشرة من أمين المخزن ويُخصم من الرصيد بأقرب صلاحية أولًا.
       </p>
       <FilterBar>
         <MonthYearPicker period={period} onChange={setPeriod} allowAll />
@@ -198,29 +188,7 @@ export function IssueOrders() {
                 </Td>
                 <Td>
                   <div className="flex flex-wrap justify-end gap-1">
-                    {st === "pending" && approver(o) && (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() =>
-                            decideIssueOrder(o.id, true) && toast.success("تم اعتماد طلب الصرف.")
-                          }
-                        >
-                          <Check /> اعتماد
-                        </Button>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          aria-label="رفض"
-                          className="text-destructive"
-                          onClick={() => reject(o)}
-                        >
-                          <X />
-                        </Button>
-                      </>
-                    )}
-                    {st === "approved" && canDeliver && (
+                    {st !== "issued" && st !== "rejected" && canDeliver && (
                       <Button
                         size="sm"
                         onClick={() =>
@@ -231,7 +199,7 @@ export function IssueOrders() {
                         <PackageCheck /> تسليم
                       </Button>
                     )}
-                    {st === "pending" && canEdit && (
+                    {st !== "issued" && st !== "rejected" && canEdit && (
                       <Button
                         size="icon"
                         variant="ghost"
@@ -297,7 +265,7 @@ export function IssueOrders() {
               ["القسم المستلم", findDepartment(db.departments, printing.department).name],
               ["المستلم", printing.receiver],
               ["مقدم الطلب", printing.by],
-              ["اعتماد المدير المالي", printing.decidedBy ?? "—"],
+              ["طلب الصرف", printing.by],
               ["أمين المخزن", printing.issuedBy ?? "—"],
               ["ملاحظات", printing.note ?? "—"],
             ]}

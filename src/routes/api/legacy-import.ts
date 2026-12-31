@@ -22,8 +22,6 @@ export const Route = createFileRoute("/api/legacy-import")({
         if (!me) return new Response("Unauthorized", { status: 401 });
         if (me.role !== "admin")
           return new Response("هذه العملية لمدير المستشفى فقط.", { status: 403 });
-        const { licenseStatus } = await import("@/lib/license/license.server");
-        if (!licenseStatus().active) return new Response("النسخة غير مفعّلة.", { status: 403 });
         const { originAllowed } = await import("@/lib/hospital/origin");
         if (!originAllowed(request.headers.get("origin"), request.headers.get("host")))
           return new Response("غير مسموح بمصدر الطلب.", { status: 403 });

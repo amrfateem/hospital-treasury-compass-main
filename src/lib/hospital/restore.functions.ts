@@ -44,9 +44,6 @@ export const restoreToDay = createServerFn({ method: "POST" })
   .inputValidator((d: { day: string }) => ({ day: validDay(d?.day) }))
   .handler(async ({ data, context }) => {
     requireDirector(context.me.role);
-    const { licenseStatus } = await import("@/lib/license/license.server");
-    if (!licenseStatus().active)
-      throw new Error("النسخة غير مفعّلة — أدخل رقم التفعيل من شاشة البرنامج.");
     const { readChunksDocument, resetStateCache } = await import("./state.server");
     const { rebuildMoneyProjection } = await import("./money-projection.server");
     const requested = get<{ n: number }>(

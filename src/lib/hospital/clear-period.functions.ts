@@ -35,9 +35,6 @@ export const clearPeriodRange = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => input.parse(d))
   .handler(async ({ data, context }) => {
     ownerOnly(context.me.role);
-    const { licenseStatus } = await import("@/lib/license/license.server");
-    if (!licenseStatus().active)
-      throw new Error("النسخة غير مفعّلة — أدخل رقم التفعيل من شاشة البرنامج.");
     const { applyPeriodClear } = await import("./clear-period.server");
     const result = await applyPeriodClear(context.me, data);
     return { ok: true as const, ...result };

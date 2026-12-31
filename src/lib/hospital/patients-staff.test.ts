@@ -96,7 +96,7 @@ describe("remaining amount on a patient receipt", () => {
   });
 });
 
-describe("deleting a patient file needs the finance manager", () => {
+describe("deleting a patient file is direct", () => {
   const request = (db: HospitalDB, actor: Actor) =>
     runOp(
       db,
@@ -111,21 +111,9 @@ describe("deleting a patient file needs the finance manager", () => {
       ctx(actor),
     );
 
-  it("reception can only request; the finance manager approves", () => {
-    let db = request(emptyDB(), desk);
-    expect(db.patientDeleteRequests[0]!.status).toBe("pending");
-    expect(() => runOp(db, "decidePatientDelete", { id: "r1", approve: true }, ctx(desk))).toThrow(
-      OpError,
-    );
-    db = runOp(db, "decidePatientDelete", { id: "r1", approve: true }, ctx(financeMgr, 2_000));
-    expect(db.patientDeleteRequests[0]!.status).toBe("approved");
-  });
-
-  it("the director cannot approve a desk employee's request (finance manager only)", () => {
+  it("reception deletes directly without an approval request", () => {
     const db = request(emptyDB(), desk);
-    expect(() =>
-      runOp(db, "decidePatientDelete", { id: "r1", approve: true }, ctx(owner, 2_000)),
-    ).toThrow(OpError);
+    expect(db.patientDeleteRequests[0]!.status).toBe("approved");
   });
 
   it("a patient who still owes money cannot be deleted", () => {

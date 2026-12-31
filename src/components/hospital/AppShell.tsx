@@ -79,12 +79,7 @@ import {
   useSyncStatus,
 } from "@/lib/hospital/store";
 import { can, type PermActor, type Section } from "@/lib/hospital/permissions";
-import { approvableCount } from "@/lib/hospital/approvals";
 import { cn } from "@/lib/utils";
-import {
-  NotificationsBell,
-  NotificationsPanel,
-} from "@/components/hospital/notifications/NotificationsPanel";
 import { ServerAddress } from "@/components/hospital/ServerAddress";
 import { PwaInstall } from "@/components/hospital/PwaInstall";
 import { acknowledgeRecovery, backupNow, getBackupInfo } from "@/lib/hospital/backup.functions";
@@ -341,11 +336,11 @@ const NAV: { group: string; icon: LucideIcon; items: NavItem[] }[] = [
     items: [
       {
         to: "/review",
-        label: "المراجعة والاعتمادات",
+        label: "المراجعة الداخلية",
         icon: FileSearch,
-        sections: ["review", "approvals"],
+        sections: ["review"],
       },
-      { to: "/control", label: "الرقابة ومنع التلاعب", icon: ShieldAlert, sections: ["approvals"] },
+      { to: "/control", label: "الرقابة ومنع التلاعب", icon: ShieldAlert, sections: ["review"] },
       { to: "/permissions", label: "صلاحيات المستخدمين", icon: ShieldCheck, sections: ["system"] },
       {
         to: "/settings",
@@ -548,12 +543,7 @@ function SidebarBody({
     <div className="sidebar-glow flex h-full flex-col text-sidebar-foreground">
       <Brand />
       <div className="mx-5 mb-5 h-px bg-sidebar-border" />
-      <NavList
-        me={me}
-        onNavigate={onNavigate}
-        badges={{ "/review": approvableCount(db, me) }}
-        advanced={advanced}
-      />
+      <NavList me={me} onNavigate={onNavigate} advanced={advanced} />
       <div className="border-t border-sidebar-border px-4 py-3">
         <button
           type="button"
@@ -813,38 +803,8 @@ function BackupHealthAlert() {
   );
 }
 
-/** Tells an approver (the finance manager) that requests are waiting, and when a new one arrives. */
-function ApprovalAlert({ onOpen }: { onOpen: () => void }) {
-  const { me, db } = useHospitalSession();
-  const count = me ? approvableCount(db, me) : 0;
-  const last = useRef<number | null>(null);
-  useEffect(() => {
-    if (last.current !== null && count > last.current)
-      toast.info("وصل طلب جديد بانتظار اعتمادك", {
-        action: { label: "فتح الإشعارات", onClick: onOpen },
-      });
-    last.current = count;
-  }, [count, onOpen]);
-  if (!count) return null;
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="mb-6 flex w-full items-center gap-2 rounded-lg border border-copper/40 bg-copper/10 px-4 py-2.5 text-right text-sm hover:bg-copper/15"
-    >
-      <ShieldCheck className="size-4 shrink-0 text-copper" />
-      <span className="flex-1">
-        عندك <b className="num">{count}</b> طلب بانتظار اعتمادك (صرف، نثريات، طلبيات، مخزن، إيصالات،
-        حذف ملفات).
-      </span>
-      <span className="text-xs font-semibold text-primary">فتح الإشعارات</span>
-    </button>
-  );
-}
-
 export function AppShell({ children, onSignOut }: { children: ReactNode; onSignOut: () => void }) {
   const [open, setOpen] = useState(false);
-  const [notifOpen, setNotifOpen] = useState(false);
   const [advanced, setAdvanced] = useState(() => {
     try {
       return window.localStorage.getItem(ADVANCED_KEY) === "1";
@@ -852,7 +812,6 @@ export function AppShell({ children, onSignOut }: { children: ReactNode; onSignO
       return false;
     }
   });
-  const openNotifications = useCallback(() => setNotifOpen(true), []);
   const { me } = useHospitalSession();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
@@ -918,10 +877,6 @@ export function AppShell({ children, onSignOut }: { children: ReactNode; onSignO
             compact
             className="text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
           />
-          <NotificationsBell
-            onOpen={openNotifications}
-            className="text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-          />
         </header>
         <div className="topbar sticky top-0 z-30 hidden items-center gap-3 px-[var(--page-x)] py-3 xl:flex">
           <span className="stat-icon size-8 shrink-0 text-primary">
@@ -935,9 +890,7 @@ export function AppShell({ children, onSignOut }: { children: ReactNode; onSignO
           <PwaInstall />
           <span className="h-5 w-px bg-border" />
           <span className="text-xs font-medium text-muted-foreground">{me.name}</span>
-          <NotificationsBell onOpen={openNotifications} />
         </div>
-        <NotificationsPanel open={notifOpen} onOpenChange={setNotifOpen} />
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetContent side="right" className="w-[min(20rem,calc(100vw-1rem))] border-0 p-0">
             <SheetTitle className="sr-only">القائمة الرئيسية</SheetTitle>
@@ -953,7 +906,6 @@ export function AppShell({ children, onSignOut }: { children: ReactNode; onSignO
         <main className="relative w-full min-w-0 max-w-full flex-1 px-[var(--page-x)] py-[var(--page-y)]">
           <LegacyImport />
           <TestModeBanner />
-          {pathname !== "/review" && <ApprovalAlert onOpen={openNotifications} />}
           {me.role === "admin" && pathname !== "/settings" && <BackupHealthAlert />}
           {pathname !== "/" && readOnly && (
             <div className="mb-6 flex items-center gap-2 rounded-lg border border-copper/40 bg-copper/10 px-4 py-2.5 text-sm">

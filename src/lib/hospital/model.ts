@@ -273,6 +273,10 @@ export interface PatientInvoice {
   admissionId?: string | undefined;
   /** Part of the patient's share already paid as admission deposits (cash came in earlier). */
   depositApplied?: number | undefined;
+  /** Cancelled receipts stay in the list marked cancelled and count as zero everywhere. */
+  cancelledAt?: number | undefined;
+  cancelledBy?: string | undefined;
+  cancelReason?: string | undefined;
 }
 
 export interface Installment {

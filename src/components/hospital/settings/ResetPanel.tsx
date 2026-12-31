@@ -21,6 +21,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { int, isoDate } from "@/lib/hospital/format";
@@ -31,10 +32,13 @@ import { setTestModeNow } from "@/lib/hospital/test-mode.functions";
 import { RestorePoints } from "./RestorePoints";
 import {
   resetSystem,
+  resetSystemParts,
   useHospitalDB,
   useHospitalSession,
   type ResetMode,
+  type ResetPart,
 } from "@/lib/hospital/store";
+import { RESET_PARTS } from "@/lib/hospital/ops";
 import { loadHospital } from "@/lib/hospital/store";
 
 const CONFIRM_WORD = "تصفير";
@@ -63,7 +67,8 @@ export function ResetPanel() {
       getDataCounts(),
   });
   const owner = me?.role === "admin";
-  const [mode, setMode] = useState<ResetMode | null>(null);
+  const [mode, setMode] = useState<ResetMode | "parts" | null>(null);
+  const [parts, setParts] = useState<ResetPart[]>(RESET_PARTS.map((p) => p.id));
   const [typed, setTyped] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const [range, setRange] = useState({ from: daysAgo(6), to: isoDate(new Date()) });
@@ -478,33 +483,42 @@ export function ResetPanel() {
           <p className="mt-1 text-sm text-muted-foreground">
             البيانات الحالية: {counts.map(([label, n]) => `${int(n)} ${label}`).join(" • ")}
           </p>
-          <div className="mt-4 grid gap-4 md:grid-cols-2">
-            <div className="rounded-lg border p-4">
-              <p className="font-semibold">تصفير البيانات فقط (مع حفظ الأطباء والأسعار)</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                يحذف المرضى والإيصالات والخزينة والمخزون والفواتير والأصول والموظفين وترحيلات
-                الرواتب. يحتفظ بالأقسام والأطباء والخدمات وأسعارها وأصناف المخزن وبيانات المستشفى.
-              </p>
-              <Button
-                variant="outline"
-                className="mt-3 text-destructive"
-                onClick={() => setMode("data")}
-              >
-                <RotateCcw /> تصفير البيانات
-              </Button>
+          <div className="mt-4 rounded-lg border p-4">
+            <p className="font-semibold">تصفير البيانات بالاختيارات</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              اختر الأجزاء التي تريد تصفيرها. الأطباء والخدمات وأسعارها والأقسام وأصناف المخزن
+              وإعدادات المستشفى لا تُمسح أبدًا.
+            </p>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              {RESET_PARTS.map((p) => (
+                <label
+                  key={p.id}
+                  className="flex cursor-pointer items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm"
+                >
+                  <Checkbox
+                    checked={parts.includes(p.id)}
+                    onCheckedChange={(checked) =>
+                      setParts((cur) =>
+                        checked ? [...new Set([...cur, p.id])] : cur.filter((x) => x !== p.id),
+                      )
+                    }
+                  />
+                  <span>{p.label}</span>
+                </label>
+              ))}
             </div>
-            <div className="rounded-lg border p-4">
-              <p className="font-semibold">تصفير كامل (ضبط المصنع)</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                يحذف كل شيء ويعيد الأقسام والبنود والإعدادات إلى الوضع الافتراضي.
-              </p>
-              <Button variant="destructive" className="mt-3" onClick={() => setMode("everything")}>
-                <RotateCcw /> تصفير كامل
-              </Button>
-            </div>
+            <Button
+              variant="outline"
+              className="mt-3 text-destructive"
+              disabled={!parts.length}
+              onClick={() => setMode("parts")}
+            >
+              <RotateCcw /> تصفير المحدد
+            </Button>
           </div>
           <p className="mt-3 text-xs text-muted-foreground">
-            التصفير يُطبَّق على كل أجهزة المستشفى في نفس اللحظة.
+            التصفير يُطبَّق على كل أجهزة المستشفى في نفس اللحظة، والأطباء والخدمات وأسعارهم محفوظون
+            دائمًا.
           </p>
         </section>
       )}
@@ -651,10 +665,11 @@ export function ResetPanel() {
         <AlertDialogContent dir="rtl">
           <AlertDialogHeader className="text-right sm:text-right">
             <AlertDialogTitle>
-              {mode === "everything" ? "تصفير كامل للنظام؟" : "تصفير كل البيانات؟"}
+              {mode === "parts" ? "تصفير الأجزاء المحددة؟" : "تصفير كل البيانات؟"}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              لا يمكن التراجع عن هذه الخطوة. يُنصح بتنزيل نسخة احتياطية أولًا.
+              لا يمكن التراجع عن هذه الخطوة. الأطباء والخدمات وأسعارها سيظلون محفوظين. يُنصح بتنزيل
+              نسخة احتياطية أولًا.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="grid gap-1.5">
@@ -673,10 +688,9 @@ export function ResetPanel() {
               disabled={typed.trim() !== CONFIRM_WORD}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() => {
-                if (mode && resetSystem(mode))
-                  toast.success(
-                    mode === "everything" ? "تم تصفير النظام بالكامل." : "تم تصفير البيانات.",
-                  );
+                const ok =
+                  mode === "parts" ? resetSystemParts(parts) : mode ? resetSystem(mode) : false;
+                if (ok) toast.success("تم تصفير الأجزاء المحددة مع حفظ الأطباء والأسعار.");
                 setMode(null);
                 setTyped("");
               }}
