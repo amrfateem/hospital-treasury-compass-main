@@ -26,14 +26,14 @@ export const Route = createFileRoute("/api/addresses")({
             if (existsSync(marker)) {
               const httpPort = Number(JSON.parse(readFileSync(marker, "utf8")).port) || 80;
               const httpSuffix = httpPort === 80 ? "" : `:${httpPort}`;
-              urls = [
-                // Direct IP works with no DNS at all; the nip.io name resolves through public DNS
-                // for phones whose .local/mDNS resolution is disabled.
-                ...ips.map((ip) => `http://${ip}${httpSuffix}`),
-                ...ips.map((ip) => `http://alrahma.${ip}.nip.io${httpSuffix}`),
-                `http://${host}${httpSuffix}`,
-                ...https,
-              ];
+              urls = ips.length
+                ? [
+                    // Direct IP works with no DNS at all; the nip.io name resolves through public
+                    // DNS for phones. Android cannot resolve .local/mDNS names at all.
+                    ...ips.map((ip) => `http://${ip}${httpSuffix}`),
+                    ...ips.map((ip) => `http://alrahma.${ip}.nip.io${httpSuffix}`),
+                  ]
+                : [`http://${host}${httpSuffix}`];
             }
           } catch {
             /* keep HTTPS list */
