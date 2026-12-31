@@ -36,6 +36,7 @@ import { stockStatus } from "@/lib/hospital/finance";
 import { dateLabel, egp, int, isoDate, money } from "@/lib/hospital/format";
 import { admissionBill, dischargeSettlement } from "@/lib/hospital/inpatient";
 import { getAdmissionAccount } from "@/lib/hospital/receipts.functions";
+
 import {
   addAdmissionCharge,
   addAdmissionDeposit,
@@ -107,8 +108,8 @@ function Account({
     queryKey: ["admission-account", version, adm.id, adm.invoiceId],
     queryFn: () =>
       getAdmissionAccount({
-        data: { id: adm.id, ...(adm.invoiceId ? { invoiceId: adm.invoiceId } : {}) },
-      }),
+            data: { id: adm.id, ...(adm.invoiceId ? { invoiceId: adm.invoiceId } : {}) },
+          }),
   });
   const deposits = account?.deposits ?? [];
   const depositTotal = deposits.reduce((s, t) => s + t.amount, 0);
@@ -212,7 +213,7 @@ function Account({
               بنود الحساب ({int(adm.charges.length + 1)})
             </h3>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[520px] text-sm">
+              <table className="w-full text-sm">
                 <tbody>
                   <tr className="border-b bg-muted/40">
                     <td className="px-3 py-2 text-xs text-muted-foreground">
@@ -350,11 +351,11 @@ function Account({
           />
 
           {open && canAdd && (
-            <section className="grid gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3">
+            <section className="grid gap-4 rounded-lg border border-primary/30 bg-primary/5 p-3">
               <h3 className="flex items-center gap-1.5 text-sm font-semibold">
                 <LogOut className="size-4" /> خروج المريض والفاتورة النهائية
               </h3>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-4">
                 <FieldRow label="تاريخ الخروج" htmlFor="dc-date">
                   <Input
                     id="dc-date"
@@ -408,7 +409,7 @@ function Account({
           )}
 
           {!open && (
-            <section className="grid gap-2 rounded-lg border p-3 text-sm">
+            <section className="grid gap-4 rounded-lg border p-3 text-sm">
               <p>
                 الفاتورة النهائية:{" "}
                 <span dir="ltr" className="num font-semibold">
@@ -468,7 +469,7 @@ function Deposits({
         {deposits.map((t) => (
           <li key={t.id} className="flex items-center gap-2 rounded-md bg-muted/50 px-2 py-1">
             <span className="text-xs text-muted-foreground">{dateLabel(t.date)}</span>
-            <span className="flex-1 truncate text-xs">
+            <span className="flex-1 break-words text-xs">
               {t.kind === "out"
                 ? "رد باقي التأمين"
                 : listLabel(db.lists.paymentMethods, t.method ?? "cash")}
@@ -568,7 +569,7 @@ function StayEditor({ adm }: { adm: Admission }) {
     );
   return (
     <form
-      className="grid gap-2 rounded-lg border p-3 sm:grid-cols-4"
+      className="grid gap-4 rounded-lg border p-3 sm:grid-cols-4"
       onSubmit={(e) => {
         e.preventDefault();
         if (
@@ -680,7 +681,7 @@ function AddCharge({ adm, today }: { adm: Admission; today: string }) {
   return (
     <section className="rounded-lg border bg-muted/30 p-3">
       <h3 className="mb-2 text-sm font-semibold">إضافة خدمة أو دواء على الحساب</h3>
-      <div className="grid gap-2 sm:grid-cols-[14rem_1fr_5rem]">
+      <div className="grid gap-4 sm:grid-cols-[14rem_1fr_5rem]">
         <DeptSelect
           value={dept}
           onChange={(v) => {
@@ -716,7 +717,7 @@ function AddCharge({ adm, today }: { adm: Admission; today: string }) {
             className="flex items-center justify-between gap-2 rounded-md border bg-card px-2.5 py-1.5 text-right text-sm hover:border-primary"
           >
             <span className="min-w-0">
-              <span className="block truncate">{e.name}</span>
+              <span className="block break-words">{e.name}</span>
               <span className="block text-[10px] text-muted-foreground">
                 {e.group}
                 {e.stockItemId && (

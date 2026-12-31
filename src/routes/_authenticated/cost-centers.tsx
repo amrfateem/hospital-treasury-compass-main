@@ -46,6 +46,7 @@ import {
   periodOf,
 } from "@/lib/hospital/format";
 import { getCostCenterLines, getCostCenters } from "@/lib/hospital/reports.functions";
+
 import { useHospitalDB, useHospitalSession } from "@/lib/hospital/store";
 import { cn } from "@/lib/utils";
 
@@ -78,7 +79,8 @@ function CostCentersPage() {
   const [branch, setBranch] = useState("all");
   const { data } = useQuery({
     queryKey: ["cost-centers", version, prefix, branch],
-    queryFn: () => getCostCenters({ data: { prefix, branch } }),
+    queryFn: () =>
+      getCostCenters({ data: { prefix, branch } }),
   });
   const r = data ?? {
     rows: [],
@@ -121,7 +123,7 @@ function CostCentersPage() {
           </Button>
         }
       />
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,12.5rem),1fr))] gap-4">
         <StatCard
           label="إجمالي الإيرادات"
           value={money(r.totals.revenue)}
@@ -366,7 +368,8 @@ function CostCenterSheet({
   const { accounts, name } = useAccounts();
   const { data: lines = [] } = useQuery({
     queryKey: ["cost-center-lines", dept, from, to],
-    queryFn: () => getCostCenterLines({ data: { dept: dept!, from, to } }),
+    queryFn: () =>
+      getCostCenterLines({ data: { dept: dept!, from, to } }),
     enabled: !!dept,
   });
   const rev = lines
@@ -410,7 +413,7 @@ function CostCenterSheet({
                   </Td>
                   <Td className="font-mono text-xs">
                     <span dir="ltr">{x.entry.number}</span>
-                    <p className="max-w-52 truncate font-sans text-[11px] text-muted-foreground">
+                    <p className="max-w-52 break-words font-sans text-[11px] text-muted-foreground">
                       {ENTRY_SOURCE_LABELS[x.entry.source]} — {x.entry.description}
                     </p>
                   </Td>

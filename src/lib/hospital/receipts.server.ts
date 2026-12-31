@@ -3,7 +3,14 @@
  * admission bills). The server runs them where the document lives and sends back only the rows.
  * Pure functions over a HospitalDB so a test can compare them with the screen's own numbers.
  */
-import { accountSummary, collectionsOf, creditStatement, dueSchedule } from "./credit";
+import {
+  accountsSummary,
+  collectionsOf,
+  creditStatement,
+  dueSchedule,
+  invoiceRemainingMap,
+  makeInstallments,
+} from "./credit";
 import { admissionBill, depositsOf } from "./inpatient";
 import { invoiceAmounts } from "./finance";
 import { invoiceContext } from "./invoice-export";
@@ -35,9 +42,9 @@ export interface ReceivableBoard {
 /** Every credit account with its balance, plus this month's collections. */
 export function receivablesBoard(db: HospitalDB, today: string): ReceivableBoard {
   const month = today.slice(0, 7);
-  const rows = db.creditAccounts
-    .map((account) => accountSummary(db, account, today))
-    .sort((a, b) => b.overdue - a.overdue || b.balance - a.balance);
+  const rows = accountsSummary(db, db.creditAccounts, today).sort(
+    (a, b) => b.overdue - a.overdue || b.balance - a.balance,
+  );
   const collectedThisMonth = db.transactions
     .filter((t) => t.source === "collection" && t.date.startsWith(month))
     .reduce((s, t) => s + t.amount, 0);
@@ -77,10 +84,15 @@ export interface AdmissionRow {
 /** Admissions with their live bill, deposits and final invoice. */
 export function admissionRows(db: HospitalDB, today: string): AdmissionRow[] {
   const invoices = new Map(db.patientInvoices.map((i) => [i.id, i]));
+  const deposits = new Map<string, number>();
+  for (const t of db.transactions) {
+    if (t.source !== "deposit" || !t.ref) continue;
+    deposits.set(t.ref, (deposits.get(t.ref) ?? 0) + (t.kind === "in" ? t.amount : -t.amount));
+  }
   return db.admissions.map((admission) => ({
     admission,
     bill: admissionBill(admission, today),
-    deposits: depositsOf(db.transactions, admission.id),
+    deposits: Math.round((deposits.get(admission.id) ?? 0) * 100) / 100,
     invoice: admission.invoiceId ? (invoices.get(admission.invoiceId) ?? null) : null,
   }));
 }
@@ -111,7 +123,10 @@ export interface ReceiptRow {
   inv: PatientInvoice;
   a: ReturnType<typeof invoiceAmounts>;
   c: ReturnType<typeof invoiceContext>;
+  /** Unpaid remainder kept on the patient's own account when the receipt was written. */
   rest: number;
+  /** What is still unpaid on the receipt after later collections. */
+  remaining: number;
 }
 
 export interface ReceiptsRegister {
@@ -129,10 +144,11 @@ export function receiptsRegister(
   db: HospitalDB,
   f: ReceiptsFilter,
   today: string,
+  scopedInvoices?: PatientInvoice[],
 ): ReceiptsRegister {
-  const inPeriod = db.patientInvoices.filter(
-    (i) => f.period === "all" || i.date.startsWith(f.period),
-  );
+  const inPeriod =
+    scopedInvoices ??
+    db.patientInvoices.filter((i) => f.period === "all" || i.date.startsWith(f.period));
   const deskStats: ReceiptsRegister["deskStats"] = {};
   for (const i of inPeriod) {
     const k = deskOf(i.department).key;
@@ -160,17 +176,27 @@ export function receiptsRegister(
       const a = invoiceAmounts(i);
       // Unpaid part kept on the patient's own account (not a company / installment account).
       const rest = i.credit?.accountId.startsWith("pt-") ? a.credit : 0;
-      return { inv: i, a, c: invoiceContext(db, i), rest };
+      return { inv: i, a, c: invoiceContext(db, i), rest, remaining: 0 };
     })
     .filter((r) => f.show !== "rest" || r.rest > 0)
     .sort((a, b) => b.inv.date.localeCompare(a.inv.date) || b.inv.createdAt - a.inv.createdAt);
+  // Collections settle the oldest debt first, so a receipt's unpaid part shrinks over time.
+  const remainingByInvoice = invoiceRemainingMap(db);
+  for (const r of rows)
+    r.remaining =
+      r.rest > 0
+        ? Math.round(Math.min(r.rest, remainingByInvoice.get(r.inv.id) ?? r.rest) * 100) / 100
+        : 0;
+  const visibleRows = rows.filter((r) => f.show !== "rest" || r.remaining > 0.001);
   // What each patient still owes now (after later collections), to mark settled receipts.
   const ids = [
-    ...new Set(rows.filter((r) => r.rest > 0 && r.inv.patientId).map((r) => r.inv.patientId!)),
+    ...new Set(
+      visibleRows.filter((r) => r.rest > 0 && r.inv.patientId).map((r) => r.inv.patientId!),
+    ),
   ];
   const owedNow = ids.length ? patientMoney(db, ids) : {};
   const days: ReceiptsRegister["days"] = [];
-  for (const r of rows) {
+  for (const r of visibleRows) {
     const last = days[days.length - 1];
     if (last && last.date === r.inv.date) {
       last.items.push(r);
@@ -180,11 +206,11 @@ export function receiptsRegister(
   return {
     days,
     totals: {
-      total: rows.reduce((s, r) => s + r.a.total, 0),
-      collected: rows.reduce((s, r) => s + r.a.paidNow, 0),
-      discounts: rows.reduce((s, r) => s + r.a.discount, 0),
-      rest: rows.reduce((s, r) => s + r.rest, 0),
-      insurer: rows.reduce((s, r) => s + r.a.insurerShare, 0),
+      total: visibleRows.reduce((s, r) => s + r.a.total, 0),
+      collected: visibleRows.reduce((s, r) => s + r.a.paidNow, 0),
+      discounts: visibleRows.reduce((s, r) => s + r.a.discount, 0),
+      rest: visibleRows.reduce((s, r) => s + r.remaining, 0),
+      insurer: visibleRows.reduce((s, r) => s + r.a.insurerShare, 0),
     },
     deskStats,
     owedNow,

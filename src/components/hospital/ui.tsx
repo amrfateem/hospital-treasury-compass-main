@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { findDepartment, type LedgerDepartment } from "@/lib/hospital/constants";
+import { findDepartment } from "@/lib/hospital/constants";
 import { useHospitalDB } from "@/lib/hospital/store";
 import { cn } from "@/lib/utils";
 
@@ -16,20 +16,20 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-      <div>
+    <div className="mb-8 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+      <div className="min-w-0">
         {eyebrow && <p className="eyebrow-pill mb-2">{eyebrow}</p>}
-        <h1 className="text-3xl font-bold tracking-tight text-foreground md:text-[2.15rem]">
+        <h1 className="break-words text-[clamp(1.65rem,3vw,2.15rem)] font-bold leading-tight tracking-tight text-foreground">
           {title}
         </h1>
         <span className="mt-2 block h-1 w-14 rounded-full bg-gradient-to-l from-primary to-primary-glow" />
         {description && (
-          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+          <p className="mt-3 max-w-3xl text-sm leading-relaxed text-muted-foreground">
             {description}
           </p>
         )}
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      {actions && <div className="flex flex-wrap gap-2 md:shrink-0">{actions}</div>}
     </div>
   );
 }
@@ -55,31 +55,40 @@ export function StatCard({
     primary: "text-primary",
   }[tone];
   return (
-    <div className="ledger-card lift relative overflow-hidden p-4">
+    <div className="ledger-card lift relative min-w-0 overflow-hidden p-[var(--card-pad)]">
       <span className={cn("absolute inset-x-0 top-0 h-0.5 bg-current opacity-60", toneCls)} />
-      <div className="flex items-start justify-between gap-2">
-        <p className="pt-1 text-xs font-medium text-muted-foreground">{label}</p>
+      <div className="flex items-start justify-between gap-3">
+        <p className="min-w-0 break-words pt-1 text-xs font-medium leading-snug text-muted-foreground">
+          {label}
+        </p>
         {Icon && (
-          <span className={cn("stat-icon", toneCls)}>
+          <span className={cn("stat-icon shrink-0", toneCls)}>
             <Icon className="size-4.5" />
           </span>
         )}
       </div>
-      <p className={cn("num mt-1 font-display text-2xl font-bold tracking-tight", toneCls)}>
+      <p
+        className={cn(
+          "num mt-2 break-words font-display text-[clamp(1.2rem,2.1vw,1.55rem)] font-bold leading-tight tracking-tight",
+          toneCls,
+        )}
+      >
         {value}
       </p>
-      {hint && <p className="mt-1 text-[11px] text-muted-foreground">{hint}</p>}
+      {hint && (
+        <p className="mt-1.5 break-words text-[11px] leading-snug text-muted-foreground">{hint}</p>
+      )}
     </div>
   );
 }
 
-export function DeptBadge({ id, className }: { id: LedgerDepartment; className?: string }) {
+export function DeptBadge({ id, className }: { id: string; className?: string }) {
   const { departments } = useHospitalDB();
   const d = findDepartment(departments, id);
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium",
+        "inline-flex items-center gap-1.5 whitespace-normal break-words rounded-full px-2.5 py-0.5 text-xs font-medium",
         d.soft,
         d.text,
         className,

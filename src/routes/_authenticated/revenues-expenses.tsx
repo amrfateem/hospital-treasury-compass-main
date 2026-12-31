@@ -4,6 +4,7 @@ import {
   Coins,
   FileDown,
   FileSpreadsheet,
+  Printer,
   Scale,
   TrendingDown,
   TrendingUp,
@@ -36,6 +37,7 @@ import {
 } from "@/lib/hospital/income-expense";
 import { CashDetails } from "@/components/hospital/finance/CashDetails";
 import { getRevenueExpenses } from "@/lib/hospital/reports.functions";
+
 import { useHospitalDB, useHospitalSession } from "@/lib/hospital/store";
 import { cn } from "@/lib/utils";
 
@@ -76,7 +78,8 @@ function RevenuesExpensesPage() {
   const centerName = (id: string) => findDepartment(db.departments, id).name;
   const { data } = useQuery({
     queryKey: ["revenue-expenses", version, range.from, range.to],
-    queryFn: () => getRevenueExpenses({ data: { from: range.from, to: range.to } }),
+    queryFn: () =>
+      getRevenueExpenses({ data: { from: range.from, to: range.to } }),
   });
   const emptyBlock = { lines: [], byAccount: [], byCenter: [], total: 0 };
   const report: RevenueExpenseReport = data?.report ?? {
@@ -128,6 +131,9 @@ function RevenuesExpensesPage() {
             >
               <FileDown /> {pdf.busy ? "جارٍ التصدير..." : "تصدير PDF"}
             </Button>
+            <Button variant="outline" disabled={pdf.busy} onClick={() => void pdf.print()}>
+              <Printer /> طباعة التقرير
+            </Button>
           </>
         }
       />
@@ -135,7 +141,7 @@ function RevenuesExpensesPage() {
         <RangePicker value={range} onChange={setRange} />
       </FilterBar>
 
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,12.5rem),1fr))] gap-4">
         <StatCard
           label="إجمالي الإيرادات"
           value={money(report.revenue.total)}
@@ -212,7 +218,7 @@ function RevenuesExpensesPage() {
         </TabsList>
 
         <TabsContent value="summary" className="grid gap-6">
-          <div className="grid gap-6 lg:grid-cols-3">
+          <div className="grid gap-5 lg:grid-cols-3">
             <GroupCard
               title="الإيرادات حسب الحساب"
               rows={report.revenue.byAccount}
@@ -379,7 +385,7 @@ function GroupCard({
           {rows.map((g) => (
             <li key={g.id} className="flex items-center justify-between gap-2 px-4 py-2.5">
               <span className="min-w-0">
-                <span className="block truncate">{g.label}</span>
+                <span className="block break-words">{g.label}</span>
                 <span className="text-[11px] text-muted-foreground">
                   {g.count} قيد • {Math.round(g.share * 100)}٪
                 </span>

@@ -22,6 +22,7 @@ interface PatientRow {
   id: string;
   mrn: string;
   full_name: string;
+  department: string | null;
   national_id: string | null;
   birth_date: string | null;
   gender: "male" | "female" | null;
@@ -69,6 +70,7 @@ const toPatient = (r: PatientRow): Patient => ({
   id: r.id,
   mrn: r.mrn,
   fullName: r.full_name,
+  department: r.department ?? null,
   nationalId: r.national_id,
   birthDate: r.birth_date,
   gender: r.gender ?? null,
@@ -147,6 +149,7 @@ export const searchPatients = createServerFn({ method: "POST" })
     z
       .object({
         q: z.string().max(80).default(""),
+        department: z.string().max(60).optional(),
         limit: z.number().int().min(1).max(100).default(30),
       })
       .parse(d),
@@ -154,14 +157,18 @@ export const searchPatients = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<Patient[]> => {
     await requireLevel(context, "patients", "view");
     const q = like(data.q.trim());
+    const dept = data.department?.trim() ?? "";
     return all<PatientRow>(
       `SELECT * FROM patients
-        WHERE full_name LIKE ? OR mrn LIKE ? OR phone LIKE ? OR national_id LIKE ?
+        WHERE (full_name LIKE ? OR mrn LIKE ? OR phone LIKE ? OR national_id LIKE ?)
+          AND (? = '' OR department = ?)
         ORDER BY created_at DESC LIMIT ?`,
       q,
       q,
       q,
       q,
+      dept,
+      dept,
       data.limit,
     ).map(toPatient);
   });
@@ -222,20 +229,25 @@ export const getPatientReceipts = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ patientId: textId }).parse(d))
   .handler(async ({ data, context }) => {
     await requireLevel(context, "patients", "view");
-    const [{ readState }, { viewFor }] = await Promise.all([
+    const [{ readState }, { invoiceRemainingMap }] = await Promise.all([
       import("@/lib/hospital/state.server"),
-      import("@/lib/hospital/ops"),
+      import("@/lib/hospital/credit"),
     ]);
-    const { db: full } = await readState();
-    const db = viewFor(full, context.me);
-    return db.patientInvoices
+    const { db } = await readState();
+    const invoices = db.patientInvoices
       .filter((i) => i.patientId === data.patientId)
       .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
+    const remaining = invoiceRemainingMap(db);
+    return {
+      invoices,
+      remaining: Object.fromEntries(invoices.map((i) => [i.id, remaining.get(i.id) ?? 0])),
+    };
   });
 
 const PatientSchema = z.object({
   id: textId.optional(),
   fullName: z.string().trim().min(2).max(120),
+  department: text(60),
   nationalId: z
     .string()
     .regex(/^\d{14}$/)
@@ -266,6 +278,7 @@ export const savePatient = createServerFn({ method: "POST" })
     }
     const row = {
       full_name: data.fullName,
+      department: data.department,
       national_id: data.nationalId,
       birth_date: data.birthDate,
       gender: data.gender,
@@ -281,10 +294,11 @@ export const savePatient = createServerFn({ method: "POST" })
     const id = data.id
       ? transaction(() => {
           run(
-            `UPDATE patients SET full_name = ?, national_id = ?, birth_date = ?, gender = ?, phone = ?,
+            `UPDATE patients SET full_name = ?, department = ?, national_id = ?, birth_date = ?, gender = ?, phone = ?,
                address = ?, blood_type = ?, allergies = ?, chronic_conditions = ?, emergency_contact = ?,
                notes = ?, updated_at = ? WHERE id = ?`,
             row.full_name,
+            row.department,
             row.national_id,
             row.birth_date,
             row.gender,
@@ -305,12 +319,13 @@ export const savePatient = createServerFn({ method: "POST" })
           const n = nextCounter("patient_mrn");
           const mrn = `MRN-${String(n).padStart(6, "0")}`;
           run(
-            `INSERT INTO patients (id, mrn, full_name, national_id, birth_date, gender, phone, address,
+            `INSERT INTO patients (id, mrn, full_name, department, national_id, birth_date, gender, phone, address,
                blood_type, allergies, chronic_conditions, emergency_contact, notes, created_by, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             newId,
             mrn,
             row.full_name,
+            row.department,
             row.national_id,
             row.birth_date,
             row.gender,
@@ -329,6 +344,23 @@ export const savePatient = createServerFn({ method: "POST" })
         });
     const saved = get<PatientRow>("SELECT * FROM patients WHERE id = ?", id);
     if (!saved) throw new Error("تعذر حفظ ملف المريض.");
+    return toPatient(saved);
+  });
+
+/** Department only: reception may categorize a patient without editing medical data. */
+export const savePatientDepartment = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((d: unknown) => z.object({ id: textId, department: text(60) }).parse(d))
+  .handler(async ({ data, context }): Promise<Patient> => {
+    await requireLevel(context, "patients", "add");
+    run(
+      "UPDATE patients SET department = ?, updated_at = ? WHERE id = ?",
+      data.department,
+      new Date().toISOString(),
+      data.id,
+    );
+    const saved = get<PatientRow>("SELECT * FROM patients WHERE id = ?", data.id);
+    if (!saved) throw new Error("الملف غير موجود.");
     return toPatient(saved);
   });
 
@@ -667,6 +699,7 @@ export interface PatientRefLite {
   id: string;
   mrn: string;
   fullName: string;
+  department: string | null;
   phone: string | null;
   nationalId: string | null;
 }
@@ -682,10 +715,11 @@ export const findPatientsForBilling = createServerFn({ method: "POST" })
       id: string;
       mrn: string;
       full_name: string;
+      department: string | null;
       phone: string | null;
       national_id: string | null;
     }>(
-      `SELECT id, mrn, full_name, phone, national_id FROM patients
+      `SELECT id, mrn, full_name, department, phone, national_id FROM patients
         WHERE full_name LIKE ? OR mrn LIKE ? OR phone LIKE ? OR national_id LIKE ?
         ORDER BY created_at DESC LIMIT 8`,
       q,
@@ -696,6 +730,7 @@ export const findPatientsForBilling = createServerFn({ method: "POST" })
       id: r.id,
       mrn: r.mrn,
       fullName: r.full_name,
+      department: r.department,
       phone: r.phone,
       nationalId: r.national_id,
     }));
@@ -705,7 +740,13 @@ export const findPatientsForBilling = createServerFn({ method: "POST" })
 export const openPatientFromBilling = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) =>
-    z.object({ fullName: z.string().trim().min(2).max(120), phone: text(30) }).parse(d),
+    z
+      .object({
+        fullName: z.string().trim().min(2).max(120),
+        phone: text(30),
+        department: text(60).optional(),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }): Promise<PatientRefLite> => {
     await requireLevel(context, "billing", "add");
@@ -715,11 +756,12 @@ export const openPatientFromBilling = createServerFn({ method: "POST" })
       const n = nextCounter("patient_mrn");
       const mrn = `MRN-${String(n).padStart(6, "0")}`;
       run(
-        `INSERT INTO patients (id, mrn, full_name, phone, created_by, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO patients (id, mrn, full_name, department, phone, created_by, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
         id,
         mrn,
         data.fullName,
+        data.department ?? null,
         data.phone,
         context.userId,
         now,
@@ -731,6 +773,7 @@ export const openPatientFromBilling = createServerFn({ method: "POST" })
       id: saved.id,
       mrn: saved.mrn,
       fullName: data.fullName,
+      department: data.department ?? null,
       phone: data.phone,
       nationalId: null,
     };

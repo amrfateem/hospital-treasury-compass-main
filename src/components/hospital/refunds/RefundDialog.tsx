@@ -77,7 +77,7 @@ export function RefundDialog({
         {r && (
           <form onSubmit={submit} className="grid gap-4">
             <div className="overflow-x-auto rounded-lg border">
-              <table className="w-full min-w-[520px] text-sm">
+              <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b bg-secondary/60 text-xs text-secondary-foreground">
                     <th className="px-3 py-2 text-right">الخدمة</th>
@@ -124,7 +124,7 @@ export function RefundDialog({
                 </tbody>
               </table>
             </div>
-            <div className="grid gap-3 sm:grid-cols-[10rem_1fr]">
+            <div className="grid gap-4 sm:grid-cols-[10rem_1fr]">
               <FieldRow label="التاريخ" htmlFor="rf-date">
                 <Input
                   id="rf-date"

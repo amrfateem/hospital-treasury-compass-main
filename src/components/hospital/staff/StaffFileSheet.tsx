@@ -47,6 +47,7 @@ import {
   type EmploymentContract,
 } from "@/lib/hospital/store";
 import { ACCEPTED_FILES, errorText, uploadPrivateFile, urlToDataUrl } from "@/lib/hospital/upload";
+
 import { cn } from "@/lib/utils";
 import { ContractDialog } from "./ContractDialog";
 import { ContractDocument } from "./ContractDocument";
@@ -78,7 +79,8 @@ function StaffFile({ employee: e, onEdit }: { employee: Employee; onEdit: (e: Em
   const qc = useQueryClient();
   const files = useQuery({
     queryKey: staffFilesKey(e.id),
-    queryFn: () => listFiles({ data: { ownerKind: "employee", ownerId: e.id } }),
+    queryFn: () =>
+      listFiles({ data: { ownerKind: "employee", ownerId: e.id } }),
   });
   const refresh = () => qc.invalidateQueries({ queryKey: staffFilesKey(e.id) });
   const contracts = db.contracts
@@ -270,7 +272,7 @@ function IdCardPanel({
   async function remove(f: StoredFile) {
     if (!window.confirm("حذف هذا الملف نهائيًا؟")) return;
     try {
-      await deleteStoredFile({ data: { id: f.id } });
+      await (deleteStoredFile({ data: { id: f.id } }));
       onChange();
     } catch (e) {
       toast.error(errorText(e));
@@ -279,7 +281,7 @@ function IdCardPanel({
   const slot = (kind: "id_front" | "id_back", title: string) => {
     const f = files.find((x) => x.kind === kind);
     return (
-      <div className="ledger-card grid content-start gap-3 p-3">
+      <div className="ledger-card grid content-start gap-4 p-4">
         <div className="flex items-center justify-between">
           <p className="flex items-center gap-1.5 text-sm font-semibold">
             <IdCard className="size-4 text-primary" /> {title}
@@ -325,11 +327,11 @@ function IdCardPanel({
         )}
         ). الملفات محفوظة بشكل خاص ولا يراها إلا من له صلاحية شؤون العاملين.
       </p>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-5 sm:grid-cols-2">
         {slot("id_front", "البطاقة — الوجه")}
         {slot("id_back", "البطاقة — الظهر")}
       </div>
-      <div className="ledger-card p-3">
+      <div className="ledger-card p-4">
         <div className="mb-2 flex items-center justify-between">
           <p className="text-sm font-semibold">مستندات أخرى (مؤهل، فيش، شهادة ميلاد ...)</p>
           {canAdd && (
@@ -341,14 +343,14 @@ function IdCardPanel({
           )}
         </div>
         {others.length ? (
-          <ul className="grid gap-2">
+          <ul className="grid gap-4">
             {others.map((f) => (
               <li key={f.id} className="flex items-center justify-between gap-2 text-sm">
                 <a
                   href={f.url ?? "#"}
                   target="_blank"
                   rel="noreferrer"
-                  className="truncate text-primary hover:underline"
+                  className="break-words text-primary hover:underline"
                 >
                   {f.fileName || "مستند"}
                 </a>
@@ -461,7 +463,7 @@ function ContractsPanel({
   }
 
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-4">
       {canAdd && (
         <Button
           className="justify-self-start"
@@ -484,7 +486,7 @@ function ContractsPanel({
       {contracts.map((c) => {
         const scan = files.find((f) => f.kind === "contract_scan" && f.refId === c.id);
         return (
-          <article key={c.id} className="ledger-card grid gap-3 p-4">
+          <article key={c.id} className="ledger-card grid gap-4 p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="font-bold">
@@ -672,7 +674,7 @@ function PaperSignDialog({
             الأجور.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-3">
+        <div className="grid gap-4">
           <FieldRow label="تاريخ التوقيع" htmlFor="sign-date">
             <Input
               id="sign-date"
@@ -722,7 +724,7 @@ function EndDialog({
         <DialogHeader className="text-right sm:text-right">
           <DialogTitle>إنهاء العقد {contract?.number}</DialogTitle>
         </DialogHeader>
-        <div className="grid gap-3">
+        <div className="grid gap-4">
           <FieldRow label="تاريخ الإنهاء" htmlFor="end-date">
             <Input
               id="end-date"

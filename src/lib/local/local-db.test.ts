@@ -80,4 +80,24 @@ describe("local database", () => {
   it("computes the Cairo day for restore points", () => {
     expect(dbm.cairoDay()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
+
+  it("stores a patient's current department", () => {
+    const cols = dbm.all<{ name: string }>("PRAGMA table_info(patients)").map((c) => c.name);
+    expect(cols).toContain("department");
+    const now = new Date().toISOString();
+    dbm.run(
+      "INSERT INTO patients (id, mrn, full_name, department, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+      "p-dept",
+      "MRN-DEPT",
+      "قسم تجربة",
+      "surgery",
+      now,
+      now,
+    );
+    const row = dbm.get<{ department: string }>(
+      "SELECT department FROM patients WHERE id = ?",
+      "p-dept",
+    );
+    expect(row?.department).toBe("surgery");
+  });
 });

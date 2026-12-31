@@ -90,37 +90,37 @@ function SettingsPage() {
         value={tab}
         onValueChange={(v) => navigate({ search: { tab: v as Tab }, replace: true })}
       >
-        <TabsList className="mb-6 flex h-auto w-full justify-start gap-1 overflow-x-auto bg-muted p-1">
+        <TabsList className="mb-6 grid h-auto w-full grid-cols-[repeat(auto-fit,minmax(min(100%,10.5rem),1fr))] gap-1 bg-muted p-1">
           {owner && (
-            <TabsTrigger value="users" className="flex-none gap-1.5">
-              <UserCog className="size-4" /> المستخدمين والصلاحيات
+            <TabsTrigger value="users" className="min-w-0 gap-1.5">
+              <UserCog className="size-4 shrink-0" /> المستخدمين والصلاحيات
             </TabsTrigger>
           )}
           {owner && (
-            <TabsTrigger value="backup" className="flex-none gap-1.5">
-              <HardDriveDownload className="size-4" /> النسخ الاحتياطي
+            <TabsTrigger value="backup" className="min-w-0 gap-1.5">
+              <HardDriveDownload className="size-4 shrink-0" /> النسخ الاحتياطي
             </TabsTrigger>
           )}
-          <TabsTrigger value="departments" className="flex-none gap-1.5">
-            <Building2 className="size-4" /> الأقسام
+          <TabsTrigger value="departments" className="min-w-0 gap-1.5">
+            <Building2 className="size-4 shrink-0" /> الأقسام
           </TabsTrigger>
-          <TabsTrigger value="lists" className="flex-none gap-1.5">
-            <ListChecks className="size-4" /> البنود والقوائم
+          <TabsTrigger value="lists" className="min-w-0 gap-1.5">
+            <ListChecks className="size-4 shrink-0" /> البنود والقوائم
           </TabsTrigger>
-          <TabsTrigger value="boxes" className="flex-none gap-1.5">
-            <Vault className="size-4" /> الخزينة والبنوك
+          <TabsTrigger value="boxes" className="min-w-0 gap-1.5">
+            <Vault className="size-4 shrink-0" /> الخزينة والبنوك
           </TabsTrigger>
-          <TabsTrigger value="branches" className="flex-none gap-1.5">
-            <Building2 className="size-4" /> الفروع والعملات
+          <TabsTrigger value="branches" className="min-w-0 gap-1.5">
+            <Building2 className="size-4 shrink-0" /> الفروع والعملات
           </TabsTrigger>
-          <TabsTrigger value="hospital" className="flex-none gap-1.5">
-            <Landmark className="size-4" /> بيانات المستشفى
+          <TabsTrigger value="hospital" className="min-w-0 gap-1.5">
+            <Landmark className="size-4 shrink-0" /> بيانات المستشفى
           </TabsTrigger>
-          <TabsTrigger value="tax" className="flex-none gap-1.5">
-            <Save className="size-4" /> التأمينات والضرائب
+          <TabsTrigger value="tax" className="min-w-0 gap-1.5">
+            <Save className="size-4 shrink-0" /> التأمينات والضرائب
           </TabsTrigger>
-          <TabsTrigger value="reset" className="flex-none gap-1.5">
-            <ShieldAlert className="size-4" /> النسخ والتصفير
+          <TabsTrigger value="reset" className="min-w-0 gap-1.5">
+            <ShieldAlert className="size-4 shrink-0" /> النسخ والتصفير
           </TabsTrigger>
         </TabsList>
         {owner && (

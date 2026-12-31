@@ -50,10 +50,13 @@ describe("one main treasury — every desk person collects in their own shift", 
     });
   });
 
-  it("refuses a desk receipt when the person has no open shift", () => {
-    expect(() =>
-      runOp(withBank(), "savePatientInvoice", { id: "x1", input: receipt }, ctx(lab)),
-    ).toThrow(OpError);
+  it("saves a desk receipt without an open shift in the main treasury", () => {
+    const db = runOp(withBank(), "savePatientInvoice", { id: "x1", input: receipt }, ctx(lab));
+    expect(db.patientInvoices[0]!.boxId).toBe("main");
+    expect(db.transactions.find((t) => t.ref === "x1")).toMatchObject({
+      boxId: "main",
+      by: "د. هالة",
+    });
   });
 
   it("opens every shift on the main treasury, one open shift per person", () => {

@@ -132,7 +132,7 @@ export function ServiceDialog({
             تظهر الخدمة فورًا في شاشة الإيصالات للقسم المختار بنفس السعر.
           </DialogDescription>
         </DialogHeader>
-        <form id="service-form" onSubmit={save} className="grid gap-4 sm:grid-cols-2">
+        <form id="service-form" onSubmit={save} className="grid gap-5 sm:grid-cols-2">
           <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="svc-name">اسم الخدمة</Label>
             <Input
@@ -218,7 +218,7 @@ export function ServiceDialog({
               aria-label="سعر متغيّر"
             />
           </div>
-          <fieldset className="grid gap-3 rounded-lg border p-3 sm:col-span-2 sm:grid-cols-2">
+          <fieldset className="grid gap-4 rounded-lg border p-3 sm:col-span-2 sm:grid-cols-2">
             <legend className="px-1 text-sm font-semibold">حق الطبيب على الخدمة (تدخل)</legend>
             <div className="space-y-1.5">
               <Label>طريقة حساب حق الطبيب</Label>

@@ -140,7 +140,7 @@ function AdvancesPage() {
         }
       />
 
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,12.5rem),1fr))] gap-4">
         <StatCard
           label="بانتظار الاعتماد"
           value={int(pending.length)}
@@ -170,7 +170,7 @@ function AdvancesPage() {
         />
       </div>
 
-      <div className="ledger-card mb-6 flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between">
+      <div className="ledger-card mb-6 flex flex-col gap-3 p-5 md:flex-row md:items-center md:justify-between">
         <div className="flex flex-wrap gap-1" role="tablist" aria-label="حالة السلفة">
           {(["open", "pending", "approved", "paid", "rejected", "all"] as const).map((k) => (
             <button
@@ -398,7 +398,7 @@ function NewAdvanceDialog({
             تُصرف بعد اعتماد المدير المالي، وتتخصم من المرتب على أقساط شهرية متساوية.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
+        <form onSubmit={submit} className="grid gap-5 sm:grid-cols-2">
           <FieldRow label="الموظف" className="sm:col-span-2">
             <Select value={employeeId} onValueChange={setEmployeeId}>
               <SelectTrigger aria-label="الموظف">

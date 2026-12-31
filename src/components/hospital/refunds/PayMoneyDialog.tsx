@@ -53,7 +53,7 @@ export function PayMoneyDialog({
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <form
-          className="grid gap-3"
+          className="grid gap-4"
           onSubmit={(e) => {
             e.preventDefault();
             if (onPay({ date, boxId, method })) onOpenChange(false);

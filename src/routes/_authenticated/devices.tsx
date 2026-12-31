@@ -304,7 +304,7 @@ function DevicesPage() {
         }
       />
 
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-4">
         <StatCard label="أجهزة في الخدمة" value={int(summary.total)} icon={Gauge} tone="primary" />
         <StatCard label="تعمل" value={int(summary.working)} icon={Power} tone="income" />
         <StatCard
@@ -461,7 +461,7 @@ function DevicesPage() {
             <RangePicker value={range} onChange={setRange} />
             <DeptSelect value={dept} onChange={setDept} allowAll className="w-52" />
           </FilterBar>
-          <div className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div className="mb-3 grid grid-cols-2 gap-4 sm:grid-cols-3">
             <StatCard label="عمليات الفترة" value={int(cost.count)} />
             <StatCard
               label="تكلفة الصيانة والمعايرة"
@@ -493,7 +493,7 @@ function DevicesPage() {
                 const d = deviceById.get(l.deviceId);
                 return (
                   <tr key={l.id} className="border-b last:border-0 hover:bg-muted/30">
-                    <Td className="whitespace-nowrap">{dateLabel(l.date)}</Td>
+                    <Td className="">{dateLabel(l.date)}</Td>
                     <Td>
                       {d ? (
                         <>
@@ -580,9 +580,9 @@ function DevicesPage() {
             الأدلة الجاهزة إرشادية — دليل الشركة المصنّعة واللوائح المحلية لها الأولوية، ومهندس
             الأجهزة يحدد حدود القبول.
           </p>
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {guides.map((g) => (
-              <div key={g.id} className="ledger-card flex flex-col gap-2 p-4">
+              <div key={g.id} className="ledger-card flex flex-col gap-2 p-5">
                 <div className="flex items-start justify-between gap-2">
                   <p className="font-bold">{g.title}</p>
                   <span
@@ -654,7 +654,7 @@ function DevicesPage() {
             </DialogDescription>
           </DialogHeader>
           {editing && (
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-3">
               <FieldRow label="اسم الجهاز" htmlFor="dv-name" className="sm:col-span-2">
                 <Input
                   id="dv-name"
@@ -878,7 +878,7 @@ function DevicesPage() {
             </DialogDescription>
           </DialogHeader>
           {logging && (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-5 sm:grid-cols-2">
               <FieldRow label="نوع العملية">
                 <select
                   aria-label="نوع العملية"
@@ -1035,7 +1035,7 @@ function DevicesPage() {
               {history ? `${deptName(history.department)} • ${DEVICE_STATUS[history.status]}` : ""}
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-2">
+          <div className="grid gap-4">
             {historyLogs.map((l) => (
               <div key={l.id} className="rounded-lg border p-3 text-sm">
                 <div className="flex flex-wrap justify-between gap-2">
@@ -1088,7 +1088,7 @@ function DevicesPage() {
             </DialogDescription>
           </DialogHeader>
           {guideDraft && (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-5 sm:grid-cols-2">
               <FieldRow label="القسم">
                 <DeptSelect
                   value={guideDraft.department}
@@ -1318,7 +1318,7 @@ function GuideBody({ g, doc }: { g: AnyGuide; doc?: boolean }) {
       </section>
     ) : null;
   return (
-    <div className={doc ? undefined : "grid gap-3"}>
+    <div className={doc ? undefined : "grid gap-4"}>
       {g.standard && (
         <p
           data-pdf-break

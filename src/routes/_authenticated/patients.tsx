@@ -1,10 +1,11 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { FolderOpen, HandCoins, Loader2, UserRoundPlus, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { PageHeader, StatCard } from "@/components/hospital/ui";
+import { DeptBadge, PageHeader, StatCard } from "@/components/hospital/ui";
 import {
+  DeptSelect,
   EmptyRow,
   FilterBar,
   HeadRow,
@@ -14,12 +15,23 @@ import {
   Th,
 } from "@/components/hospital/kit";
 import { PatientDialog } from "@/components/hospital/patients/PatientDialog";
-import { PatientFileSheet, patientMoneyKey } from "@/components/hospital/patients/PatientFileSheet";
+import {
+  CollectDialog,
+  PatientFileSheet,
+  patientMoneyKey,
+} from "@/components/hospital/patients/PatientFileSheet";
 import { dateLabel, egp, int, money } from "@/lib/hospital/format";
 import { useCan, useHospitalSession } from "@/lib/hospital/store";
 import { searchPatients } from "@/lib/medical/medical.functions";
+
 import type { Patient } from "@/lib/medical/model";
-import { getPatientDebtors, getPatientMoney } from "@/lib/medical/patient-money.functions";
+import {
+  getPatientDebtors,
+  getPatientMoney,
+  type Debtor,
+} from "@/lib/medical/patient-money.functions";
+import type { PatientMoney } from "@/lib/hospital/patient-money";
+
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/patients")({
@@ -52,30 +64,49 @@ type View = "all" | "debtors";
 
 function PatientsPage() {
   const { version } = useHospitalSession();
+  const qc = useQueryClient();
   const canAdd = useCan("patients", "add");
+  const canCollect = useCan("billing", "add");
   const [q, setQ] = useState("");
+  const [dept, setDept] = useState("all");
   const [view, setView] = useState<View>("all");
   const [editing, setEditing] = useState<Patient | "new" | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [collecting, setCollecting] = useState<{
+    patientId: string;
+    name: string;
+    mrn: string | null;
+    phone: string | null;
+    remaining: number;
+  } | null>(null);
   const query = useDebounced(q);
 
   const list = useQuery({
-    queryKey: ["patients", query],
-    queryFn: () => searchPatients({ data: { q: query, limit: 50 } }),
+    queryKey: ["patients", query, dept, version],
+    queryFn: () =>
+      searchPatients({
+            data: { q: query, department: dept === "all" ? undefined : dept, limit: 50 },
+          }),
     placeholderData: keepPreviousData,
   });
   const ids = (list.data ?? []).map((p) => p.id);
   const money_ = useQuery({
     queryKey: [...patientMoneyKey, version, ids.join(",")],
-    queryFn: () => getPatientMoney({ data: { ids } }),
+    queryFn: () =>
+      getPatientMoney({ data: { ids } }),
     enabled: ids.length > 0,
     placeholderData: keepPreviousData,
   });
   const debtors = useQuery({
     queryKey: [...patientMoneyKey, version, "debtors"],
-    queryFn: () => getPatientDebtors(),
+    queryFn: () => (getPatientDebtors()),
   });
   const totalRemaining = (debtors.data ?? []).reduce((s, d) => s + d.remaining, 0);
+  const debtorsShown = (debtors.data ?? []).filter(
+    (d) =>
+      (dept === "all" || d.department === dept) &&
+      (!query || d.name.includes(query) || d.phone?.includes(query) || d.mrn?.includes(query)),
+  );
 
   return (
     <div>
@@ -91,7 +122,7 @@ function PatientsPage() {
           )
         }
       />
-      <div className="mb-6 grid gap-3 sm:grid-cols-3">
+      <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <StatCard
           label="مرضى عليهم مبالغ متبقية"
           value={debtors.data ? int(debtors.data.length) : "…"}
@@ -118,6 +149,7 @@ function PatientsPage() {
           placeholder="ابحث بالاسم أو رقم الملف أو التليفون أو الرقم القومي"
           className="md:max-w-md"
         />
+        <DeptSelect value={dept} onChange={setDept} allowAll label="القسم" className="sm:w-56" />
         <div className="flex gap-1.5" role="tablist" aria-label="عرض">
           {(
             [
@@ -146,6 +178,7 @@ function PatientsPage() {
             <HeadRow>
               <Th>رقم الملف</Th>
               <Th>المريض</Th>
+              <Th>القسم</Th>
               <Th>التليفون</Th>
               <Th num>الإيصالات</Th>
               <Th num>المطلوب</Th>
@@ -161,6 +194,13 @@ function PatientsPage() {
                 <tr key={p.id} className="border-b last:border-0 hover:bg-muted/40">
                   <Td className="num font-mono text-xs">{p.mrn}</Td>
                   <Td className="font-semibold">{p.fullName}</Td>
+                  <Td>
+                    {p.department ? (
+                      <DeptBadge id={p.department} />
+                    ) : (
+                      <span className="text-xs text-muted-foreground">—</span>
+                    )}
+                  </Td>
                   <Td className="num">{p.phone || "—"}</Td>
                   <Td num>{m ? int(m.receipts) : "…"}</Td>
                   <Td num>{m ? money(m.billed) : "…"}</Td>
@@ -180,7 +220,7 @@ function PatientsPage() {
             })}
             {!list.isLoading && !list.data?.length && (
               <EmptyRow
-                cols={8}
+                cols={9}
                 text={
                   query
                     ? "لا يوجد ملف بهذا البحث."
@@ -188,7 +228,7 @@ function PatientsPage() {
                 }
               />
             )}
-            {list.isLoading && <EmptyRow cols={8} text="جارٍ التحميل..." />}
+            {list.isLoading && <EmptyRow cols={9} text="جارٍ التحميل..." />}
           </tbody>
         </TableCard>
       ) : (
@@ -197,6 +237,7 @@ function PatientsPage() {
             <HeadRow>
               <Th>رقم الملف</Th>
               <Th>المريض</Th>
+              <Th>القسم</Th>
               <Th>التليفون</Th>
               <Th>آخر إيصال</Th>
               <Th num>المطلوب</Th>
@@ -205,33 +246,50 @@ function PatientsPage() {
             </HeadRow>
           </thead>
           <tbody>
-            {(debtors.data ?? [])
-              .filter(
-                (d) =>
-                  !query ||
-                  d.name.includes(query) ||
-                  d.phone?.includes(query) ||
-                  d.mrn?.includes(query),
-              )
-              .map((d) => (
-                <tr key={d.patientId} className="border-b last:border-0 hover:bg-muted/40">
-                  <Td className="num font-mono text-xs">{d.mrn ?? "—"}</Td>
-                  <Td className="font-semibold">{d.name}</Td>
-                  <Td className="num">{d.phone || "—"}</Td>
-                  <Td>{d.lastDate ? dateLabel(d.lastDate) : "—"}</Td>
-                  <Td num>{money(d.billed)}</Td>
-                  <Td num className="font-bold text-expense">
-                    {money(d.remaining)}
-                  </Td>
-                  <Td>
+            {debtorsShown.map((d) => (
+              <tr key={d.patientId} className="border-b last:border-0 hover:bg-muted/40">
+                <Td className="num font-mono text-xs">{d.mrn ?? "—"}</Td>
+                <Td className="font-semibold">{d.name}</Td>
+                <Td>
+                  {d.department ? (
+                    <DeptBadge id={d.department} />
+                  ) : (
+                    <span className="text-xs text-muted-foreground">—</span>
+                  )}
+                </Td>
+                <Td className="num">{d.phone || "—"}</Td>
+                <Td>{d.lastDate ? dateLabel(d.lastDate) : "—"}</Td>
+                <Td num>{money(d.billed)}</Td>
+                <Td num className="font-bold text-expense">
+                  {money(d.remaining)}
+                </Td>
+                <Td>
+                  <div className="flex flex-wrap justify-end gap-1">
+                    {canCollect && (
+                      <Button
+                        size="sm"
+                        onClick={() =>
+                          setCollecting({
+                            patientId: d.patientId,
+                            name: d.name,
+                            mrn: d.mrn,
+                            phone: d.phone,
+                            remaining: d.remaining,
+                          })
+                        }
+                      >
+                        <HandCoins /> سداد الباقي
+                      </Button>
+                    )}
                     <Button size="sm" variant="outline" onClick={() => setOpenId(d.patientId)}>
                       <FolderOpen /> فتح الملف
                     </Button>
-                  </Td>
-                </tr>
-              ))}
-            {debtors.data && !debtors.data.length && (
-              <EmptyRow cols={7} text="لا يوجد مرضى عليهم مبالغ متبقية." />
+                  </div>
+                </Td>
+              </tr>
+            ))}
+            {debtors.data && !debtorsShown.length && (
+              <EmptyRow cols={8} text="لا يوجد مرضى عليهم مبالغ متبقية." />
             )}
           </tbody>
         </TableCard>
@@ -242,7 +300,9 @@ function PatientsPage() {
         onOpenChange={(o) => !o && setEditing(null)}
         patient={editing === "new" ? null : editing}
         onSaved={(p) => {
-          void list.refetch();
+          void qc.invalidateQueries({ queryKey: ["patient-file"] });
+          void qc.invalidateQueries({ queryKey: ["patients"] });
+          void qc.invalidateQueries({ queryKey: patientMoneyKey });
           if (editing === "new") setOpenId(p.id);
         }}
       />
@@ -250,6 +310,26 @@ function PatientsPage() {
         patientId={openId}
         onOpenChange={(o) => !o && (setOpenId(null), void list.refetch())}
         onEdit={(p) => setEditing(p)}
+      />
+      <CollectDialog
+        open={!!collecting}
+        onClose={() => setCollecting(null)}
+        patient={
+          collecting
+            ? {
+                id: collecting.patientId,
+                fullName: collecting.name,
+                mrn: collecting.mrn,
+                phone: collecting.phone,
+              }
+            : { id: "", fullName: "" }
+        }
+        remaining={collecting?.remaining ?? 0}
+        onDone={() => {
+          void qc.invalidateQueries({ queryKey: patientMoneyKey });
+          void qc.invalidateQueries({ queryKey: ["patients"] });
+          void list.refetch();
+        }}
       />
     </div>
   );

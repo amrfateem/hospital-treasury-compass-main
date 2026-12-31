@@ -27,6 +27,7 @@ import { revenueReport, type RevenueLine } from "@/lib/hospital/reports";
 
 type reportShape = ReturnType<typeof revenueReport>;
 import { getRevenueReport } from "@/lib/hospital/reports.functions";
+
 import { useHospitalDB, useHospitalSession } from "@/lib/hospital/store";
 import { cn } from "@/lib/utils";
 
@@ -160,7 +161,7 @@ function RevenueReportsPage() {
       }
       summary={
         <div className="grid gap-6">
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12.5rem),1fr))] gap-4">
             <StatCard
               label="صافي الإيصالات"
               value={money(t.net)}
@@ -223,7 +224,7 @@ function RevenueReportsPage() {
               </Link>
             </div>
           )}
-          <div className="grid gap-6 lg:grid-cols-3">
+          <div className="grid gap-5 lg:grid-cols-3">
             <TopCard title="أعلى الأقسام إيرادًا" rows={r.byDepartment} />
             <TopCard title="أعلى الخدمات" rows={r.byService} />
             <TopCard title="حسب طريقة الدفع" rows={r.byMethod} />

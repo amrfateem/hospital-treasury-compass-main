@@ -109,7 +109,7 @@ function RefundsPage() {
         }
       />
 
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,12.5rem),1fr))] gap-4">
         <StatCard
           label="بانتظار الاعتماد"
           value={int(count("pending"))}
@@ -134,7 +134,7 @@ function RefundsPage() {
         <StatCard label="مرفوض" value={int(count("rejected"))} icon={X} />
       </div>
 
-      <div className="ledger-card mb-6 flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between">
+      <div className="ledger-card mb-6 flex flex-col gap-3 p-5 md:flex-row md:items-center md:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           <MonthYearPicker period={period} onChange={setPeriod} allowAll />
           <div className="flex flex-wrap gap-1" role="tablist" aria-label="حالة المرتجع">

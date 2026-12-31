@@ -22,7 +22,17 @@ import {
 } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { BoxSelect, FieldRow, MethodSelect, Pager, usePaged } from "@/components/hospital/kit";
+import {
+  BoxSelect,
+  DeptSelect,
+  DocInfoGrid,
+  FieldRow,
+  MethodSelect,
+  Pager,
+  usePaged,
+  usePdfExport,
+} from "@/components/hospital/kit";
+import { OfficialDocument, SignatureBlock } from "@/components/hospital/OfficialDocument";
 import { StatCard } from "@/components/hospital/ui";
 import { findDepartment } from "@/lib/hospital/constants";
 import { listFiles } from "@/lib/hospital/files.functions";
@@ -38,11 +48,17 @@ import {
   useHospitalSession,
 } from "@/lib/hospital/store";
 import { ACCEPTED_FILES, errorText, uploadPrivateFile } from "@/lib/hospital/upload";
-import { getPatientFile, getPatientReceipts } from "@/lib/medical/medical.functions";
+import {
+  getPatientFile,
+  getPatientReceipts,
+  savePatientDepartment,
+} from "@/lib/medical/medical.functions";
 import { getLegacyPatientHistory } from "@/lib/legacy/legacy.functions";
 import { LEGACY_LABEL } from "@/lib/legacy/labels";
 import type { Patient } from "@/lib/medical/model";
 import { getPatientMoney } from "@/lib/medical/patient-money.functions";
+import type { PatientMoney } from "@/lib/hospital/patient-money";
+
 import { cn } from "@/lib/utils";
 
 export const patientMoneyKey = ["patient-money"] as const;
@@ -81,23 +97,28 @@ function PatientFile({
   const qc = useQueryClient();
   const canEdit = useCan("patients", "edit");
   const canAdd = useCan("patients", "add");
+  const canSetDepartment = canAdd;
   const canCollect = useCan("billing", "add");
   const file = useQuery({
-    queryKey: ["patient-file", id],
-    queryFn: () => getPatientFile({ data: { id } }),
+    queryKey: ["patient-file", id, version],
+    queryFn: () =>
+      getPatientFile({ data: { id } }),
   });
   const legacy = useQuery({
     queryKey: ["patient-legacy", id],
-    queryFn: () => getLegacyPatientHistory({ data: { patientId: id } }),
+    queryFn: () =>
+      getLegacyPatientHistory({ data: { patientId: id } }),
     enabled: id.startsWith("legacy-"),
   });
   const moneyQ = useQuery({
     queryKey: [...patientMoneyKey, version, id],
-    queryFn: () => getPatientMoney({ data: { ids: [id] } }),
+    queryFn: () =>
+      getPatientMoney({ data: { ids: [id] } }),
   });
   const files = useQuery({
     queryKey: ["files", "patient", id],
-    queryFn: () => listFiles({ data: { ownerKind: "patient", ownerId: id } }),
+    queryFn: () =>
+      listFiles({ data: { ownerKind: "patient", ownerId: id } }),
   });
   const [collecting, setCollecting] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -108,9 +129,11 @@ function PatientFile({
   const m = moneyQ.data?.[id];
   const receiptsQ = useQuery({
     queryKey: ["patient-receipts", id, version],
-    queryFn: () => getPatientReceipts({ data: { patientId: id } }),
+    queryFn: () =>
+      getPatientReceipts({ data: { patientId: id } }),
   });
-  const receipts = receiptsQ.data ?? [];
+  const receipts = receiptsQ.data?.invoices ?? [];
+  const receiptRemaining = receiptsQ.data?.remaining ?? {};
   // One patient can hold thousands of receipts; the tab renders one page at a time.
   const pagedReceipts = usePaged(receipts, id);
   const pendingDelete = db.patientDeleteRequests.find(
@@ -150,6 +173,24 @@ function PatientFile({
     }
   }
 
+  const patient = p;
+  const deptName = patient.department
+    ? findDepartment(db.departments, patient.department).name
+    : "بدون قسم";
+  async function changeDepartment(v: string) {
+    if (!canSetDepartment) return;
+    try {
+      const dept = v === "all" ? null : v;
+      await (savePatientDepartment({ data: { id: patient.id, department: dept } }));
+      toast.success("تم تحديث قسم المريض.");
+      void qc.invalidateQueries({ queryKey: ["patient-file", id] });
+      void qc.invalidateQueries({ queryKey: ["patients"] });
+      void qc.invalidateQueries({ queryKey: patientMoneyKey });
+    } catch (e) {
+      toast.error(errorText(e, "تعذّر حفظ القسم."));
+    }
+  }
+
   const info: [string, string][] = [
     ["رقم الملف", p.mrn],
     ["الرقم القومي", p.nationalId || "—"],
@@ -180,7 +221,7 @@ function PatientFile({
           — مفتوح منذ {dateLabel(p.createdAt.slice(0, 10))}
         </SheetDescription>
       </SheetHeader>
-      <div className="mt-2 grid gap-3 px-4 sm:grid-cols-3">
+      <div className="mt-2 grid gap-4 px-4 sm:grid-cols-3">
         <StatCard
           label="إجمالي المطلوب منه"
           value={m ? egp(m.billed) : "…"}
@@ -193,10 +234,30 @@ function PatientFile({
           tone={m && m.remaining > 0 ? "expense" : "default"}
         />
       </div>
-      <div className="flex flex-wrap gap-2 px-4 pt-3">
+      <div className="flex flex-wrap items-center gap-2 px-4 pt-3">
+        {canSetDepartment ? (
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <span className="text-xs font-medium text-muted-foreground">القسم</span>
+            <DeptSelect
+              value={p.department ?? "all"}
+              onChange={(v) => void changeDepartment(v)}
+              allowAll
+              label="قسم المريض"
+              allLabel="بدون قسم"
+              className="w-48 max-w-full"
+            />
+          </div>
+        ) : (
+          <span className="text-xs font-medium text-muted-foreground">القسم: {deptName}</span>
+        )}
+        {m && m.remaining > 0 && (
+          <span className="rounded-full bg-expense/10 px-3 py-1 text-sm font-bold text-expense">
+            المتبقي: {egp(m.remaining)}
+          </span>
+        )}
         {m && m.remaining > 0 && canCollect && (
           <Button onClick={() => setCollecting(true)}>
-            <HandCoins /> تحصيل المتبقي
+            <HandCoins /> سداد الباقي
           </Button>
         )}
         {canEdit && (
@@ -241,6 +302,7 @@ function PatientFile({
                 {pagedReceipts.rows.map((inv) => {
                   const a = invoiceAmounts(inv);
                   const own = inv.credit?.accountId.startsWith("pt-") ? a.credit : 0;
+                  const left = own > 0 ? (receiptRemaining[inv.id] ?? own) : 0;
                   return (
                     <li
                       key={inv.id}
@@ -262,7 +324,14 @@ function PatientFile({
                       <span className="text-left">
                         <span className="num block font-semibold">{money(a.patientShare)}</span>
                         {own > 0 ? (
-                          <span className="num text-xs text-expense">متبقي {money(own)}</span>
+                          left > 0.001 ? (
+                            <span className="num text-xs text-expense">
+                              متبقي {money(left)}
+                              {left < own - 0.005 ? ` من ${money(own)}` : ""}
+                            </span>
+                          ) : (
+                            <span className="text-xs text-income">سُدِّد المتبقي</span>
+                          )
                         ) : (
                           <span className="text-xs text-income">مدفوع</span>
                         )}
@@ -349,7 +418,7 @@ function PatientFile({
           )}
         </TabsContent>
         <TabsContent value="files">
-          <div className="grid gap-2">
+          <div className="grid gap-4">
             {canAdd && (
               <>
                 <input
@@ -398,7 +467,10 @@ function PatientFile({
         onClose={() => setCollecting(false)}
         patient={p}
         remaining={m?.remaining ?? 0}
-        onDone={() => void qc.invalidateQueries({ queryKey: patientMoneyKey })}
+        onDone={() => {
+          void qc.invalidateQueries({ queryKey: patientMoneyKey });
+          void qc.invalidateQueries({ queryKey: ["patient-receipts", id] });
+        }}
       />
       <DeleteRequestDialog
         open={deleting}
@@ -410,7 +482,7 @@ function PatientFile({
   );
 }
 
-function CollectDialog({
+export function CollectDialog({
   open,
   onClose,
   patient,
@@ -419,73 +491,141 @@ function CollectDialog({
 }: {
   open: boolean;
   onClose: () => void;
-  patient: Patient;
+  patient: { id: string; fullName: string; mrn?: string | null; phone?: string | null };
   remaining: number;
   onDone: () => void;
 }) {
   const { me } = useHospitalSession();
   const db = useHospitalDB();
+  const pdf = usePdfExport();
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState(db.lists.paymentMethods[0]?.id ?? "cash");
-  const [boxId, setBoxId] = useState(me?.boxId ?? db.cashboxes[0]?.id ?? "main");
+  const [boxId, setBoxId] = useState(
+    db.cashboxes.find((b) => b.id === me?.boxId)?.id ??
+      db.cashboxes.find((b) => b.kind !== "bank")?.id ??
+      "main",
+  );
+  const [receipt, setReceipt] = useState<{
+    amount: number;
+    remainingAfter: number;
+    methodName: string;
+    boxName: string;
+    date: string;
+    by: string;
+  } | null>(null);
   const desk = isDeskRole(me?.role);
+  const boxName = db.cashboxes.find((b) => b.id === boxId)?.name ?? boxId;
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     const n = Number(amount || remaining);
+    if (!(n > 0)) {
+      toast.error("اكتب مبلغ السداد.");
+      return;
+    }
+    const date = isoDate(new Date());
     if (
       !(await collectPatientRemaining({
         patientId: patient.id,
-        date: isoDate(new Date()),
+        date,
         amount: n,
         method,
-        boxId: desk ? undefined : boxId,
+        boxId,
       }))
     )
       return;
-    toast.success(`تم تحصيل ${egp(n)} من ${patient.fullName}.`);
+    const remainingAfter = Math.max(0, remaining - n);
+    const methodName = db.lists.paymentMethods.find((m) => m.id === method)?.name ?? method;
+    toast.success(`تم سداد ${egp(n)} من ${patient.fullName} في ${boxName}.`);
     onDone();
     setAmount("");
     onClose();
+    setReceipt({
+      amount: n,
+      remainingAfter,
+      methodName,
+      boxName,
+      date,
+      by: me?.name ?? "",
+    });
+    setTimeout(() => {
+      void pdf
+        .print(
+          "تم حفظ السداد بنجاح، لكن تعذّر فتح الطباعة (لا توجد طابعة متاحة). السداد مسجّل ولا يحتاج إعادته.",
+        )
+        .finally(() => setReceipt(null));
+    }, 150);
   }
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent dir="rtl" className="sm:max-w-md">
-        <DialogHeader className="text-right sm:text-right">
-          <DialogTitle>تحصيل المتبقي — {patient.fullName}</DialogTitle>
-          <DialogDescription>
-            المتبقي عليه {egp(remaining)}. يُسجَّل المبلغ في الخزينة ويقل المتبقي في ملفه.
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={submit} className="grid gap-3">
-          <FieldRow label="المبلغ المحصَّل" htmlFor="col-amt">
-            <Input
-              id="col-amt"
-              type="number"
-              min="0"
-              step="0.01"
-              max={remaining}
-              value={amount}
-              placeholder={String(remaining)}
-              onChange={(e) => setAmount(e.target.value)}
-            />
-          </FieldRow>
-          <FieldRow label="طريقة الدفع">
-            <MethodSelect value={method} onChange={setMethod} />
-          </FieldRow>
-          {!desk && (
-            <FieldRow label="الخزينة">
-              <BoxSelect value={boxId} onChange={setBoxId} />
+    <>
+      <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+        <DialogContent dir="rtl" className="sm:max-w-md">
+          <DialogHeader className="text-right sm:text-right">
+            <DialogTitle>سداد الباقي — {patient.fullName}</DialogTitle>
+            <DialogDescription>
+              المتبقي عليه {egp(remaining)}. اختر الخزينة التي تستلم المبلغ؛ يُضاف المبلغ لإيرادات
+              اليوم ويقل المتبقي في ملفه، وتُفتح طباعة سند السداد تلقائيًا.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={submit} className="grid gap-4">
+            <FieldRow label="المبلغ المسدد" htmlFor="col-amt">
+              <Input
+                id="col-amt"
+                type="number"
+                min="0"
+                step="0.01"
+                max={remaining}
+                value={amount}
+                placeholder={String(remaining)}
+                onChange={(e) => setAmount(e.target.value)}
+              />
             </FieldRow>
-          )}
-          <DialogFooter className="gap-2 sm:justify-start">
-            <Button type="submit">تسجيل التحصيل</Button>
-            <Button type="button" variant="outline" onClick={onClose}>
-              إلغاء
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+            <FieldRow label="طريقة الدفع">
+              <MethodSelect value={method} onChange={setMethod} />
+            </FieldRow>
+            <FieldRow label="الخزينة التي تستلم المبلغ">
+              <BoxSelect value={boxId} onChange={setBoxId} cashOnly={desk} label="خزينة التحصيل" />
+            </FieldRow>
+            <DialogFooter className="gap-2 sm:justify-start">
+              <Button type="submit">تسجيل السداد</Button>
+              <Button type="button" variant="outline" onClick={onClose}>
+                إلغاء
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+      <OfficialDocument
+        ref={pdf.ref}
+        settings={db.settings}
+        title="سند سداد المتبقي"
+        subtitle={receipt ? `بتاريخ ${dateLabel(receipt.date)}` : undefined}
+        issuedOn={dateLabel(isoDate(new Date()))}
+        format="a5"
+      >
+        {receipt && (
+          <>
+            <DocInfoGrid
+              items={[
+                ["اسم المريض", patient.fullName],
+                ["رقم الملف", patient.mrn || "—"],
+                ["التليفون", patient.phone || "—"],
+                ["المبلغ المسدد", egp(receipt.amount)],
+                ["المتبقي بعد السداد", egp(receipt.remainingAfter)],
+                ["طريقة الدفع", receipt.methodName],
+                ["الخزينة", receipt.boxName],
+                ["المستلم", receipt.by || "—"],
+              ]}
+            />
+            <p style={{ marginTop: 12, fontSize: 12.5 }}>
+              تم تسجيل المبلغ وإضافته إلى إيرادات اليوم. هذا السند يفيد بسداد{" "}
+              <b>{egp(receipt.amount)}</b> من المتبقي على المريض <b>{patient.fullName}</b>، والمتبقي
+              بعد السداد <b>{egp(receipt.remainingAfter)}</b>.
+            </p>
+            <SignatureBlock roles={["المستلم", "المريض"]} />
+          </>
+        )}
+      </OfficialDocument>
+    </>
   );
 }
 
@@ -527,7 +667,7 @@ function DeleteRequestDialog({
             وتبقى إيصالاته المالية محفوظة في الحسابات.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="grid gap-3">
+        <form onSubmit={submit} className="grid gap-4">
           <FieldRow label="سبب الحذف" htmlFor="del-reason">
             <Textarea
               id="del-reason"

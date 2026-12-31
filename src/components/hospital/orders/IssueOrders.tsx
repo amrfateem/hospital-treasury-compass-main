@@ -401,7 +401,7 @@ function IssueDialog({
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             <FieldRow label="التاريخ" htmlFor="is-date">
               <Input
                 id="is-date"
@@ -433,7 +433,7 @@ function IssueDialog({
               const short = l.stockItemId && (Number(l.qty) || 0) > (balances[l.stockItemId] ?? 0);
               return (
                 <div key={l.id} className="border-b px-3 py-2 last:border-0">
-                  <div className="grid grid-cols-[1fr_6rem_2.5rem] items-center gap-2">
+                  <div className="grid grid-cols-[1fr_6rem_2.5rem] items-center gap-4">
                     <StockItemSelect
                       value={l.stockItemId}
                       balances={balances}

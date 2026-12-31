@@ -69,6 +69,7 @@ import {
 } from "@/lib/hospital/store";
 import { cn } from "@/lib/utils";
 import { readSupplierInvoice } from "@/lib/hospital/ocr.functions";
+
 import { aiFileProblem, fileToBase64 } from "@/lib/hospital/file";
 
 export const Route = createFileRoute("/_authenticated/suppliers")({
@@ -166,7 +167,7 @@ function SuppliersPage() {
         }
       />
 
-      <div className="ledger-card mb-6 flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between">
+      <div className="ledger-card mb-6 flex flex-col gap-3 p-5 md:flex-row md:items-center md:justify-between">
         <MonthYearPicker period={period} onChange={setPeriod} allowAll />
         <div className="flex flex-col gap-2 sm:flex-row">
           <DeptSelect value={dept} onChange={setDept} allowAll className="sm:w-60" />
@@ -179,7 +180,7 @@ function SuppliersPage() {
         </div>
       </div>
 
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,12.5rem),1fr))] gap-4">
         <StatCard
           label="القيمة قبل الضريبة"
           value={money(t.subtotal)}
@@ -518,7 +519,7 @@ function SupplierDialog({
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             <FieldRow label="اسم المورد" htmlFor="sp-name">
               <Input
                 id="sp-name"
@@ -677,12 +678,11 @@ function AiReadButton() {
         continue;
       }
       try {
-        const res = await read({
-          data: {
-            file: { fileName: file.name, mimeType: file.type, base64: await fileToBase64(file) },
-            categories: lists.expenseCategories.map((c) => ({ id: c.id, name: c.name })),
-          },
-        });
+        const input = {
+          file: { fileName: file.name, mimeType: file.type, base64: await fileToBase64(file) },
+          categories: lists.expenseCategories.map((c) => ({ id: c.id, name: c.name })),
+        };
+        const res = await (read({ data: input }));
         if (!res.ok) {
           toast.error(`${file.name}: ${res.error}`);
         } else {
@@ -764,7 +764,7 @@ function DraftsPanel({ onReview }: { onReview: (d: InvoiceDraft) => void }) {
                   {d.supplierInvoiceNo && ` • رقم ${d.supplierInvoiceNo}`}
                   {d.category && ` • ${listLabel(lists.expenseCategories, d.category)}`}
                 </p>
-                <p className="truncate text-xs">{d.description}</p>
+                <p className="break-words text-xs">{d.description}</p>
               </div>
               <span className={cn("text-xs font-semibold", tone[d.confidence])}>
                 {label[d.confidence]}

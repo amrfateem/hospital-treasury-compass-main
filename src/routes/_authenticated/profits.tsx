@@ -36,6 +36,7 @@ import {
   type ProfitPolicy,
 } from "@/lib/hospital/profits";
 import { getYearProfit } from "@/lib/hospital/reports.functions";
+
 import { saveProfitPolicy, useHospitalDB, useHospitalSession } from "@/lib/hospital/store";
 import { cn } from "@/lib/utils";
 
@@ -67,7 +68,8 @@ function ProfitsPage() {
   const pdf = usePdfExport();
   const { data: profitData } = useQuery({
     queryKey: ["year-profit", version, year],
-    queryFn: () => getYearProfit({ data: { year } }),
+    queryFn: () =>
+      getYearProfit({ data: { year } }),
   });
   const p = profitData ?? { monthly: [], byCenter: [], total: { revenue: 0, expense: 0, net: 0 } };
   const policy = db.profitPolicies.find((x) => x.year === year) ?? DEFAULT_PROFIT_POLICY(year);
@@ -133,7 +135,7 @@ function ProfitsPage() {
         }
       />
 
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,12.5rem),1fr))] gap-4">
         <StatCard
           label={`إيرادات ${year}`}
           value={money(p.total.revenue)}
@@ -164,7 +166,7 @@ function ProfitsPage() {
       </div>
 
       <div className="mb-6 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-        <section className="grid gap-2">
+        <section className="grid gap-4">
           <h2 className="font-bold">الربح شهر بشهر</h2>
           <TableCard minWidth={620}>
             <thead>
@@ -207,9 +209,9 @@ function ProfitsPage() {
           </TableCard>
         </section>
 
-        <section className="grid content-start gap-2">
+        <section className="grid content-start gap-4">
           <h2 className="font-bold">توزيع أرباح {year}</h2>
-          <div className="ledger-card grid gap-2 p-4 text-sm">
+          <div className="ledger-card grid gap-4 p-5 text-sm">
             {!saved && (
               <p className="rounded-md bg-copper/10 p-2 text-xs text-copper">
                 السياسة دي افتراضية — احفظ سياسة السنة من زر «سياسة التوزيع».
@@ -245,7 +247,7 @@ function ProfitsPage() {
         </section>
       </div>
 
-      <section className="grid gap-2">
+      <section className="grid gap-4">
         <h2 className="font-bold">الربح حسب القسم</h2>
         <TableCard minWidth={700}>
           <thead>
@@ -291,8 +293,8 @@ function ProfitsPage() {
             </DialogDescription>
           </DialogHeader>
           {editing && (
-            <div className="grid gap-3">
-              <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-4">
+              <div className="grid grid-cols-2 gap-4">
                 <FieldRow label="ضريبة الدخل ٪" htmlFor="pp-tax">
                   <Input
                     id="pp-tax"
@@ -316,7 +318,7 @@ function ProfitsPage() {
                   />
                 </FieldRow>
               </div>
-              <div className="grid gap-2">
+              <div className="grid gap-4">
                 <p className="text-sm font-semibold">الشركاء وأنصبتهم</p>
                 {editing.partners.map((x, i) => (
                   <div key={i} className="flex gap-2">

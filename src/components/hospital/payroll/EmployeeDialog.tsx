@@ -118,7 +118,7 @@ export function EmployeeDialog({
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="emp-name">اسم الموظف</Label>
               <Input

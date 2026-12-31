@@ -51,7 +51,7 @@ export function FiscalYears({ onShowYear }: { onShowYear: (year: number) => void
   const lastClosed = years.find((y) => y.state === "closed")?.year;
 
   return (
-    <section className="ledger-card mb-6 p-4" aria-labelledby="fy-title">
+    <section className="ledger-card mb-6 p-5" aria-labelledby="fy-title">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 id="fy-title" className="flex items-center gap-2 text-lg font-bold">
@@ -73,7 +73,7 @@ export function FiscalYears({ onShowYear }: { onShowYear: (year: number) => void
           {canClose ? "اقفلها لتثبيت حساباتها." : "يقفلها المدير المالي."}
         </p>
       )}
-      <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {years.map(({ year, state, record }) => {
           const s = record?.status === "closed" ? record.summary : yearSummary(db, year);
           const profit = s.net >= 0;
@@ -177,8 +177,8 @@ function CloseDialog({ year, onClose }: { year: number | null; onClose: () => vo
             {year + 1}.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-3 text-sm">
-          <div className="grid grid-cols-3 gap-2 rounded-md bg-muted/50 p-3 text-center">
+        <div className="grid gap-4 text-sm">
+          <div className="grid grid-cols-3 gap-4 rounded-md bg-muted/50 p-3 text-center">
             <div>
               <p className="text-xs text-muted-foreground">الإيرادات</p>
               <p className="num font-bold text-income">{money(s.totalIn)}</p>

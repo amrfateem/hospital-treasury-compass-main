@@ -1,5 +1,4 @@
-import { Link } from "@tanstack/react-router";
-import { Landmark, Trash2, Vault } from "lucide-react";
+import { Trash2, Vault } from "lucide-react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -8,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { egp } from "@/lib/hospital/format";
 import { getCashBalances } from "@/lib/hospital/money.functions";
+
 import {
   deleteCashbox,
   ICU_BOX_ID,
@@ -88,7 +88,8 @@ export function CashboxesManager() {
   const { version } = useHospitalSession();
   const { data: balances = {} } = useQuery({
     queryKey: ["cash-balances", version],
-    queryFn: () => getCashBalances(),
+    queryFn: () =>
+      getCashBalances(),
   });
   const rank = (b: Cashbox) => (b.id === MAIN_BOX_ID ? 0 : b.id === ICU_BOX_ID ? 1 : 2);
   const boxes = [...db.cashboxes].sort((a, b) => rank(a) - rank(b));
@@ -100,7 +101,7 @@ export function CashboxesManager() {
         </h2>
         <p className="text-xs text-muted-foreground">
           فيه خزنتين نقديتين: الرئيسية وخزنة العناية المركزة. إيصالات العناية تدخل خزنتها، وباقي
-          الأقسام تدخل الرئيسية. الحسابات البنكية بتتضاف من صفحة البنوك والمطابقة البنكية.
+          الأقسام تدخل الرئيسية.
         </p>
       </div>
       <ul className="divide-y">
@@ -108,13 +109,6 @@ export function CashboxesManager() {
           <BoxRow key={b.id} box={b} balances={balances} />
         ))}
       </ul>
-      <div className="border-t p-3">
-        <Button asChild variant="outline" size="sm">
-          <Link to="/bank">
-            <Landmark /> إضافة حساب بنكي من صفحة البنوك
-          </Link>
-        </Button>
-      </div>
     </section>
   );
 }

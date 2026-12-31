@@ -74,6 +74,7 @@ import {
 } from "@/lib/hospital/finance";
 import { dateLabel, int, isoDate, money, monthLabel, periodOf } from "@/lib/hospital/format";
 import { getInvoicesForPeriod } from "@/lib/hospital/invoice-export.functions";
+
 import {
   deleteEInvoice,
   newId,
@@ -255,7 +256,7 @@ function EInvoicingPage() {
         </Select>
       </FilterBar>
 
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-4">
         <StatCard
           label="ق.م مخرجات (مبيعات)"
           value={money(pos.output)}
@@ -323,7 +324,7 @@ function EInvoicingPage() {
                   {e.etaUuid && (
                     <p
                       dir="ltr"
-                      className="max-w-40 truncate text-right text-[10px] text-primary"
+                      className="max-w-40 break-words text-right text-[10px] text-primary"
                       title={e.etaUuid}
                     >
                       {e.etaUuid}
@@ -576,7 +577,8 @@ function EInvoiceDialog({
   const month = f.date.slice(0, 7);
   const { data: monthInvoices = [] } = useQuery({
     queryKey: ["e-invoice-month", version, month],
-    queryFn: () => getInvoicesForPeriod({ data: { period: month } }),
+    queryFn: () =>
+      getInvoicesForPeriod({ data: { period: month } }),
   });
   const receipts = monthInvoices.filter((i) => !used.has(i.id));
   const t = eInvoiceTotals(f);
@@ -605,9 +607,8 @@ function EInvoiceDialog({
         .filter((e) => e.id !== inv?.id && e.status !== "cancelled" && e.source === "insurer")
         .flatMap((e) => e.refIds),
     );
-    const list = (
-      await getInvoicesForPeriod({ data: { period: claim.period, payerId: payer.id } })
-    ).filter((i) => !claimed.has(i.id));
+    const periodInvoices = await getInvoicesForPeriod({ data: { period: claim.period, payerId: payer.id } });
+    const list = periodInvoices.filter((i) => !claimed.has(i.id));
     if (!list.length) {
       toast.error("لا توجد إيصالات لهذه الجهة في الشهر (أو تمت مطالبتها).");
       return;
@@ -666,7 +667,7 @@ function EInvoiceDialog({
           </FieldRow>
         )}
         {mode === "insurer" && !inv && (
-          <div className="grid items-end gap-3 rounded-lg border bg-muted/30 p-3 sm:grid-cols-[1fr_auto_auto]">
+          <div className="grid items-end gap-4 rounded-lg border bg-muted/30 p-3 sm:grid-cols-[1fr_auto_auto]">
             <FieldRow label="جهة التأمين / التعاقد">
               <Select
                 value={claim.payerId}
@@ -694,7 +695,7 @@ function EInvoiceDialog({
           </div>
         )}
 
-        <div className="grid gap-3 sm:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-4">
           <FieldRow label="نوع المستلم">
             <Select
               value={f.receiver.type}
@@ -968,7 +969,7 @@ function EtaSettingsDialog({ onClose }: { onClose: () => void }) {
             كما هي مسجلة على بوابة مصلحة الضرائب (invoicing.eta.gov.eg).
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-5 sm:grid-cols-2">
           <FieldRow label="رقم التسجيل الضريبي (٩ أرقام)" htmlFor="eta-tax">
             <Input
               id="eta-tax"

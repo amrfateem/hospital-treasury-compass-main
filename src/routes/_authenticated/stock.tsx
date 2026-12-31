@@ -191,7 +191,7 @@ function StockPage() {
           </>
         }
       />
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-4">
         <StatCard
           label="عدد الأصناف"
           value={int(db.stockItems.length)}
@@ -449,7 +449,7 @@ function StockPage() {
               return (
                 <section key={g.id}>
                   <h2 className="mb-2 text-sm font-bold text-copper">{g.name}</h2>
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
                     {ds.map((d) => {
                       const x = perDept.get(d.id)!;
                       const c = findDepartment(db.departments, d.id);
@@ -458,7 +458,7 @@ function StockPage() {
                           key={d.id}
                           type="button"
                           onClick={() => openDept(d.id)}
-                          className="ledger-card p-4 text-right transition-colors hover:border-primary/40 hover:bg-muted/40"
+                          className="ledger-card p-5 text-right transition-colors hover:border-primary/40 hover:bg-muted/40"
                         >
                           <p className="flex items-center gap-2 font-semibold">
                             <span className={cn("size-2.5 rounded-full", c.dot)} /> {d.name}
@@ -499,7 +499,7 @@ function StockPage() {
               إجمالي المنصرف للأقسام: <b className="num text-foreground">{money(usageTotal)}</b> ج.م
             </p>
           </FilterBar>
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-6 lg:grid-cols-2">
             {usage.map((u) => (
               <section key={u.department} className="ledger-card overflow-hidden">
                 <div className="flex items-center justify-between border-b bg-secondary/60 px-4 py-2.5">
@@ -665,7 +665,9 @@ function ItemDialog({
           <DialogTitle className="font-display text-2xl">
             {item ? "تعديل صنف" : "صنف جديد"}
           </DialogTitle>
-          <DialogDescription>بيانات الصنف وحد إعادة الطلب.</DialogDescription>
+          <DialogDescription>
+            بيانات الصنف وحد التنبيه للنواقص وسعر البيع إن كان يُباع للمريض.
+          </DialogDescription>
         </DialogHeader>
         <form
           className="grid gap-4"
@@ -674,12 +676,14 @@ function ItemDialog({
             const department = db.departments.some((d) => d.id === f.department)
               ? f.department
               : GENERAL_DEPT_ID;
+            const salePrice = Number(f.salePrice);
             if (
               saveStockItem({
                 ...f,
                 department,
                 name: f.name.trim(),
                 reorderLevel: Number(f.reorderLevel) || 0,
+                salePrice: salePrice > 0 ? salePrice : undefined,
               })
             ) {
               toast.success("تم حفظ الصنف.");
@@ -694,7 +698,7 @@ function ItemDialog({
               onChange={(e) => setF({ ...f, name: e.target.value })}
             />
           </FieldRow>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             <FieldRow label="الوحدة" htmlFor="si-unit">
               <Input
                 id="si-unit"
@@ -703,13 +707,29 @@ function ItemDialog({
                 placeholder="علبة، أمبول، قطعة"
               />
             </FieldRow>
-            <FieldRow label="حد إعادة الطلب" htmlFor="si-re">
+            <FieldRow label="حد التنبيه للنواقص" htmlFor="si-re">
               <Input
                 id="si-re"
                 type="number"
                 min="0"
                 value={f.reorderLevel}
                 onChange={(e) => setF({ ...f, reorderLevel: Number(e.target.value) })}
+              />
+            </FieldRow>
+            <FieldRow label="سعر البيع للمريض (اختياري)" htmlFor="si-price">
+              <Input
+                id="si-price"
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="اتركه فارغًا إن لم يُبَع"
+                value={f.salePrice ?? ""}
+                onChange={(e) =>
+                  setF({
+                    ...f,
+                    salePrice: e.target.value === "" ? undefined : Number(e.target.value) || 0,
+                  })
+                }
               />
             </FieldRow>
             <FieldRow label="التصنيف">
@@ -816,7 +836,7 @@ function MoveDialog({
             }
           }}
         >
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             <FieldRow label="التاريخ" htmlFor="mv-date">
               <Input
                 id="mv-date"

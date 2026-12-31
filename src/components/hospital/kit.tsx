@@ -53,7 +53,26 @@ export function usePdfExport() {
       setBusy(false);
     }
   }
-  return { ref, busy, run };
+  async function print(errorMessage = "تعذّر فتح نافذة الطباعة — تأكد من وجود طابعة متاحة.") {
+    if (busy) return false;
+    setBusy(true);
+    try {
+      await withPrintDocument(async () => {
+        if (!ref.current) throw new Error("document not mounted");
+        await document.fonts?.ready.catch(() => undefined);
+        await new Promise((resolve) => setTimeout(resolve, 80));
+        window.print();
+      });
+      return true;
+    } catch (e) {
+      console.error(e);
+      toast.warning(errorMessage);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+  return { ref, busy, run, print };
 }
 
 export function MonthYearPicker({
@@ -155,10 +174,10 @@ export function DeptSelect({
             {current ? (
               <>
                 <span className={cn("size-2 shrink-0 rounded-full", current.dot)} />
-                <span className="truncate">{current.name}</span>
+                <span className="break-words">{current.name}</span>
               </>
             ) : (
-              <span className="truncate text-muted-foreground">
+              <span className="break-words text-muted-foreground">
                 {value === "" ? placeholder : allLabel}
               </span>
             )}
@@ -261,25 +280,23 @@ export { matches, normalizeSearch } from "@/lib/hospital/search";
 /** Filter bar used above every register: period / department / search side by side. */
 export function FilterBar({ children }: { children: ReactNode }) {
   return (
-    <div className="ledger-card mb-6 flex flex-col gap-3 p-3 md:flex-row md:flex-wrap md:items-center">
+    <div className="ledger-card mb-6 flex flex-col gap-4 p-[var(--card-pad)] md:flex-row md:flex-wrap md:items-center">
       {children}
     </div>
   );
 }
 
 export function TableCard({
-  minWidth = 900,
   children,
 }: {
+  // Kept for callers; tables now wrap to the available width instead of forcing sideways scroll.
   minWidth?: number;
   children: ReactNode;
 }) {
   return (
-    <div className="ledger-card overflow-hidden">
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm" style={{ minWidth }}>
-          {children}
-        </table>
+    <div className="ledger-card max-w-full overflow-hidden">
+      <div className="max-w-full overflow-x-auto">
+        <table className="w-full table-auto text-sm">{children}</table>
       </div>
     </div>
   );
@@ -301,7 +318,7 @@ export function Th({
   return (
     <th
       className={cn(
-        "px-3 py-3 font-semibold whitespace-nowrap",
+        "px-2.5 py-2.5 align-bottom break-words font-semibold sm:px-3",
         num ? "text-left" : "text-right",
         className,
       )}
@@ -323,7 +340,10 @@ export function Td({
   colSpan?: number;
 }) {
   return (
-    <td colSpan={colSpan} className={cn("px-3 py-3", num && "num text-left", className)}>
+    <td
+      colSpan={colSpan}
+      className={cn("px-2.5 py-3 align-top break-words sm:px-3", num && "num text-left", className)}
+    >
       {children}
     </td>
   );
@@ -571,11 +591,13 @@ export function MethodSelect({
   onChange,
   className,
   label = "طريقة الدفع",
+  allowAll = false,
 }: {
   value: string;
   onChange: (v: string) => void;
   className?: string;
   label?: string;
+  allowAll?: boolean;
 }) {
   const { lists } = useHospitalDB();
   return (
@@ -584,6 +606,7 @@ export function MethodSelect({
         <SelectValue />
       </SelectTrigger>
       <SelectContent dir="rtl">
+        {allowAll && <SelectItem value="all">كل طرق الدفع</SelectItem>}
         {lists.paymentMethods.map((m) => (
           <SelectItem key={m.id} value={m.id}>
             {m.name}
@@ -632,7 +655,7 @@ export function StockItemSelect({
       }}
     >
       <Check className={cn("size-4", value === i.id ? "opacity-100" : "opacity-0")} />
-      <span className="flex-1 truncate">{i.name}</span>
+      <span className="flex-1 break-words">{i.name}</span>
       <span
         className={cn(
           "num text-[10px]",
@@ -656,7 +679,7 @@ export function StockItemSelect({
             className,
           )}
         >
-          <span className={cn("truncate", !current && "text-muted-foreground")}>
+          <span className={cn("break-words", !current && "text-muted-foreground")}>
             {current
               ? `${current.name} — المتاح ${int(balances[current.id] ?? 0)} ${current.unit}`
               : "اختر الصنف"}

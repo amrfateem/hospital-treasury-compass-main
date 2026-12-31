@@ -43,6 +43,7 @@ import {
   saveAppointment,
   setAppointmentStatus,
 } from "@/lib/medical/medical.functions";
+
 import { APPOINTMENT_STATUS, type Appointment, type AppointmentStatus } from "@/lib/medical/model";
 import { cn } from "@/lib/utils";
 
@@ -113,7 +114,8 @@ function AppointmentsPage() {
   const key = ["appointments", from, to];
   const list = useQuery({
     queryKey: key,
-    queryFn: () => listAppointments({ data: { from, to } }),
+    queryFn: () =>
+      listAppointments({ data: { from, to } }),
     placeholderData: keepPreviousData,
   });
   const all = list.data ?? [];
@@ -173,18 +175,17 @@ function AppointmentsPage() {
     }
     setSaving(true);
     try {
-      await saveAppointment({
-        data: {
-          id: draft.id,
-          patientId: draft.patient.id,
-          doctorId: draft.doctorId || null,
-          department: draft.department,
-          startsAt: new Date(`${draft.date}T${draft.time}:00`).toISOString(),
-          durationMin: Math.max(5, Math.round(draft.durationMin) || 15),
-          reason: draft.reason.trim() || null,
-          notes: draft.notes.trim() || null,
-        },
-      });
+      const payload = {
+        id: draft.id,
+        patientId: draft.patient.id,
+        doctorId: draft.doctorId || null,
+        department: draft.department,
+        startsAt: new Date(`${draft.date}T${draft.time}:00`).toISOString(),
+        durationMin: Math.max(5, Math.round(draft.durationMin) || 15),
+        reason: draft.reason.trim() || null,
+        notes: draft.notes.trim() || null,
+      };
+      await (saveAppointment({ data: payload }));
       toast.success(draft.id ? "اتعدّل الموعد." : "اتحجز الموعد.");
       setDraft(null);
       void qc.invalidateQueries({ queryKey: ["appointments"] });
@@ -196,7 +197,7 @@ function AppointmentsPage() {
   }
   async function mark(a: Appointment, s: AppointmentStatus) {
     try {
-      await setAppointmentStatus({ data: { id: a.id, status: s } });
+      await (setAppointmentStatus({ data: { id: a.id, status: s } }));
       toast.success(`${a.patientName}: ${APPOINTMENT_STATUS[s]}`);
       void qc.invalidateQueries({ queryKey: ["appointments"] });
     } catch (e) {
@@ -219,7 +220,7 @@ function AppointmentsPage() {
         }
       />
 
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-4">
         <StatCard label="كل المواعيد" value={int(all.length)} icon={CalendarClock} tone="primary" />
         <StatCard label="محجوز" value={int(count("booked"))} />
         <StatCard label="وصل" value={int(count("arrived"))} icon={UserCheck} tone="copper" />
@@ -301,7 +302,7 @@ function AppointmentsPage() {
         <tbody>
           {rows.map((a) => (
             <tr key={a.id} className="border-b last:border-0 hover:bg-muted/30">
-              <Td className="whitespace-nowrap">
+              <Td className="">
                 <b className="num">{timeOf(a.startsAt)}</b>
                 {days > 1 && (
                   <div className="text-xs text-muted-foreground">
@@ -395,7 +396,7 @@ function AppointmentsPage() {
             </DialogDescription>
           </DialogHeader>
           {draft && (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-5 sm:grid-cols-2">
               <FieldRow label="المريض" className="sm:col-span-2">
                 <PatientPicker
                   value={draft.patient}

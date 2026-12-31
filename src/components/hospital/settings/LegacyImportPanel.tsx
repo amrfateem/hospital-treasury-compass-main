@@ -13,6 +13,8 @@ import {
 import { LEGACY_LABEL } from "@/lib/legacy/labels";
 import { int } from "@/lib/hospital/format";
 
+import { useHospitalSession } from "@/lib/hospital/store";
+
 type Overview = Awaited<ReturnType<typeof getLegacyOverview>>;
 type Row = Awaited<ReturnType<typeof searchLegacyRecords>>[number];
 type Fields = Awaited<ReturnType<typeof getLegacyDetails>>;
@@ -29,6 +31,7 @@ type Summary = {
 };
 
 export function LegacyImportPanel() {
+  const { me } = useHospitalSession();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [info, setInfo] = useState<Overview | null>(null);
@@ -41,7 +44,7 @@ export function LegacyImportPanel() {
   const [loadingDetails, setLoadingDetails] = useState(false);
   const detailsFn = useServerFn(getLegacyDetails);
   const load = () => {
-    void getLegacyOverview()
+    void (getLegacyOverview())
       .then(setInfo)
       .catch(() => setInfo(null));
   };
@@ -49,7 +52,9 @@ export function LegacyImportPanel() {
   useEffect(() => {
     let active = true;
     const timer = setTimeout(() => {
-      void searchLegacyRecords({ data: { kind, q } })
+      void (
+        searchLegacyRecords({ data: { kind, q } })
+      )
         .then((r) => {
           if (active) setRows(r);
         })
@@ -61,7 +66,7 @@ export function LegacyImportPanel() {
       active = false;
       clearTimeout(timer);
     };
-  }, [kind, q, info]);
+  }, [kind, q, info, me?.role]);
 
   const upload = async (file: File) => {
     if (!/\.sql$/i.test(file.name)) {
@@ -76,13 +81,16 @@ export function LegacyImportPanel() {
       return;
     setBusy(true);
     try {
-      const response = await fetch("/api/legacy-import", {
-        method: "POST",
-        body: file,
-        credentials: "include",
-      });
-      if (!response.ok) throw new Error(await response.text());
-      const result = (await response.json()) as { summary: Summary };
+      let result: { summary: Summary };
+      {
+        const response = await fetch("/api/legacy-import", {
+          method: "POST",
+          body: file,
+          credentials: "include",
+        });
+        if (!response.ok) throw new Error(await response.text());
+        result = (await response.json()) as { summary: Summary };
+      }
       setSummary(result.summary);
       toast.success(
         `تم النقل الفعلي: ${int(result.summary.invoices)} إيصال و${int(result.summary.transactions)} حركة جديدة.`,
@@ -99,7 +107,9 @@ export function LegacyImportPanel() {
     setFields([]);
     setLoadingDetails(true);
     try {
-      setFields(await detailsFn({ data: { table: row.kind, id: row.sourceId } }));
+      setFields(
+        await (detailsFn({ data: { table: row.kind, id: row.sourceId } })),
+      );
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "تعذر عرض التفاصيل.");
     } finally {
@@ -137,7 +147,7 @@ export function LegacyImportPanel() {
         الرئيسية. الحسابات والنسب والكميات غير المحددة تبقى للمراجعة، ولا تُحوَّل إلى أرقام تخمينية.
       </p>
       {summary && (
-        <dl className="grid grid-cols-2 gap-3 border-y py-3 text-sm sm:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-4 border-y py-3 text-sm sm:grid-cols-4">
           {(
             [
               ["مرضى جدد", summary.patients],
@@ -250,7 +260,7 @@ export function LegacyImportPanel() {
           ) : (
             <dl className="divide-y text-sm">
               {fields.map((f) => (
-                <div key={f.index} className="grid grid-cols-[5rem_minmax(0,1fr)] gap-3 py-2">
+                <div key={f.index} className="grid grid-cols-[5rem_minmax(0,1fr)] gap-4 py-2">
                   <dt className="text-muted-foreground">خانة {f.index}</dt>
                   <dd className="whitespace-pre-wrap break-words">{f.value}</dd>
                 </div>

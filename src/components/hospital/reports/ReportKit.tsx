@@ -2,7 +2,7 @@
  * Shared shell of the detailed report managements (revenue / payments / petty cash): tabs of
  * grouped tables and document-by-document detail, with Excel and PDF of the tab on screen.
  */
-import { FileDown, FileSpreadsheet } from "lucide-react";
+import { FileDown, FileSpreadsheet, Printer } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -120,7 +120,7 @@ function DetailTable({ view }: { view: Extract<ReportView, { kind: "detail" }> }
   const [limit, setLimit] = useState(PAGE);
   const shown = view.rows.slice(0, limit);
   return (
-    <div className="grid gap-2">
+    <div className="grid gap-4">
       <TableCard minWidth={Math.max(900, view.columns.length * 110)}>
         <thead>
           <HeadRow>
@@ -138,10 +138,7 @@ function DetailTable({ view }: { view: Extract<ReportView, { kind: "detail" }> }
                 <Td
                   key={c.label}
                   num={!!c.money}
-                  className={cn(
-                    c.wide ? "min-w-56" : "whitespace-nowrap",
-                    c.money && "font-semibold",
-                  )}
+                  className={cn("break-words", c.money && "font-semibold")}
                 >
                   {cellText(c, row)}
                 </Td>
@@ -327,6 +324,9 @@ export function ReportShell({
             >
               <FileDown /> {pdf.busy ? "جارٍ التصدير..." : "تصدير PDF"}
             </Button>
+            <Button variant="outline" disabled={pdf.busy} onClick={() => void pdf.print()}>
+              <Printer /> طباعة التقرير
+            </Button>
           </>
         }
       />
@@ -446,7 +446,7 @@ export function TopCard({
           {rows.slice(0, 8).map((g) => (
             <li key={g.key} className="flex items-center justify-between gap-2 px-4 py-2.5">
               <span className="min-w-0">
-                <span className="block truncate">{dates ? dateLabel(g.key) : g.label}</span>
+                <span className="block break-words">{dates ? dateLabel(g.key) : g.label}</span>
                 <span className="text-[11px] text-muted-foreground">
                   {int(g.count)} • {Math.round(g.share * 100)}٪
                 </span>

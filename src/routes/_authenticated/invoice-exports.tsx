@@ -52,6 +52,7 @@ import {
 } from "@/lib/hospital/invoice-export";
 import { getExportCounts, getInvoiceExportData } from "@/lib/hospital/invoice-export.functions";
 import { getInvoicesByIds } from "@/lib/hospital/money.functions";
+
 import { startOfficialPdf } from "@/lib/hospital/pdf";
 import {
   EXPORT_FORMAT_LABELS,
@@ -133,11 +134,13 @@ function ExportsPage() {
   const { version } = useHospitalSession();
   const { data: exportCounts = {} } = useQuery({
     queryKey: ["export-counts", version, db.invoiceExports.length],
-    queryFn: () => getExportCounts(),
+    queryFn: () =>
+      getExportCounts(),
   });
   const { data: exportData } = useQuery({
     queryKey: ["invoice-export-data", f, exported.size],
-    queryFn: () => getInvoiceExportData({ data: f }),
+    queryFn: () =>
+      getInvoiceExportData({ data: f }),
   });
   const rows = exportData?.invoices ?? [];
   const overflow = (exportData?.total ?? 0) > rows.length;
@@ -294,7 +297,7 @@ function ExportsPage() {
         </TabsList>
 
         <TabsContent value="export">
-          <section className="ledger-card mb-4 grid gap-4 p-4">
+          <section className="ledger-card mb-4 grid gap-4 p-5">
             <div className="flex flex-wrap gap-2" role="group" aria-label="الأقسام">
               <Button
                 size="sm"
@@ -319,7 +322,7 @@ function ExportsPage() {
                 );
               })}
             </div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-6">
               <div className="grid gap-1.5">
                 <Label htmlFor="ex-from">من تاريخ</Label>
                 <Input
@@ -398,7 +401,7 @@ function ExportsPage() {
             </div>
           </section>
 
-          <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,12.5rem),1fr))] gap-4">
             <StatCard
               label={picked.size ? "فواتير مختارة" : "فواتير مطابقة"}
               value={int(totals.grand.count)}
@@ -431,7 +434,7 @@ function ExportsPage() {
               ناقصًا.
             </p>
           )}
-          <section className="ledger-card mb-4 flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
+          <section className="ledger-card mb-4 flex flex-col gap-3 p-5 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <p className="font-semibold">
                 تصدير{" "}
@@ -601,7 +604,7 @@ function ExportsPage() {
                     </Td>
                     <Td>
                       <p className="font-semibold">{inv.patientName}</p>
-                      <p className="line-clamp-1 text-xs text-muted-foreground">
+                      <p className="break-words text-xs text-muted-foreground">
                         {[
                           c.clinic && `عيادة ${c.clinic}`,
                           c.referredBy,
@@ -663,8 +666,9 @@ function ExportsPage() {
               // A batch can be larger than one answer allows: read it in slices.
               const out: PatientInvoice[] = [];
               for (let i = 0; i < e.invoiceIds.length; i += 5000) {
+                const ids = e.invoiceIds.slice(i, i + 5000);
                 out.push(
-                  ...(await getInvoicesByIds({ data: { ids: e.invoiceIds.slice(i, i + 5000) } })),
+                  ...(await getInvoicesByIds({ data: { ids } })),
                 );
               }
               return out;

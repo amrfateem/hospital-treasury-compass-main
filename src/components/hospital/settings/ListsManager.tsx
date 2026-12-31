@@ -157,7 +157,7 @@ function SimpleList({
 function ServicesLink() {
   const { lists } = useHospitalDB();
   return (
-    <section className="ledger-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+    <section className="ledger-card flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
       <div>
         <h3 className="text-base font-bold">خدمات الأقسام وأسعارها</h3>
         <p className="text-xs text-muted-foreground">

@@ -41,6 +41,15 @@ function invoiceWhere(f: Omit<InvoiceFilter, "page" | "perPage">) {
   return { sql: where.join(" AND "), args };
 }
 
+/** All receipts inside a date range from the SQL read model (used by paged/period screens). */
+export function rangeInvoices(from: string, to: string): PatientInvoice[] {
+  return all<{ data: string }>(
+    `SELECT data FROM patient_invoices WHERE date >= ? AND date <= ? ORDER BY date DESC, created_at DESC`,
+    from,
+    to,
+  ).map((r) => JSON.parse(r.data) as PatientInvoice);
+}
+
 export function pageInvoices(f: InvoiceFilter): InvoicePage {
   const { sql, args } = invoiceWhere(f);
   const perPage = Math.max(10, Math.min(200, f.perPage ?? PAGE_ROWS));

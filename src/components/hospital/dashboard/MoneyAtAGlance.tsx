@@ -39,7 +39,7 @@ export function MoneyAtAGlance({
   ];
 
   return (
-    <section className="mb-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <section className="mb-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
       {showTreasury && (
         <div className="ledger-card relative overflow-hidden p-5 lg:row-span-1">
           <span className="absolute inset-x-0 top-0 h-1 bg-primary" />

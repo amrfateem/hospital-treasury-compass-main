@@ -344,9 +344,6 @@ function withSaleMoves(db: HospitalDB, inv: PatientInvoice, ctx: OpCtx): Hospita
   return { ...db, stockMoves: moves };
 }
 
-const NO_SHIFT =
-  "افتح ورديتك أولًا من صفحة الورديات — كل فلوس بتستلمها بتتسجل على ورديتك في خزنة قسمك.";
-
 /**
  * Where money is taken or paid: desk staff always work on the one main treasury inside their own
  * open shift (so every pound is on their name); managers may also pick a bank account.
@@ -355,7 +352,6 @@ function deskBox(db: HospitalDB, boxId: string | undefined, ctx: OpCtx) {
   let box = boxId || MAIN_BOX_ID;
   if (isDeskRole(ctx.actor.role)) {
     box = boxForRole(ctx.actor.role);
-    if (!openShiftOf(db, ctx.actor.id)) fail(NO_SHIFT);
   }
   requireBox(db, box);
   return box;
@@ -482,7 +478,9 @@ export function viewFor(db: HospitalDB, actor: Actor): HospitalDB {
   if (isDeskRole(actor.role) || !CASH_SECTIONS.some(see)) {
     v.shifts = db.shifts.filter((s) => s.openedById === actor.id);
     const mine = new Set(v.shifts.map((s) => s.id));
-    v.transactions = db.transactions.filter((t) => !!t.shiftId && mine.has(t.shiftId));
+    v.transactions = db.transactions.filter((t) =>
+      t.shiftId ? mine.has(t.shiftId) : !!t.by && t.by === actor.name,
+    );
     v.transfers = [];
     // Only which days are closed (so entries on them are refused right away), never the totals.
     v.dailyClosings = db.dailyClosings.map((c) => ({
@@ -1015,7 +1013,6 @@ export const OPS = {
         remaining,
         ...input
       } = raw as PatientInvoice & { remaining?: number };
-      const reception = isDeskRole(ctx.actor.role);
       const existing = db.patientInvoices.find((x) => x.id === id) ?? null;
       if (existing?.admissionId)
         fail("هذه فاتورة خروج مريض مقيم — تُعدَّل من صفحة حساب المريض المقيم.");
@@ -1053,7 +1050,6 @@ export const OPS = {
       requireShareDoctors(db, { ...input, items });
       const normalized = { ...input, items: freezeDoctorRules(db, { ...input, items }) };
       const shift = existing ? existing.shiftId : openShiftOf(db, ctx.actor.id)?.id;
-      if (reception && !existing && !shift) fail(NO_SHIFT);
       const inv: PatientInvoice = existing
         ? {
             ...existing,
@@ -1086,7 +1082,7 @@ export const OPS = {
     },
   ),
 
-  /** Collects (part of) a patient's remainder at a desk; reception collects into its own drawer. */
+  /** Collects (part of) a patient's remainder; desk staff pick an active cash treasury on their shift. */
   collectPatientRemaining: op<{
     id: string;
     patientId: string;
@@ -1098,7 +1094,15 @@ export const OPS = {
     positive(a.amount);
     const acct = db.creditAccounts.find((x) => x.id === patientAccountId(a.patientId));
     if (!acct) fail("لا يوجد مبلغ متبقٍ على هذا المريض.");
-    const boxId = deskBox(db, a.boxId, ctx);
+    const requested = a.boxId ? db.cashboxes.find((b) => b.id === a.boxId && b.active) : undefined;
+    let boxId: string;
+    if (isDeskRole(ctx.actor.role)) {
+      // Desk staff may pick any active cash treasury.
+      boxId = requested && isCashBox(requested) ? requested.id : boxForRole(ctx.actor.role);
+      requireBox(db, boxId);
+    } else {
+      boxId = deskBox(db, a.boxId, ctx);
+    }
     const bal = accountSummary(db, acct!, a.date).balance;
     if (a.amount > bal + 0.001) fail(`المتبقي على المريض ${bal} ج.م فقط.`);
     const tx: Transaction = {
@@ -3417,7 +3421,6 @@ export const OPS = {
       positive(a.amount);
       const adm = openAdmissionOf(db, a.admissionId);
       const boxId = invoiceBox(db, adm.ward);
-      if (isDeskRole(ctx.actor.role) && !openShiftOf(db, ctx.actor.id)) fail(NO_SHIFT);
       const tx: Transaction = {
         id: a.id,
         date: a.date,
@@ -3522,7 +3525,6 @@ export const OPS = {
         fail("تاريخ الخروج قبل تاريخ الدخول.");
       if (db.patientInvoices.some((i) => i.id === a.invoiceId)) fail("الفاتورة موجودة بالفعل.");
       const boxId = invoiceBox(db, adm.ward);
-      if (isDeskRole(ctx.actor.role) && !openShiftOf(db, ctx.actor.id)) fail(NO_SHIFT);
       const base: PatientInvoice = {
         id: a.invoiceId,
         number: nextNumber(

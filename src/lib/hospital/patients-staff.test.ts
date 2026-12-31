@@ -4,6 +4,7 @@ import { pickChunks } from "./chunks.view";
 import { boxBalance } from "./finance";
 import { emptyDB, normalizeDB, type Actor, type HospitalDB } from "./model";
 import { OpError, patientAccountId, runOp, type OpCtx } from "./ops";
+import { invoiceRemainingMap } from "./credit";
 import { patientMoney } from "./patient-money";
 
 const owner: Actor = { id: "u-admin", name: "المدير", role: "admin" };
@@ -57,6 +58,7 @@ describe("remaining amount on a patient receipt", () => {
       ctx(owner, 2_000),
     );
     expect(patientMoney(db, [PID])[PID]!.remaining).toBe(100);
+    expect(invoiceRemainingMap(db).get("inv1")).toBe(100);
     expect(() =>
       runOp(
         db,
@@ -65,6 +67,21 @@ describe("remaining amount on a patient receipt", () => {
         ctx(owner, 3_000),
       ),
     ).toThrow(OpError);
+  });
+
+  it("desk collection goes into the chosen cash treasury on the collector's shift", () => {
+    let db = withReceipt(300);
+    db = runOp(db, "openShift", { id: "sh-desk", openingFloat: 0 }, ctx(desk));
+    db = runOp(
+      db,
+      "collectPatientRemaining",
+      { id: "c1", patientId: PID, date: "2026-11-15", amount: 100, method: "cash", boxId: "icu" },
+      ctx(desk, 2_000),
+    );
+    const tx = db.transactions.find((t) => t.id === "c1")!;
+    expect(tx.boxId).toBe("icu");
+    expect(tx.shiftId).toBe("sh-desk");
+    expect(invoiceRemainingMap(db).get("inv1")).toBe(200);
   });
 
   it("editing the receipt to remaining 0 clears what the patient owes", () => {

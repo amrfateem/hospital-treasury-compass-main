@@ -7,6 +7,8 @@ import {
   type PatientRefLite,
 } from "@/lib/medical/medical.functions";
 import { getPatientMoney } from "@/lib/medical/patient-money.functions";
+import type { PatientMoney } from "@/lib/hospital/patient-money";
+
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -66,6 +68,7 @@ type CatalogEntry = ServiceItem & {
   stockItemId?: string | undefined;
   balance?: number | undefined;
   unit?: string | undefined;
+  reorderLevel?: number | undefined;
 };
 const emptyItem = (): ItemDraft => ({ description: "", qty: "1", unitPrice: "" });
 const NONE = "__none__";
@@ -223,7 +226,8 @@ export function InvoiceDialog({
     if (q.length < 2) return setSuggestions([]);
     let live = true;
     const t = setTimeout(() => {
-      findPatientsForBilling({ data: { q } })
+      (findPatientsForBilling({ data: { q } })
+      )
         .then((r) => live && setSuggestions(r))
         .catch(() => live && setSuggestions([]));
     }, 250);
@@ -238,7 +242,8 @@ export function InvoiceDialog({
     setPrevRemaining(0);
     if (!open || !patient) return;
     let live = true;
-    getPatientMoney({ data: { ids: [patient.id] } })
+    (getPatientMoney({ data: { ids: [patient.id] } })
+    )
       .then((m) => {
         if (!live) return;
         const own = invoice?.credit?.accountId.startsWith("pt-") ? invoice.credit.amount : 0;
@@ -279,8 +284,8 @@ export function InvoiceDialog({
     );
     const kept = items.filter((i) => {
       const n = i.description.trim();
-      // Drugs sold from the pharmacy store don't belong to another department's receipt.
-      if (i.stockItemId && nextDept !== "pharmacy") return false;
+      // Store items belong to the pharmacy and operating-theatre receipts only.
+      if (i.stockItemId && !["pharmacy", "surgery"].includes(nextDept)) return false;
       return n && !(prevNames.has(n) && !nextNames.has(n));
     });
     const removed = items.filter((i) => i.description.trim()).length - kept.length;
@@ -350,26 +355,39 @@ export function InvoiceDialog({
   /* ---------- Price catalog: only the chosen department's services (and the chosen specialty clinic) ---------- */
   const clinicDept = (desk.clinic || desk.surgery) && clinicId !== NONE ? clinicId : null;
   const today = isoDate(new Date());
-  /** Pharmacy desk: the pharmacy's store items with their sale price and what is left in stock. */
-  const pharmacyItems = useMemo<CatalogEntry[]>(() => {
-    if (!desk.pharmacy) return [];
+  /** Pharmacy / operating theatre: store items with their price and what is left in stock. */
+  const stockCatalog = useMemo<CatalogEntry[]>(() => {
+    if (!desk.pharmacy && !desk.surgery) return [];
     return db.stockItems
-      .filter((i) => i.department === "pharmacy" && i.active)
+      .filter((i) => i.active && (desk.pharmacy ? i.department === "pharmacy" : true))
       .map((i) => {
         const mine =
           invoice?.items.filter((x) => x.stockItemId === i.id).reduce((s, x) => s + x.qty, 0) ?? 0;
+        const category =
+          lists.stockCategories.find((c) => c.id === i.category)?.name ?? "أصناف المخزن";
         return {
           id: i.id,
           name: i.name,
           price: i.salePrice ?? 0,
-          department: "pharmacy",
-          group: lists.stockCategories.find((c) => c.id === i.category)?.name ?? "أصناف الصيدلية",
+          department: i.department,
+          group: desk.surgery ? `من المخزن — ${category}` : category,
           stockItemId: i.id,
           unit: i.unit,
           balance: stockStatus(i, db.stockMoves, today).balance + mine,
+          reorderLevel: i.reorderLevel,
+          variablePrice:
+            desk.surgery && !(i.salePrice != null && i.salePrice > 0) ? true : undefined,
         };
       });
-  }, [desk.pharmacy, db.stockItems, db.stockMoves, lists.stockCategories, invoice, today]);
+  }, [
+    desk.pharmacy,
+    desk.surgery,
+    db.stockItems,
+    db.stockMoves,
+    lists.stockCategories,
+    invoice,
+    today,
+  ]);
   const { own: deskServices, shared: sharedServices } = useMemo(
     () =>
       servicesForDesk(lists.services, {
@@ -380,8 +398,13 @@ export function InvoiceDialog({
     [lists.services, department, clinicDept, desk.stay],
   );
   const sectionServices = useMemo<CatalogEntry[]>(
-    () => (desk.pharmacy ? [...pharmacyItems, ...deskServices] : deskServices),
-    [desk.pharmacy, pharmacyItems, deskServices],
+    () =>
+      desk.pharmacy
+        ? [...stockCatalog, ...deskServices]
+        : desk.surgery
+          ? [...deskServices, ...stockCatalog]
+          : deskServices,
+    [desk.pharmacy, desk.surgery, stockCatalog, deskServices],
   );
   const catalogFor = (it: ItemDraft) =>
     findDeskService(it.description, sectionServices, sharedServices) as CatalogEntry | undefined;
@@ -416,9 +439,19 @@ export function InvoiceDialog({
   }, [allGroups, sharedServices, catalogGroup, catalogQuery]);
 
   function addService(svc: CatalogEntry) {
-    if (svc.stockItemId && (svc.balance ?? 0) <= qtyOf(svc.name)) {
+    const chosen = qtyOf(svc.name);
+    if (svc.stockItemId && (svc.balance ?? 0) <= chosen) {
       toast.error(`لا يوجد رصيد كافٍ من «${svc.name}» في المخزن.`);
       return;
+    }
+    if (
+      svc.stockItemId &&
+      svc.reorderLevel != null &&
+      (svc.balance ?? 0) - (chosen + 1) <= svc.reorderLevel
+    ) {
+      toast.warning(
+        `تنبيه نقص: «${svc.name}» سيصل إلى ${int((svc.balance ?? 0) - (chosen + 1))} ${svc.unit ?? ""} — حد التنبيه ${int(svc.reorderLevel)}.`,
+      );
     }
     const at = items.findIndex((i) => i.description.trim() === svc.name);
     if (at >= 0) {
@@ -519,9 +552,13 @@ export function InvoiceDialog({
     if (!linked) {
       setSaving(true);
       try {
-        const p = await openPatientFromBilling({
-          data: { fullName: patientName.trim(), phone: patientPhone.trim() || null },
-        });
+        const p = await (openPatientFromBilling({
+              data: {
+                fullName: patientName.trim(),
+                phone: patientPhone.trim() || null,
+                department: department || null,
+              },
+            }));
         linked = { id: p.id, mrn: p.mrn };
         setPatient(linked);
       } catch {
@@ -589,7 +626,7 @@ export function InvoiceDialog({
         <div
           role="tablist"
           aria-label="قسم الإيصال"
-          className="grid grid-cols-4 gap-2 lg:grid-cols-8"
+          className="grid grid-cols-4 gap-4 lg:grid-cols-8"
         >
           {RECEIPT_DESKS.map((d) => {
             const Icon = DESK_ICONS[d.key];
@@ -625,7 +662,7 @@ export function InvoiceDialog({
 
         <form onSubmit={submit} className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
           <div className="grid content-start gap-4">
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-5 sm:grid-cols-2">
               <FieldRow label="اسم المريض" htmlFor="pi-name" className="relative">
                 <Input
                   id="pi-name"
@@ -666,9 +703,16 @@ export function InvoiceDialog({
                           className="patient-suggest-item"
                         >
                           <span className="font-semibold">{p.fullName}</span>
-                          <span className="num text-xs text-muted-foreground" dir="ltr">
-                            {p.mrn}
-                            {p.phone ? ` · ${p.phone}` : ""}
+                          <span className="flex flex-col items-end">
+                            <span className="num text-xs text-muted-foreground" dir="ltr">
+                              {p.mrn}
+                              {p.phone ? ` · ${p.phone}` : ""}
+                            </span>
+                            {p.department && (
+                              <span className="text-[10px] text-primary">
+                                {findDepartment(departments, p.department).name}
+                              </span>
+                            )}
                           </span>
                         </button>
                       ))}
@@ -865,7 +909,7 @@ export function InvoiceDialog({
             </div>
 
             {desk.stay && (
-              <fieldset className="grid gap-3 rounded-lg border bg-muted/40 p-3 sm:grid-cols-3">
+              <fieldset className="grid gap-4 rounded-lg border bg-muted/40 p-3 sm:grid-cols-3">
                 <legend className="px-1 text-sm font-semibold">الإقامة بالعناية</legend>
                 <FieldRow label="تاريخ الدخول" htmlFor="st-in">
                   <Input
@@ -928,7 +972,7 @@ export function InvoiceDialog({
                 {items.map((it, idx) => (
                   <div
                     key={idx}
-                    className="grid grid-cols-[4rem_1fr_auto] items-center gap-2 border-b pb-2 last:border-0 sm:grid-cols-[1fr_4.5rem_6.5rem_auto] sm:border-0 sm:pb-0"
+                    className="grid grid-cols-[4rem_1fr_auto] items-center gap-4 border-b pb-2 last:border-0 sm:grid-cols-[1fr_4.5rem_6.5rem_auto] sm:border-0 sm:pb-0"
                   >
                     <Input
                       aria-label="بيان الخدمة"
@@ -1062,7 +1106,7 @@ export function InvoiceDialog({
               )}
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-5 sm:grid-cols-2">
               {lists.payers.length > 0 && (
                 <>
                   <FieldRow label="جهة التعاقد / التأمين">
@@ -1125,7 +1169,7 @@ export function InvoiceDialog({
                     </Select>
                   </FieldRow>
                   {creditId !== NONE && (
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-3 gap-4">
                       <FieldRow label="المبلغ الآجل" htmlFor="pi-cr">
                         <Input
                           id="pi-cr"
@@ -1177,7 +1221,7 @@ export function InvoiceDialog({
                 />
               </FieldRow>
               {creditId === NONE && (
-                <div className="grid gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3 sm:col-span-2 sm:grid-cols-3">
+                <div className="grid gap-4 rounded-lg border border-primary/30 bg-primary/5 p-3 sm:col-span-2 sm:grid-cols-3">
                   <div className="text-sm">
                     <p className="text-xs text-muted-foreground">المطلوب من المريض</p>
                     <p className="num text-lg font-bold">{egp(dueFromPatient)}</p>
@@ -1353,16 +1397,23 @@ export function InvoiceDialog({
                             aria-label={`إضافة ${s.name} — ${money(s.price)} ج.م`}
                             className="flex min-w-0 flex-1 items-center justify-between gap-2 px-2.5 py-1.5 text-right"
                           >
-                            <span className="truncate">{s.name}</span>
+                            <span className="break-words">{s.name}</span>
                             <span className="num shrink-0 text-xs text-muted-foreground">
                               {s.stockItemId && (
                                 <span
                                   className={cn(
                                     "ml-1.5",
-                                    (s.balance ?? 0) > 0 ? "" : "text-destructive",
+                                    (s.balance ?? 0) <= 0
+                                      ? "text-destructive"
+                                      : s.reorderLevel != null && (s.balance ?? 0) <= s.reorderLevel
+                                        ? "font-semibold text-copper"
+                                        : "",
                                   )}
                                 >
                                   متاح {int(s.balance ?? 0)} {s.unit}
+                                  {s.reorderLevel != null && (s.balance ?? 0) <= s.reorderLevel
+                                    ? " • نواقص"
+                                    : ""}
                                 </span>
                               )}
                               {s.price ? money(s.price) : "بدون سعر بيع"}

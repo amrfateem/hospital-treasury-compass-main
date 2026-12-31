@@ -62,6 +62,7 @@ import {
   getDoctorDues,
   getDoctorStatement,
 } from "@/lib/hospital/doctors.functions";
+
 import {
   Select,
   SelectContent,
@@ -125,7 +126,8 @@ function DoctorsPage() {
   const { version } = useHospitalSession();
   const { data } = useQuery({
     queryKey: ["doctor-dues", version, period, query, logQuery],
-    queryFn: () => getDoctorDues({ data: { period, query, logQuery } }),
+    queryFn: () =>
+      getDoctorDues({ data: { period, query, logQuery } }),
   });
   const rows = (data?.rows ?? []).flatMap((r) => {
     const doctor = db.doctors.find((d) => d.id === r.id);
@@ -148,7 +150,7 @@ function DoctorsPage() {
         actions={
           <>
             {canAdd && (
-              <Button onClick={() => setEditing("new")}>
+              <Button variant="outline" onClick={() => setEditing("new")}>
                 <UserPlus /> طبيب جديد
               </Button>
             )}
@@ -165,7 +167,7 @@ function DoctorsPage() {
         }
       />
 
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-4">
         <StatCard
           label="أطباء نشطون"
           value={int(db.doctors.filter((d) => d.active).length)}
@@ -526,7 +528,8 @@ function DailyShares() {
   const [paying, setPaying] = useState<{ doctor: Doctor; due: number } | null>(null);
   const { data: dayRows = [] } = useQuery({
     queryKey: ["doctor-day", version, day],
-    queryFn: () => getDoctorDay({ data: { day } }),
+    queryFn: () =>
+      getDoctorDay({ data: { day } }),
   });
   const rows = dayRows.flatMap((r) => {
     const doctor = db.doctors.find((d) => d.id === r.id);
@@ -721,7 +724,7 @@ function WhereMoneyShows() {
   return (
     <details className="mb-6 rounded-xl border bg-card p-4 text-sm">
       <summary className="cursor-pointer font-semibold">فلوس الأطباء بتظهر فين؟</summary>
-      <ol className="mt-3 grid gap-3 md:grid-cols-4">
+      <ol className="mt-3 grid gap-4 md:grid-cols-4">
         {steps.map(([t, d]) => (
           <li key={t} className="rounded-lg bg-muted/50 p-3">
             <p className="font-semibold text-primary">{t}</p>
@@ -797,7 +800,7 @@ function DoctorDialog({ value, onClose }: { value: Doctor | "new" | null; onClos
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             <FieldRow label="اسم الطبيب" htmlFor="dr-name">
               <Input
                 id="dr-name"
@@ -813,7 +816,7 @@ function DoctorDialog({ value, onClose }: { value: Doctor | "new" | null; onClos
               />
             </FieldRow>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             <FieldRow label="القسم / العيادة">
               <DeptSelect value={d.department} onChange={(v) => setD({ ...d, department: v })} />
             </FieldRow>
@@ -826,7 +829,7 @@ function DoctorDialog({ value, onClose }: { value: Doctor | "new" | null; onClos
               />
             </FieldRow>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             <FieldRow label="الراتب الشهري الثابت (ج.م)" htmlFor="dr-sal">
               <Input
                 id="dr-sal"
@@ -883,7 +886,7 @@ function DoctorDialog({ value, onClose }: { value: Doctor | "new" | null; onClos
             </FieldRow>
           </div>
 
-          <fieldset className="grid gap-2 rounded-lg border p-3">
+          <fieldset className="grid gap-4 rounded-lg border p-3">
             <legend className="px-1 text-sm font-semibold">
               سعر خاص للطبيب على تدخلات معينة (اختياري)
             </legend>
@@ -892,7 +895,7 @@ function DoctorDialog({ value, onClose }: { value: Doctor | "new" | null; onClos
               الخدمات تاخد حقها المكتوب في «خدمات الأقسام».
             </p>
             {shares.map((sh, i) => (
-              <div key={i} className="grid gap-2 sm:grid-cols-[1fr_11rem_7rem_auto]">
+              <div key={i} className="grid gap-4 sm:grid-cols-[1fr_11rem_7rem_auto]">
                 <Select
                   value={sh.serviceId || "__pick__"}
                   onValueChange={(v) =>
@@ -1000,7 +1003,8 @@ function PayDialog({
   const { version } = useHospitalSession();
   const { data: money } = useQuery({
     queryKey: ["doctor-account", version, doctor?.id, period],
-    queryFn: () => getDoctorAccount({ data: { id: doctor!.id, period } }),
+    queryFn: () =>
+      getDoctorAccount({ data: { id: doctor!.id, period } }),
     enabled: !!doctor,
   });
   const account = money?.account ?? null;
@@ -1071,7 +1075,7 @@ function PayDialog({
               </SelectContent>
             </Select>
           </FieldRow>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             <FieldRow label="التاريخ" htmlFor="dp-date">
               <Input
                 id="dp-date"
@@ -1130,7 +1134,8 @@ function StatementDialog({
   const { version } = useHospitalSession();
   const { data: statement } = useQuery({
     queryKey: ["doctor-statement", version, doctor?.id, period],
-    queryFn: () => getDoctorStatement({ data: { id: doctor!.id, period } }),
+    queryFn: () =>
+      getDoctorStatement({ data: { id: doctor!.id, period } }),
     enabled: !!doctor,
   });
   const rows = statement?.rows ?? [];
@@ -1271,7 +1276,7 @@ function StatementDialog({
               لوحدها
             </DialogDescription>
           </DialogHeader>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-4">
             {summary.slice(-4).map(([label, v]) => (
               <StatCard key={label} label={label} value={money(v)} icon={Banknote} hint="ج.م" />
             ))}
@@ -1286,6 +1291,13 @@ function StatementDialog({
               }
             >
               <FileDown /> تصدير PDF
+            </Button>
+            <Button
+              variant="outline"
+              disabled={pdf.busy || !doctor}
+              onClick={() => void pdf.print()}
+            >
+              <ListChecks /> طباعة كشف الحساب
             </Button>
             <Button variant="ghost" onClick={onClose}>
               إغلاق

@@ -48,7 +48,7 @@ export function DepartmentsManager() {
 
   return (
     <div className="space-y-4">
-      <div className="ledger-card flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between">
+      <div className="ledger-card flex flex-col gap-3 p-5 md:flex-row md:items-center md:justify-between">
         <div>
           <h2 className="text-xl font-bold">أقسام المستشفى (الهيكل الوظيفي)</h2>
           <p className="text-sm text-muted-foreground">
@@ -83,7 +83,7 @@ export function DepartmentsManager() {
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-6 lg:grid-cols-2">
         {DEPT_GROUPS.map((g) => {
           const list = db.departments.filter(
             (d) => d.group === g.id && matches(query, d.name, d.code),
@@ -111,7 +111,7 @@ export function DepartmentsManager() {
                         className={cn("size-3 shrink-0 rounded-full", deptColor(d.color).dot)}
                       />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold">{d.name}</p>
+                        <p className="break-words text-sm font-semibold">{d.name}</p>
                         <p className="text-[11px] text-muted-foreground">
                           <span className="font-mono" dir="ltr">
                             {d.code}

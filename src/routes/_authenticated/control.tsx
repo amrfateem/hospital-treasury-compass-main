@@ -122,7 +122,7 @@ function ControlPage() {
         <h2 className="flex items-center gap-2 font-display text-lg font-bold">
           <ShieldCheck className="size-5 text-primary" /> الحماية الشغالة على السيستم
         </h2>
-        <ul className="mt-3 grid gap-2 text-sm md:grid-cols-2">
+        <ul className="mt-3 grid gap-4 text-sm md:grid-cols-2">
           {RULES.map((r) => (
             <li key={r} className="flex gap-2 leading-relaxed">
               <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-income" />
@@ -180,7 +180,7 @@ function ControlPage() {
                     {ALERT_LABELS[a.kind]}
                   </span>
                 </Td>
-                <Td className="text-xs whitespace-nowrap">{dateLabel(a.date)}</Td>
+                <Td className="text-xs">{dateLabel(a.date)}</Td>
                 <Td className="font-semibold">{a.person}</Td>
                 <Td>
                   <p className="font-medium">{a.title}</p>
@@ -243,7 +243,7 @@ function ControlPage() {
         </TableCard>
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-2">
+      <section className="grid gap-6 lg:grid-cols-2">
         <TrailCard title="الفلوس دخلت منين" rows={trail.inBy} total={trail.totalIn} tone="income" />
         <TrailCard
           title="الفلوس راحت فين"

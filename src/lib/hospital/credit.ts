@@ -114,6 +114,103 @@ export const collectionsOf = (db: Pick<DB, "transactions">, accountId: string) =
     .filter((t) => t.source === "collection" && t.ref === accountId)
     .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
 
+/**
+ * Groups every account's debts and collections in one pass so batch screens do not scan the
+ * whole ledger once per account.
+ */
+function debtsByAccount(db: DB) {
+  const accounts = new Map(db.creditAccounts.map((a) => [a.id, a]));
+  const terms = (id: string) => Math.max(0, accounts.get(id)?.termsDays ?? 0);
+  const sched = (amount: number, date: string, list: Installment[] | undefined, t: number) =>
+    list?.length ? list : [{ due: addDays(date, t), amount }];
+  const debts = new Map<string, CreditDebt[]>();
+  const add = (accountId: string, debt: CreditDebt) => {
+    const list = debts.get(accountId);
+    if (list) list.push(debt);
+    else debts.set(accountId, [debt]);
+  };
+  for (const inv of db.patientInvoices) {
+    const accountId = inv.credit?.accountId;
+    if (!accountId) continue;
+    const amount = invoiceAmounts(inv).credit;
+    if (amount <= 0) continue;
+    add(accountId, {
+      id: `inv-${inv.id}`,
+      date: inv.date,
+      number: inv.number,
+      description: `إيصال ${inv.patientName}`,
+      amount,
+      department: inv.department,
+      source: "invoice",
+      refId: inv.id,
+      schedule: sched(amount, inv.date, inv.credit!.installments, terms(accountId)),
+    });
+  }
+  for (const c of db.creditCharges) {
+    add(c.accountId, {
+      id: `chg-${c.id}`,
+      date: c.date,
+      number: c.number,
+      description: c.description,
+      amount: round2(c.amount),
+      department: c.department,
+      source: "charge",
+      refId: c.id,
+      schedule: sched(round2(c.amount), c.date, c.installments, terms(c.accountId)),
+    });
+  }
+  const collections = new Map<string, number>();
+  for (const t of db.transactions) {
+    if (t.source !== "collection" || !t.ref) continue;
+    collections.set(t.ref, round2((collections.get(t.ref) ?? 0) + t.amount));
+  }
+  return { debts, collections };
+}
+
+/**
+ * What is still owed on each credit invoice after collections (oldest debt first), keyed by
+ * invoice id. Accounts missing from creditAccounts (older data) are still evaluated.
+ */
+export function invoiceRemainingMap(db: DB): Map<string, number> {
+  const { debts, collections } = debtsByAccount(db);
+  const out = new Map<string, number>();
+  for (const [accountId, list] of debts) {
+    const rows = dueRowsFrom(list, collections.get(accountId) ?? 0, "9999-12-31");
+    for (const row of rows) {
+      if (!row.debtId.startsWith("inv-")) continue;
+      const id = row.debtId.slice(4);
+      out.set(id, round2((out.get(id) ?? 0) + row.remaining));
+    }
+  }
+  return out;
+}
+
+function dueRowsFrom(debts: CreditDebt[], collected: number, today: string): DueRow[] {
+  const rows: DueRow[] = debts
+    .flatMap((d) =>
+      d.schedule.map((s) => ({
+        debtId: d.id,
+        number: d.number,
+        description: d.description,
+        due: s.due,
+        amount: round2(s.amount),
+        paid: 0,
+        remaining: round2(s.amount),
+        lateDays: 0,
+      })),
+    )
+    .sort((a, b) => a.due.localeCompare(b.due) || a.number.localeCompare(b.number));
+  let pool = round2(collected);
+  for (const r of rows) {
+    const take = round2(Math.min(pool, r.amount));
+    r.paid = take;
+    r.remaining = round2(r.amount - take);
+    pool = round2(pool - take);
+    r.lateDays = r.remaining > 0 && r.due < today ? daysBetween(r.due, today) : 0;
+  }
+  return rows;
+}
+
 export interface DueRow {
   debtId: string;
   number: string;
@@ -136,29 +233,11 @@ export function dueSchedule(
   account: Pick<CreditAccount, "id" | "termsDays">,
   today: string,
 ): DueRow[] {
-  const rows: DueRow[] = accountDebts(db, account)
-    .flatMap((d) =>
-      d.schedule.map((s) => ({
-        debtId: d.id,
-        number: d.number,
-        description: d.description,
-        due: s.due,
-        amount: round2(s.amount),
-        paid: 0,
-        remaining: round2(s.amount),
-        lateDays: 0,
-      })),
-    )
-    .sort((a, b) => a.due.localeCompare(b.due) || a.number.localeCompare(b.number));
-  let pool = round2(collectionsOf(db, account.id).reduce((s, t) => s + t.amount, 0));
-  for (const r of rows) {
-    const take = round2(Math.min(pool, r.amount));
-    r.paid = take;
-    r.remaining = round2(r.amount - take);
-    pool = round2(pool - take);
-    r.lateDays = r.remaining > 0 && r.due < today ? daysBetween(r.due, today) : 0;
-  }
-  return rows;
+  return dueRowsFrom(
+    accountDebts(db, account),
+    collectionsOf(db, account.id).reduce((s, t) => s + t.amount, 0),
+    today,
+  );
 }
 
 export interface AccountSummary {
@@ -172,11 +251,15 @@ export interface AccountSummary {
   maxLate: number;
 }
 
-export function accountSummary(db: DB, account: CreditAccount, today: string): AccountSummary {
-  const debts = accountDebts(db, account);
+function summaryFromDebts(
+  debts: CreditDebt[],
+  collected: number,
+  account: CreditAccount,
+  today: string,
+): AccountSummary {
   const charged = round2(debts.reduce((s, d) => s + d.amount, 0));
-  const collected = round2(collectionsOf(db, account.id).reduce((s, t) => s + t.amount, 0));
-  const rows = dueSchedule(db, account, today);
+  const totalCollected = round2(collected);
+  const rows = dueRowsFrom(debts, totalCollected, today);
   const aging = { current: 0, d30: 0, d60: 0, d90: 0, over90: 0 };
   let maxLate = 0;
   for (const r of rows) {
@@ -198,13 +281,39 @@ export function accountSummary(db: DB, account: CreditAccount, today: string): A
   return {
     account,
     charged,
-    collected,
-    balance: round2(charged - collected),
+    collected: totalCollected,
+    balance: round2(charged - totalCollected),
     overdue: round2(aging.d30 + aging.d60 + aging.d90 + aging.over90),
     nextDue: next ? { due: next.due, remaining: next.remaining } : null,
     aging,
     maxLate,
   };
+}
+
+export function accountSummary(db: DB, account: CreditAccount, today: string): AccountSummary {
+  return summaryFromDebts(
+    accountDebts(db, account),
+    collectionsOf(db, account.id).reduce((s, t) => s + t.amount, 0),
+    account,
+    today,
+  );
+}
+
+/** Summaries for every account in one grouped pass. */
+export function accountsSummary(
+  db: DB,
+  accounts: CreditAccount[],
+  today: string,
+): AccountSummary[] {
+  const index = debtsByAccount(db);
+  return accounts.map((account) =>
+    summaryFromDebts(
+      index.debts.get(account.id) ?? [],
+      index.collections.get(account.id) ?? 0,
+      account,
+      today,
+    ),
+  );
 }
 
 export interface StatementRow {

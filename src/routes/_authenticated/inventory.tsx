@@ -136,8 +136,8 @@ function InventoryPage() {
         }
       />
 
-      <div className="ledger-card mb-6 flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between">
-        <div className="flex items-center gap-2">
+      <div className="ledger-card mb-6 flex flex-col gap-4 p-5 md:flex-row md:flex-wrap md:items-center md:justify-between">
+        <div className="flex flex-wrap items-center gap-2">
           <Label htmlFor="asof" className="whitespace-nowrap text-sm">
             تاريخ الجرد
           </Label>
@@ -149,7 +149,7 @@ function InventoryPage() {
             className="w-44"
           />
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row">
+        <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row md:justify-end">
           <DeptSelect value={dept} onChange={setDept} allowAll className="sm:w-60" />
           <SearchBox
             value={query}
@@ -160,7 +160,7 @@ function InventoryPage() {
         </div>
       </div>
 
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,12.5rem),1fr))] gap-4">
         <StatCard
           label="عدد الأصول"
           value={int(rows.reduce((s, r) => s + r.a.quantity, 0))}
@@ -463,7 +463,7 @@ function AssetDialog({
           </DialogTitle>
           <DialogDescription>يُحسب الإهلاك بطريقة القسط الثابت من تاريخ الشراء.</DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+        <form onSubmit={submit} className="grid gap-5 sm:grid-cols-2">
           <FieldRow label="اسم الأصل" htmlFor="as-name" className="sm:col-span-2">
             <Input id="as-name" value={f.name} onChange={text("name")} />
           </FieldRow>

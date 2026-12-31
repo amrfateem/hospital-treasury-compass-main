@@ -45,14 +45,14 @@ import {
 import { InvoiceDialog } from "@/components/hospital/billing/InvoiceDialog";
 import { ReceiptPrinterMenu } from "@/components/hospital/billing/ReceiptPrinterMenu";
 import { ReceiptDocument } from "@/components/hospital/billing/ReceiptDocument";
-import { DESK_ICONS } from "@/components/hospital/billing/desks";
 import { RefundDialog } from "@/components/hospital/refunds/RefundDialog";
-import { deskOf, RECEIPT_DESKS, type ReceiptDeskKey } from "@/lib/hospital/catalog";
+import { RECEIPT_DESKS, type ReceiptDeskKey } from "@/lib/hospital/catalog";
 import { dateLabel, int, isoDate, money, periodOf } from "@/lib/hospital/format";
 import { invoiceAmounts } from "@/lib/hospital/finance";
 import { patientMoney } from "@/lib/hospital/patient-money";
 import { exportedIds } from "@/lib/hospital/invoice-export";
 import { getReceipts } from "@/lib/hospital/receipts.functions";
+
 import { layoutOf, useReceiptPrinter } from "@/lib/hospital/receipt-printer";
 import { isNativePrint, printReceiptNative } from "@/lib/hospital/native-print";
 import { printableWidth, printHtml, thermalReceiptHtml } from "@/lib/hospital/thermal-receipt";
@@ -71,6 +71,18 @@ import {
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/billing")({
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { new?: ReceiptDeskKey; view?: "today" | "month" | "rest" } => {
+    const newDesk = RECEIPT_DESKS.some((d) => d.key === s["new"])
+      ? (s["new"] as ReceiptDeskKey)
+      : undefined;
+    const view =
+      s["view"] === "today" || s["view"] === "month" || s["view"] === "rest"
+        ? s["view"]
+        : undefined;
+    return { ...(newDesk ? { new: newDesk } : {}), ...(view ? { view } : {}) };
+  },
   head: () => ({
     meta: [
       { title: "إيصالات المرضى بالأقسام | مستشفى الرحمة التخصصي" },
@@ -94,6 +106,8 @@ export const Route = createFileRoute("/_authenticated/billing")({
 function BillingPage() {
   const db = useHospitalDB();
   const { me } = useHospitalSession();
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
   const canEdit = useCan("billing");
   const canServices = useCan("settings");
   const [printer, setPrinter] = useReceiptPrinter();
@@ -110,6 +124,21 @@ function BillingPage() {
   const [refundOf, setRefundOf] = useState<PatientInvoice | null>(null);
   const canAdd = useCan("billing", "add");
   const pdf = usePdfExport();
+
+  // Dashboard shortcuts: open a new receipt for a desk, or switch to today's / this month's list.
+  useEffect(() => {
+    if (!search.new && !search.view) return;
+    if (search.view) {
+      setPeriod(periodOf(new Date()));
+      setShow(search.view === "today" ? "today" : search.view === "rest" ? "rest" : "all");
+    }
+    if (search.new && canAdd) {
+      setEditing(null);
+      setNewDesk(search.new);
+      setOpen(true);
+    }
+    void navigate({ search: {}, replace: true });
+  }, [search.new, search.view, canAdd, navigate]);
 
   useEffect(() => {
     if (!job) return;
@@ -132,11 +161,11 @@ function BillingPage() {
   useEffect(() => setPageIndex(0), [period, desk, query, show]);
   const { data } = useQuery({
     queryKey: ["receipts", version, period, desk, show, query, pageIndex],
-    queryFn: () => getReceipts({ data: { period, desk, show, query, page: pageIndex } }),
+    queryFn: () =>
+      getReceipts({ data: { period, desk, show, query, page: pageIndex } }),
   });
   const days = data?.days ?? [];
   const count = data?.total ?? 0;
-  const owedNow = data?.owedNow ?? {};
   const deskStats = data?.deskStats ?? {};
   const total = data?.totals.total ?? 0;
   const collected = data?.totals.collected ?? 0;
@@ -248,96 +277,66 @@ function BillingPage() {
       <PageHeader
         eyebrow="إيرادات الأقسام"
         title="إيصالات المرضى"
-        description="اختر القسم لعمل الإيصال: العيادات، الطوارئ، المعمل، الأشعة، العمليات، العناية أو الصيدلية — كل قسم بقائمة أسعاره، ويُسجَّل الإيصال تلقائيًا في الخزينة."
+        description="اضغط «إيصال جديد» ثم اختر القسم والخدمة. الإيصال يُسجَّل تلقائيًا في الخزينة، وتقدر تراجع شغل اليوم أو الشهر من نفس الصفحة."
         actions={
-          <div className="flex flex-wrap gap-2">
-            <ReceiptPrinterMenu prefs={printer} onChange={setPrinter} onTest={testPrint} />
-            {canServices && (
-              <Button variant="outline" asChild>
-                <Link to="/services">
-                  <ListChecks /> الخدمات والأسعار
-                </Link>
-              </Button>
-            )}
-            <Button variant="outline" asChild>
-              <Link to="/admissions">
-                <BedDouble /> المرضى المقيمون
-              </Link>
-            </Button>
-            <Button variant="outline" asChild>
-              <Link to="/refunds">
-                <Undo2 /> المرتجعات
-              </Link>
-            </Button>
-            <Button variant="outline" asChild>
-              <Link to="/invoice-exports">
-                <FileOutput /> إدارة تصدير الفواتير
-              </Link>
-            </Button>
+          <div className="flex flex-wrap items-center gap-2">
             {canEdit && (
-              <Button onClick={() => openNew(desk === "all" ? "clinics" : desk)}>
-                <Plus /> إيصال جديد
+              <Button
+                size="lg"
+                className="h-11 rounded-xl px-5 text-base shadow-md"
+                onClick={() => openNew(desk === "all" ? "clinics" : desk)}
+              >
+                <Plus className="size-5" /> إيصال جديد
               </Button>
             )}
+            <ReceiptPrinterMenu prefs={printer} onChange={setPrinter} onTest={testPrint} />
+            <DropdownMenu dir="rtl">
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="gap-1.5">
+                  <MoreHorizontal /> المزيد
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {canServices && (
+                  <DropdownMenuItem asChild>
+                    <Link to="/services">
+                      <ListChecks /> الخدمات والأسعار
+                    </Link>
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem asChild>
+                  <Link to="/admissions">
+                    <BedDouble /> المرضى المقيمون
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/refunds">
+                    <Undo2 /> المرتجعات
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/invoice-exports">
+                    <FileOutput /> إدارة تصدير الفواتير
+                  </Link>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         }
       />
 
-      {/* One card per receipt desk */}
-      <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4 2xl:grid-cols-8">
-        {RECEIPT_DESKS.map((d) => {
-          const Icon = DESK_ICONS[d.key];
-          const s = deskStats[d.key];
-          const active = desk === d.key;
-          return (
-            <div
-              key={d.key}
-              className={cn(
-                "ledger-card flex flex-col gap-2 p-3 transition-colors",
-                active && "ring-2 ring-primary",
-              )}
-            >
-              <button
-                type="button"
-                onClick={() => setDesk(active ? "all" : d.key)}
-                className="flex items-center gap-2 text-right"
-                aria-pressed={active}
-                aria-label={`عرض إيصالات ${d.label}`}
-              >
-                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-                  <Icon className="size-5" />
-                </span>
-                <span className="min-w-0">
-                  <span className="block truncate font-bold">{d.label}</span>
-                  <span className="block text-[11px] text-muted-foreground">
-                    {int(s?.count ?? 0)} إيصال — <span className="num">{money(s?.total ?? 0)}</span>
-                  </span>
-                </span>
-              </button>
-              {canEdit && (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  className="h-8"
-                  onClick={() => openNew(d.key)}
-                >
-                  <Plus /> إيصال جديد
-                </Button>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="ledger-card mb-6 flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
-          <MonthYearPicker period={period} onChange={setPeriod} allowAll />
-          <div className="flex flex-wrap gap-1" role="tablist" aria-label="عرض الإيصالات">
+      <div className="ledger-card mb-6 flex flex-col gap-4 p-5">
+        <div className="flex flex-wrap items-center gap-3">
+          <div
+            className="flex flex-wrap gap-1 rounded-xl bg-muted p-1.5"
+            role="tablist"
+            aria-label="فترة الإيصالات"
+          >
             {(
               [
-                ["all", "الكل"],
                 ["today", "إيصالات اليوم"],
-                ["rest", "عليها متبقٍ"],
+                ["all", "الشهر"],
+                ["rest", "عليها متبقي"],
               ] as const
             ).map(([k, label]) => (
               <button
@@ -345,28 +344,61 @@ function BillingPage() {
                 type="button"
                 role="tab"
                 aria-selected={show === k}
-                onClick={() => setShow(k)}
-                className={cn("chip-filter", show === k && "chip-filter-active")}
+                onClick={() => {
+                  if (k === "today") setPeriod(periodOf(new Date()));
+                  setShow(k);
+                }}
+                className={cn(
+                  "rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors",
+                  show === k
+                    ? "bg-card text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
               >
                 {label}
               </button>
             ))}
           </div>
-          {desk !== "all" && (
-            <Button variant="ghost" size="sm" onClick={() => setDesk("all")}>
-              كل الأقسام
-            </Button>
-          )}
+          <MonthYearPicker
+            period={period}
+            onChange={(p) => {
+              setPeriod(p);
+              if (show === "today") setShow("all");
+            }}
+            allowAll
+          />
+          <SearchBox
+            value={query}
+            onChange={setQuery}
+            placeholder="اسم المريض، رقم الملف أو رقم الإيصال"
+            className="w-full md:ms-auto md:w-80"
+          />
         </div>
-        <SearchBox
-          value={query}
-          onChange={setQuery}
-          placeholder="اسم المريض، رقم الملف أو رقم الإيصال"
-          className="sm:w-80"
-        />
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-xs font-semibold text-muted-foreground">القسم:</span>
+          <button
+            type="button"
+            onClick={() => setDesk("all")}
+            className={cn("chip-filter", desk === "all" && "chip-filter-active")}
+          >
+            كل الأقسام
+          </button>
+          {RECEIPT_DESKS.map((d) => (
+            <button
+              key={d.key}
+              type="button"
+              onClick={() => setDesk(desk === d.key ? "all" : d.key)}
+              aria-pressed={desk === d.key}
+              className={cn("chip-filter", desk === d.key && "chip-filter-active")}
+            >
+              {d.label}
+              <span className="num opacity-70">{int(deskStats[d.key]?.count ?? 0)}</span>
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,12.5rem),1fr))] gap-4">
         <StatCard label="عدد الإيصالات" value={int(count)} icon={FileText} />
         <StatCard
           label="صافي الإيرادات"
@@ -411,11 +443,10 @@ function BillingPage() {
               count={day.items.length}
               total={day.total}
             >
-              {day.items.map(({ inv, a, c, rest }) => {
+              {day.items.map(({ inv, a, c, rest, remaining }) => {
                 const fromStay = !!inv.admissionId;
                 const locked = fromStay || (asks && !canReceptionEdit(inv));
-                const settled =
-                  rest > 0 && inv.patientId && owedNow[inv.patientId]?.remaining === 0;
+                const partial = remaining > 0.001 && remaining < rest - 0.005;
                 return (
                   <tr key={inv.id} className="border-b last:border-0 hover:bg-muted/50">
                     <Td className="font-mono text-xs">
@@ -460,7 +491,7 @@ function BillingPage() {
                           </span>
                         )}
                       </p>
-                      <p className="line-clamp-1 text-xs text-muted-foreground">
+                      <p className="break-words text-xs text-muted-foreground">
                         {[
                           ...(a.days ? [`إقامة ${int(a.days)} يوم`] : []),
                           ...inv.items.map((i) => i.description),
@@ -493,10 +524,14 @@ function BillingPage() {
                     </Td>
                     <Td num>
                       {rest > 0 ? (
-                        <span className={cn("rest-chip", settled && "rest-chip-done")}>
-                          {money(rest)}
-                          {settled ? " — سُدِّد" : ""}
-                        </span>
+                        remaining > 0.001 ? (
+                          <span className="rest-chip">
+                            {money(remaining)}
+                            {partial ? ` من ${money(rest)}` : ""}
+                          </span>
+                        ) : (
+                          <span className="rest-chip rest-chip-done">سُدِّد</span>
+                        )
                       ) : a.credit > 0 ? (
                         <span className="text-[11px] text-muted-foreground">
                           آجل {money(a.credit)}

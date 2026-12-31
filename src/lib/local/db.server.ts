@@ -109,6 +109,7 @@ CREATE TABLE IF NOT EXISTS patients (
   id TEXT PRIMARY KEY,
   mrn TEXT NOT NULL UNIQUE,
   full_name TEXT NOT NULL,
+  department TEXT,
   national_id TEXT,
   birth_date TEXT,
   gender TEXT CHECK (gender IN ('male','female')),
@@ -253,6 +254,7 @@ export function db(): DatabaseSync {
     console.warn("[alrahma] could not enforce a single admin role:", e);
   }
   addMissingColumns(d, "patient_invoices", { patient_mrn: "TEXT", patient_phone: "TEXT" });
+  addMissingColumns(d, "patients", { department: "TEXT" });
   database = d;
   return d;
 }

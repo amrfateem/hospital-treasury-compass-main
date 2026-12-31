@@ -156,7 +156,7 @@ function ServicesPage() {
       )}
     >
       {dot && <span className={cn("size-2.5 shrink-0 rounded-full", dot)} />}
-      <span className="min-w-0 flex-1 truncate">{label}</span>
+      <span className="min-w-0 flex-1 break-words">{label}</span>
       <span className={cn("num text-xs", scope === key ? "opacity-90" : "text-muted-foreground")}>
         {int(key === "all" ? services.length : (counts.get(key) ?? 0))}
       </span>
@@ -199,7 +199,7 @@ function ServicesPage() {
         </aside>
 
         <section className="min-w-0">
-          <div className="mb-4 grid grid-cols-3 gap-3">
+          <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-4">
             <StatCard label="عدد الخدمات" value={int(shown.length)} icon={ListChecks} />
             <StatCard
               label="المجموعات"
@@ -209,7 +209,7 @@ function ServicesPage() {
             <StatCard label="متوسط السعر" value={money(avg)} icon={Tag} hint="بالجنيه المصري" />
           </div>
 
-          <div className="ledger-card mb-4 flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="ledger-card mb-4 flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h2 className="text-xl font-bold">{scopeName}</h2>
               {scope === "shared" ? (
@@ -263,7 +263,7 @@ function ServicesPage() {
                   {items.map((s) => (
                     <li
                       key={s.id}
-                      className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2"
+                      className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3"
                     >
                       <div className="min-w-0 flex-1">
                         <p className="font-semibold">{s.name}</p>

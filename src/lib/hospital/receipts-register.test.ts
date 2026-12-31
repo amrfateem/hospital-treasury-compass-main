@@ -76,4 +76,60 @@ describe("receipts register", () => {
     );
     expect(search.days.flatMap((d) => d.items).map((x) => x.inv.id)).toEqual(["c"]);
   });
+
+  it("shrinks the unpaid part after a collection and hides settled receipts from the rest filter", () => {
+    const db = fixture();
+    db.transactions.push({
+      id: "col-1",
+      date: "2026-11-08",
+      createdAt: 2,
+      kind: "in",
+      amount: 60,
+      source: "collection",
+      ref: "pt-p1",
+      department: "general",
+      description: "تحصيل",
+      receiptId: "COL-1",
+      boxId: "main",
+    } as never);
+    const partial = receiptsRegister(
+      db,
+      { period: "2026-11", desk: "all", show: "rest", query: "" },
+      "2026-11-08",
+    );
+    const d = partial.days[0]!.items[0]!;
+    expect(d.inv.id).toBe("d");
+    expect(d.rest).toBe(100);
+    expect(d.remaining).toBe(40);
+    expect(partial.totals.rest).toBe(40);
+
+    db.transactions.push({
+      id: "col-2",
+      date: "2026-11-09",
+      createdAt: 3,
+      kind: "in",
+      amount: 40,
+      source: "collection",
+      ref: "pt-p1",
+      department: "general",
+      description: "تحصيل",
+      receiptId: "COL-2",
+      boxId: "main",
+    } as never);
+    const settled = receiptsRegister(
+      db,
+      { period: "2026-11", desk: "all", show: "rest", query: "" },
+      "2026-11-09",
+    );
+    expect(settled.days).toEqual([]);
+    expect(settled.totals.rest).toBe(0);
+    const all = receiptsRegister(
+      db,
+      { period: "2026-11", desk: "all", show: "all", query: "" },
+      "2026-11-09",
+    );
+    const row = all.days.flatMap((day) => day.items).find((x) => x.inv.id === "d")!;
+    expect(row.rest).toBe(100);
+    expect(row.remaining).toBe(0);
+  });
 });

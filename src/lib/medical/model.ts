@@ -7,6 +7,8 @@ export interface Patient {
   id: string;
   mrn: string;
   fullName: string;
+  /** Current department the patient is in; assigned from receipts or edited in the file. */
+  department: string | null;
   nationalId: string | null;
   birthDate: string | null;
   gender: Gender | null;

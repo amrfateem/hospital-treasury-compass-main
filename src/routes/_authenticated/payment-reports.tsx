@@ -14,6 +14,7 @@ import {
 } from "@/components/hospital/reports/ReportKit";
 import { dateLabel, int, money } from "@/lib/hospital/format";
 import { getPaymentsReport } from "@/lib/hospital/reports.functions";
+
 import type { PaymentLine } from "@/lib/hospital/reports";
 import { useHospitalDB, useHospitalSession } from "@/lib/hospital/store";
 
@@ -44,7 +45,8 @@ function PaymentReportsPage() {
   const [box, setBox] = useState("all");
   const { data } = useQuery({
     queryKey: ["payments-report", version, range.from, range.to, department, source, box],
-    queryFn: () => getPaymentsReport({ data: { ...range, department, source, box } }),
+    queryFn: () =>
+      getPaymentsReport({ data: { ...range, department, source, box } }),
   });
   const r = data?.report;
   if (!r)
@@ -115,7 +117,7 @@ function PaymentReportsPage() {
       }
       summary={
         <div className="grid gap-6">
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12.5rem),1fr))] gap-4">
             <StatCard
               label="إجمالي المدفوعات"
               value={money(t.total)}
@@ -131,7 +133,7 @@ function PaymentReportsPage() {
             />
             <StatCard label="أكبر بند" value={t.largest} icon={Layers} tone="primary" />
           </div>
-          <div className="grid gap-6 lg:grid-cols-3">
+          <div className="grid gap-5 lg:grid-cols-3">
             <TopCard title="حسب نوع الصرف" rows={r.bySource} />
             <TopCard title="أكبر البنود" rows={r.byCategory} />
             <TopCard title="أكبر المستفيدين" rows={r.byPaidTo} />

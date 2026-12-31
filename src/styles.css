@@ -5,10 +5,10 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
-@import "@fontsource/tajawal/400.css";
-@import "@fontsource/tajawal/500.css";
-@import "@fontsource/tajawal/700.css";
-@import "@fontsource/tajawal/800.css";
+@import "@fontsource/ibm-plex-sans-arabic/400.css";
+@import "@fontsource/ibm-plex-sans-arabic/500.css";
+@import "@fontsource/ibm-plex-sans-arabic/600.css";
+@import "@fontsource/ibm-plex-sans-arabic/700.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -18,8 +18,8 @@
  */
 
 @theme inline {
-  --font-sans: "Tajawal", "Segoe UI", system-ui, sans-serif;
-  --font-display: "Tajawal", "Segoe UI", system-ui, sans-serif;
+  --font-sans: "IBM Plex Sans Arabic", "Segoe UI", system-ui, sans-serif;
+  --font-display: "IBM Plex Sans Arabic", "Segoe UI", system-ui, sans-serif;
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -91,6 +91,11 @@
 
 :root {
   --radius: 0.875rem;
+  /* Fluid layout scale: grows from compact monitors to wide screens without fixed jumps. */
+  --sidebar-width: clamp(15.5rem, 20vw, 18rem);
+  --page-x: clamp(1rem, 2.5vw, 2.5rem);
+  --page-y: clamp(1.25rem, 2.4vh, 2rem);
+  --card-pad: clamp(1rem, 1.4vw, 1.5rem);
   /* Cool clinical canvas, crisp white cards, deep navy ink */
   --background: oklch(0.975 0.007 235);
   --foreground: oklch(0.24 0.035 255);
@@ -151,6 +156,19 @@
   --sidebar-border: oklch(0.32 0.04 250);
   --sidebar-ring: oklch(0.8 0.12 192);
 
+  /* Calm per-section sidebar accents (light enough for the dark sidebar). */
+  --nav-tone-1: oklch(0.8 0.09 192);
+  --nav-tone-2: oklch(0.79 0.08 240);
+  --nav-tone-3: oklch(0.8 0.08 300);
+  --nav-tone-4: oklch(0.81 0.09 155);
+  --nav-tone-5: oklch(0.82 0.08 85);
+  --nav-tone-6: oklch(0.79 0.09 32);
+  --nav-tone-7: oklch(0.79 0.07 225);
+  --nav-tone-8: oklch(0.8 0.07 335);
+  --nav-tone-9: oklch(0.82 0.08 115);
+  --nav-tone-10: oklch(0.79 0.07 275);
+  --nav-tone-11: oklch(0.8 0.06 18);
+
   --gradient-primary: linear-gradient(
     135deg,
     var(--primary-deep),
@@ -205,11 +223,14 @@
 
   html {
     font-family: var(--font-sans);
+    font-size: clamp(14px, 0.25vw + 13.2px, 16px);
   }
 
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
+    font-size: clamp(0.875rem, 0.82rem + 0.15vw, 0.95rem);
+    line-height: 1.55;
     font-feature-settings: "tnum";
   }
 
@@ -218,14 +239,30 @@
   h3 {
     font-family: var(--font-display);
   }
+
+  h1 {
+    font-size: clamp(1.5rem, 1.15rem + 1.2vw, 2.15rem);
+    line-height: 1.25;
+  }
+
+  h2 {
+    font-size: clamp(1.1rem, 1rem + 0.5vw, 1.35rem);
+    line-height: 1.35;
+  }
+
+  h3 {
+    font-size: clamp(1rem, 0.95rem + 0.3vw, 1.15rem);
+    line-height: 1.4;
+  }
 }
 
 @utility num {
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 @utility ledger-card {
+  min-width: 0;
   background-color: var(--color-card);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
@@ -456,7 +493,7 @@
 /* ---------- Official document (rendered off-screen, captured to PDF) ---------- */
 .official-doc {
   direction: rtl;
-  font-family: "Tajawal", sans-serif;
+  font-family: "IBM Plex Sans Arabic", sans-serif;
   color: var(--doc-ink);
   background: oklch(1 0 0);
   padding: 28px 32px;
@@ -688,10 +725,30 @@
 @utility nav-active {
   background-image: linear-gradient(
     to left,
-    color-mix(in oklab, var(--color-sidebar-primary) 18%, transparent),
+    color-mix(in oklab, var(--nav-tone, var(--color-sidebar-primary)) 22%, transparent),
     color-mix(in oklab, var(--color-sidebar-accent) 90%, transparent)
   );
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-sidebar-primary) 20%, transparent);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in oklab, var(--nav-tone, var(--color-sidebar-primary)) 26%, transparent);
+}
+@utility nav-group-icon {
+  color: var(--nav-tone, var(--color-sidebar-primary));
+}
+@utility nav-item-bar {
+  background-color: transparent;
+}
+@utility nav-item-bar-active {
+  background-color: var(--nav-tone, var(--color-sidebar-primary));
+}
+@utility nav-item-icon {
+  color: color-mix(
+    in oklab,
+    var(--nav-tone, var(--color-sidebar-primary)) 78%,
+    var(--color-sidebar-foreground)
+  );
+}
+@utility nav-item-icon-active {
+  color: var(--nav-tone, var(--color-sidebar-primary));
 }
 @utility topbar {
   background-color: color-mix(in oklab, var(--color-background) 78%, transparent);
@@ -729,16 +786,27 @@
   align-items: center;
   gap: 0.6rem;
   border-radius: 0.5rem;
+  border-inline-start: 2px solid transparent;
   padding: 0.55rem 0.75rem;
   font-size: 0.8rem;
   font-weight: 600;
-  color: color-mix(in oklab, var(--color-sidebar-foreground) 80%, transparent);
+  color: color-mix(
+    in oklab,
+    var(--nav-tone, var(--color-sidebar-primary)) 72%,
+    var(--color-sidebar-foreground)
+  );
   cursor: pointer;
   transition:
     background-color 150ms,
-    color 150ms;
+    color 150ms,
+    border-color 150ms;
   &:hover {
-    background-color: color-mix(in oklab, var(--color-sidebar-accent) 55%, transparent);
+    background-color: color-mix(
+      in oklab,
+      var(--nav-tone, var(--color-sidebar-accent)) 14%,
+      var(--color-sidebar-accent)
+    );
+    border-inline-start-color: var(--nav-tone, var(--color-sidebar-primary));
     color: var(--color-sidebar-accent-foreground);
   }
   &:focus-visible {
@@ -747,6 +815,7 @@
   }
 }
 @utility nav-group-current {
+  border-inline-start-color: var(--nav-tone, var(--color-sidebar-primary));
   color: var(--color-sidebar-accent-foreground);
 }
 @utility nav-search {
@@ -772,6 +841,81 @@
   font-weight: 700;
   background-color: var(--color-sidebar-primary);
   color: var(--color-sidebar-primary-foreground);
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  overflow-x: clip;
+}
+
+table {
+  width: 100%;
+  table-layout: auto;
+}
+
+th,
+td {
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+@media (max-width: 900px) {
+  th,
+  td {
+    padding: 0.5rem 0.45rem;
+  }
+}
+
+/* Nothing in the app may hide text behind an ellipsis; long labels wrap instead. */
+.truncate,
+.line-clamp-1 {
+  overflow: visible !important;
+  text-overflow: clip !important;
+  white-space: normal !important;
+  -webkit-line-clamp: unset !important;
+  display: revert !important;
+}
+
+img,
+svg,
+video,
+canvas {
+  max-width: 100%;
+}
+
+/* Print only the mounted official document when the user asks for a paper report. */
+@media print {
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  body > :not([data-pdf-root]) {
+    display: none !important;
+  }
+  [data-pdf-root] {
+    position: static !important;
+    left: auto !important;
+    top: auto !important;
+    width: auto !important;
+    max-width: none !important;
+    pointer-events: auto !important;
+    background: #fff !important;
+  }
+  [data-pdf-root] .official-doc {
+    padding: 0 !important;
+  }
+  .official-doc .doc-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .official-doc .doc-table thead {
+    display: table-header-group;
+  }
 }
 
 /* Respect the OS reduced-motion setting for all decorative motion. */

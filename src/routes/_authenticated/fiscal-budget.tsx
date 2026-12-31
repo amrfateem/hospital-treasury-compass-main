@@ -53,6 +53,7 @@ import {
 import { useAccounts } from "@/components/hospital/accounting/drill";
 import { canSpendDirectly } from "@/lib/hospital/permissions";
 import { getFiscalBudgetActuals } from "@/lib/hospital/reports.functions";
+
 import {
   approveFiscalBudget,
   deleteFiscalBudget,
@@ -118,7 +119,8 @@ function FiscalBudgetPage() {
   const { name: accountLabel } = useAccounts();
   const { data: actuals } = useQuery({
     queryKey: ["fiscal-actuals", version, year],
-    queryFn: () => getFiscalBudgetActuals({ data: { year } }),
+    queryFn: () =>
+      getFiscalBudgetActuals({ data: { year } }),
   });
   const emptyProfit = {
     monthly: Array.from({ length: 12 }, () => ({ revenue: 0, expense: 0, net: 0 })),
@@ -273,7 +275,7 @@ function FiscalBudgetPage() {
         )}
       </div>
 
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-4">
         <StatCard
           label="الإيرادات المخططة"
           value={money(t.revenue)}
@@ -307,7 +309,7 @@ function FiscalBudgetPage() {
         />
       </div>
 
-      <section className="mb-6 grid gap-3">
+      <section className="mb-6 grid gap-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h2 className="font-bold">بنود الموازنة</h2>
           <div className="flex flex-wrap items-end gap-2">
@@ -448,7 +450,7 @@ function FiscalBudgetPage() {
         )}
       </section>
 
-      <section className="grid gap-2">
+      <section className="grid gap-4">
         <h2 className="font-bold">الخطة مقابل الفعلي شهر بشهر</h2>
         <TableCard minWidth={1000}>
           <thead>
@@ -504,7 +506,7 @@ function FiscalBudgetPage() {
             </DialogDescription>
           </DialogHeader>
           {monthsOf && (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               {monthsOf.months.map((v, i) => (
                 <FieldRow key={i} label={monthName(i + 1)} htmlFor={`m-${i}`}>
                   <Input

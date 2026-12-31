@@ -5,8 +5,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { HOSPITAL } from "@/lib/hospital/constants";
+import { PwaInstall } from "@/components/hospital/PwaInstall";
 import { USERNAME_RE, normalizeUsername } from "@/lib/hospital/staff";
 import { createFirstAdmin, getSetupStatus } from "@/lib/hospital/users.functions";
+
 import { getSession, signIn as createSession } from "@/lib/hospital/session.functions";
 import { setCurrentUserId } from "@/lib/hospital/current-user";
 
@@ -38,7 +40,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function setupStatusWithRetry(tries = 3): Promise<{ needsSetup: boolean | null }> {
   for (let i = 0; i < tries; i++) {
     try {
-      return await getSetupStatus();
+      return await (getSetupStatus());
     } catch (e) {
       if (i === tries - 1) {
         console.warn("Setup status unavailable", e);
@@ -107,7 +109,9 @@ function AuthPage() {
   }, [error]);
 
   useEffect(() => {
-    void getSession().then(({ user }) => {
+    const read = () =>
+      getSession();
+    void read().then(({ user }) => {
       if (user) {
         setCurrentUserId(user.id);
         void navigate({ to: safeTarget(redirect), replace: true });
@@ -119,7 +123,9 @@ function AuthPage() {
   useEffect(() => {
     if (!setup) return;
     const check = () => {
-      void getSetupStatus()
+      void (
+        getSetupStatus()
+      )
         .then((r) => {
           if (r.needsSetup === false) {
             setSetup(false);
@@ -173,7 +179,7 @@ function AuthPage() {
     setBusy(true);
     try {
       if (setup) {
-        await createFirstAdmin({ data: { username: u, fullName: fullName.trim(), password } });
+        await (createFirstAdmin({ data: { username: u, fullName: fullName.trim(), password } }));
         setSetup(false);
         setCanSetup(false);
       }
@@ -228,7 +234,8 @@ function AuthPage() {
         </p>
       </aside>
 
-      <main className="flex items-center justify-center px-5 py-10">
+      <main className="relative flex items-center justify-center px-5 py-10">
+        <PwaInstall className="absolute left-4 top-4" />
         <form onSubmit={submit} className="ledger-card w-full max-w-sm space-y-4 p-6">
           <div className="mb-2 flex items-center gap-2 lg:hidden">
             <HeartPulse className="size-6 text-primary" />

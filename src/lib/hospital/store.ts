@@ -46,6 +46,7 @@ import {
   type BankStatementInput,
 } from "./ops";
 import { applyHospitalOp, type Me } from "./sync.functions";
+
 import { getHospitalChanges, getHospitalState, SessionExpiredError } from "./state-client";
 import { applyChunks } from "./chunks";
 import {
@@ -276,7 +277,9 @@ export function syncChanges(): Promise<void> {
       }
       if (state.version !== since) return;
       const chunks = (res.chunks ?? {}) as Record<string, unknown>;
-      const db = Object.keys(chunks).length
+      const changed = Object.keys(chunks).length > 0;
+      if (!changed && res.version === state.version && res.test === state.test) return;
+      const db = changed
         ? normalizeDB(applyChunks(state.db, chunks) as Partial<HospitalDB>)
         : state.db;
       set({ db, version: res.version, test: res.test });
@@ -351,6 +354,7 @@ export function startLiveSync() {
   let stopped = false;
   const tick = () => {
     if (stopped || pending || state.status !== "ready") return;
+    if (typeof document !== "undefined" && document.hidden) return;
     void syncChanges();
   };
   const timer = setInterval(tick, 4000);
@@ -448,9 +452,12 @@ function flush(): Promise<void> {
       await persisted.get(e.key);
       let res: OpAnswer;
       try {
-        res = (await applyHospitalOp({
-          data: { op: e.op, args: e.args, now: e.now, today: e.today },
-        })) as OpAnswer;
+        const me = state.me;
+        {
+          res = (await applyHospitalOp({
+            data: { op: e.op, args: e.args, now: e.now, today: e.today },
+          })) as OpAnswer;
+        }
       } catch (err) {
         console.error(err);
         if (!isNetworkError(err) && ++serverErrors >= 5) {

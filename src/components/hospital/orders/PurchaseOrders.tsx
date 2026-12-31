@@ -425,7 +425,7 @@ function PODialog({
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             <FieldRow label="التاريخ" htmlFor="pu-date">
               <Input
                 id="pu-date"
@@ -468,7 +468,7 @@ function PODialog({
           </div>
 
           <div className="rounded-lg border">
-            <div className="grid grid-cols-[1fr_5rem_6rem_2.5rem] gap-2 border-b bg-secondary/60 px-3 py-2 text-xs font-semibold">
+            <div className="grid grid-cols-[1fr_5rem_6rem_2.5rem] gap-4 border-b bg-secondary/60 px-3 py-2 text-xs font-semibold">
               <span>الصنف</span>
               <span>الكمية</span>
               <span>سعر الوحدة</span>
@@ -477,7 +477,7 @@ function PODialog({
             {lines.map((l) => (
               <div
                 key={l.id}
-                className="grid grid-cols-[1fr_5rem_6rem_2.5rem] items-center gap-2 border-b px-3 py-2 last:border-0"
+                className="grid grid-cols-[1fr_5rem_6rem_2.5rem] items-center gap-4 border-b px-3 py-2 last:border-0"
               >
                 <div className="grid gap-1">
                   <Select
@@ -623,7 +623,7 @@ function ReceiveDialog({ po, onClose }: { po: PurchaseOrder | null; onClose: () 
             />
           </FieldRow>
           <div className="overflow-x-auto rounded-lg border">
-            <table className="w-full min-w-[620px] text-sm">
+            <table className="w-full text-sm">
               <thead>
                 <tr className="border-b bg-secondary/60 text-xs">
                   <th className="px-3 py-2 text-right">الصنف</th>

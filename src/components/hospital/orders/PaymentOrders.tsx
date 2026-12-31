@@ -336,7 +336,7 @@ function OrderDialog({
           <DialogDescription>لا يُصرف أي مبلغ إلا بعد اعتماد الأمر من المختص.</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             <FieldRow label="التاريخ" htmlFor="po-date">
               <Input
                 id="po-date"
@@ -365,7 +365,7 @@ function OrderDialog({
               placeholder="اسم الشخص أو الجهة"
             />
           </FieldRow>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             <FieldRow label="القسم">
               <DeptSelect value={f.department} onChange={(v) => setF({ ...f, department: v })} />
             </FieldRow>

@@ -32,6 +32,7 @@ import {
   periodOf,
 } from "@/lib/hospital/format";
 import { getClosing } from "@/lib/hospital/reports.functions";
+
 import { useHospitalDB, useHospitalSession } from "@/lib/hospital/store";
 import { cn } from "@/lib/utils";
 
@@ -67,7 +68,8 @@ function ClosingPage() {
   const getDepartment = (id: string) => findDepartment(db.departments, id);
   const { data } = useQuery({
     queryKey: ["closing", version, period, year],
-    queryFn: () => getClosing({ data: { period, year } }),
+    queryFn: () =>
+      getClosing({ data: { period, year } }),
   });
   const m = data?.monthly ?? { departments: [], totalIn: 0, totalOut: 0, net: 0 };
   const a = data?.annual ?? { months: [], byDept: [], depts: [], totalIn: 0, totalOut: 0, net: 0 };
@@ -108,7 +110,7 @@ function ClosingPage() {
         }}
       />
 
-      <div className="ledger-card mb-6 flex flex-wrap items-center gap-2 p-4">
+      <div className="ledger-card mb-6 flex flex-wrap items-center gap-2 p-5">
         <div
           className="inline-flex rounded-lg bg-muted p-1"
           role="tablist"
@@ -134,7 +136,7 @@ function ClosingPage() {
         <MonthYearPicker period={period} onChange={setPeriod} showMonth={!annual} />
       </div>
 
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-3">
+      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-3">
         <StatCard
           label="إجمالي الإيرادات (الداخل)"
           value={money(totals.totalIn)}
@@ -149,7 +151,7 @@ function ClosingPage() {
         />
         <div
           className={cn(
-            "ledger-card col-span-2 p-4 lg:col-span-1",
+            "ledger-card col-span-2 p-5 lg:col-span-1",
             profit ? "bg-income/5" : "bg-expense/5",
           )}
         >
@@ -230,9 +232,9 @@ function ClosingPage() {
           </TableCard>
 
           <h2 className="mt-8 mb-3 text-xl font-bold">نتيجة مراكز التكلفة عن السنة</h2>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {a.byDept.map((d) => (
-              <div key={d.dept} className="ledger-card p-4">
+              <div key={d.dept} className="ledger-card p-5">
                 <DeptBadge id={d.dept} />
                 <div className="num mt-3 grid grid-cols-2 gap-y-1 text-sm">
                   <span className="text-muted-foreground">الإيرادات</span>
@@ -254,14 +256,14 @@ function ClosingPage() {
           </div>
         </>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-6 lg:grid-cols-2">
           {!m.departments.length && (
             <p className="ledger-card p-10 text-center text-sm text-muted-foreground lg:col-span-2">
               لا توجد حركات في هذا الشهر.
             </p>
           )}
           {m.departments.map((d) => (
-            <section key={d.dept} className="ledger-card min-w-0 p-4">
+            <section key={d.dept} className="ledger-card min-w-0 p-5">
               <div className="mb-3 flex items-center justify-between">
                 <DeptBadge id={d.dept} className="text-sm" />
                 <span
@@ -273,7 +275,7 @@ function ClosingPage() {
                   الصافي: {money(d.net)}
                 </span>
               </div>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-5 sm:grid-cols-2">
                 <LineList title="ما دخل" tone="income" items={d.ins} total={d.totalIn} />
                 <LineList title="ما صُرف" tone="expense" items={d.outs} total={d.totalOut} />
               </div>
@@ -439,7 +441,7 @@ function LineList({
         {items.map((t) => (
           <li key={t.id} className="flex justify-between gap-2 py-1.5">
             <span className="min-w-0">
-              <span className="block truncate">{t.description}</span>
+              <span className="block break-words">{t.description}</span>
               <span className="num text-[11px] text-muted-foreground">{dateLabel(t.date)}</span>
             </span>
             <span className="num shrink-0">{money(t.amount)}</span>

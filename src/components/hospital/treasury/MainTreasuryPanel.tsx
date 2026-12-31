@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowUpRight, Timer, Users, Vault } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Users, Vault } from "lucide-react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { BoxSelect, EmptyRow, HeadRow, TableCard, Td, Th } from "@/components/hospital/kit";
@@ -6,6 +6,7 @@ import { isoDate, money, monthLabel } from "@/lib/hospital/format";
 import { MAIN_BOX_ID } from "@/lib/hospital/model";
 import { listLabel, useHospitalDB, useHospitalSession } from "@/lib/hospital/store";
 import { getBoxSummary } from "@/lib/hospital/treasury.functions";
+
 import type { Range } from "@/lib/hospital/treasury-summary";
 import { cn } from "@/lib/utils";
 
@@ -32,7 +33,8 @@ export function MainTreasuryPanel({ period }: { period: string }) {
   const range = span === "today" ? { from: today, to: today } : periodRange(period);
   const { data } = useQuery({
     queryKey: ["box-summary", version, boxId, range.from, range.to, today],
-    queryFn: () => getBoxSummary({ data: { boxId, from: range.from, to: range.to, today } }),
+    queryFn: () =>
+      getBoxSummary({ data: { boxId, from: range.from, to: range.to, today } }),
   });
   const sum = data?.summary ?? null;
   const todaySum = data?.today ?? null;
@@ -78,15 +80,17 @@ export function MainTreasuryPanel({ period }: { period: string }) {
             <span className="hero-chip">
               <ArrowUpRight className="size-3.5" /> خرج اليوم {money(todaySum.periodOut)}
             </span>
-            <span className="hero-chip">
-              <Timer className="size-3.5" /> ورديات مفتوحة {sum.openShifts.length}
-            </span>
-            <BoxSelect value={boxId} onChange={setBoxId} cashOnly className="w-44" />
+            <BoxSelect
+              value={boxId}
+              onChange={setBoxId}
+              cashOnly
+              label="اختر الخزينة"
+              className="w-44 text-foreground"
+            />
           </div>
         </div>
         <p className="relative z-10 mt-3 text-[11px] opacity-75">
-          كل موظف بيحصّل في ورديته على خزنة قسمه: العناية على خزنة العناية، وباقي الأقسام على
-          الرئيسية. النثريات والمصروفات بتتصرف من الخزينة المختارة، والحسابات البنكية لوحدها.
+          رصيد الخزينة الرئيسية وخزنة العناية الآن، مع حركة الداخل والخارج لكل خزينة.
         </p>
       </div>
 
@@ -120,10 +124,7 @@ export function MainTreasuryPanel({ period }: { period: string }) {
               <Th num>المحصَّل</Th>
               {methods.length > 1 && <Th>حسب طريقة الدفع</Th>}
               <Th num>صرف من الخزينة</Th>
-              <Th num>عجز</Th>
-              <Th num>زيادة</Th>
               <Th num>الصافي للخزينة</Th>
-              <Th>الوردية</Th>
             </HeadRow>
           </thead>
           <tbody>
@@ -144,30 +145,13 @@ export function MainTreasuryPanel({ period }: { period: string }) {
                 <Td num className="text-expense">
                   {r.paidOut ? money(r.paidOut) : "—"}
                 </Td>
-                <Td num className="text-destructive">
-                  {r.shortage ? money(r.shortage) : "—"}
-                </Td>
-                <Td num className="text-income">
-                  {r.surplus ? money(r.surplus) : "—"}
-                </Td>
                 <Td num className="font-bold">
                   {money(r.net)}
-                </Td>
-                <Td className="text-[11px]">
-                  {r.openShift ? (
-                    <span className="rounded-full bg-income/10 px-2 py-0.5 text-income">
-                      مفتوحة (رقم {r.openShift.number})
-                    </span>
-                  ) : r.key.startsWith("u:") ? (
-                    <span className="text-muted-foreground">مقفولة</span>
-                  ) : (
-                    <span className="text-muted-foreground">بدون وردية (إدارة)</span>
-                  )}
                 </Td>
               </tr>
             ))}
             {!sum.collectors.length && (
-              <EmptyRow cols={methods.length > 1 ? 9 : 8} text={`مفيش تحصيل ${spanLabel}.`} />
+              <EmptyRow cols={methods.length > 1 ? 6 : 5} text={`مفيش تحصيل ${spanLabel}.`} />
             )}
             {sum.collectors.length > 0 && (
               <tr className="border-t-2 bg-muted/40 font-bold">
@@ -189,14 +173,7 @@ export function MainTreasuryPanel({ period }: { period: string }) {
                 <Td num className="text-expense">
                   {money(totals.paidOut)}
                 </Td>
-                <Td num className="text-destructive">
-                  {money(totals.short)}
-                </Td>
-                <Td num className="text-income">
-                  {money(totals.surplus)}
-                </Td>
                 <Td num>{money(totals.net)}</Td>
-                <Td />
               </tr>
             )}
           </tbody>

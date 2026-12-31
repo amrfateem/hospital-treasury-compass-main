@@ -18,15 +18,17 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { FieldRow } from "@/components/hospital/kit";
+import { DeptSelect, FieldRow } from "@/components/hospital/kit";
 import { dateLabel } from "@/lib/hospital/format";
 import { parseNationalId } from "@/lib/hospital/national-id";
 import { errorText } from "@/lib/hospital/upload";
 import { savePatient } from "@/lib/medical/medical.functions";
+
 import type { Patient } from "@/lib/medical/model";
 
 type Draft = Record<
   | "fullName"
+  | "department"
   | "nationalId"
   | "birthDate"
   | "phone"
@@ -42,6 +44,7 @@ type Draft = Record<
 };
 const toDraft = (p: Patient | null): Draft => ({
   fullName: p?.fullName ?? "",
+  department: p?.department ?? "",
   nationalId: p?.nationalId ?? "",
   birthDate: p?.birthDate ?? "",
   gender: p?.gender ?? "",
@@ -88,22 +91,22 @@ export function PatientDialog({
     const t = (v: string) => (v.trim() ? v.trim() : null);
     setBusy(true);
     try {
-      const saved = await savePatient({
-        data: {
-          id: patient?.id,
-          fullName: d.fullName.trim(),
-          nationalId: nidDigits || null,
-          birthDate: d.birthDate || info?.birthDate || null,
-          gender: d.gender || info?.gender || null,
-          phone: t(d.phone),
-          address: t(d.address),
-          bloodType: t(d.bloodType),
-          allergies: t(d.allergies),
-          chronicConditions: t(d.chronicConditions),
-          emergencyContact: t(d.emergencyContact),
-          notes: t(d.notes),
-        },
-      });
+      const payload = {
+        id: patient?.id,
+        fullName: d.fullName.trim(),
+        department: d.department.trim() || null,
+        nationalId: nidDigits || null,
+        birthDate: d.birthDate || info?.birthDate || null,
+        gender: d.gender || info?.gender || null,
+        phone: t(d.phone),
+        address: t(d.address),
+        bloodType: t(d.bloodType),
+        allergies: t(d.allergies),
+        chronicConditions: t(d.chronicConditions),
+        emergencyContact: t(d.emergencyContact),
+        notes: t(d.notes),
+      };
+      const saved = await (savePatient({ data: payload }));
       toast.success(patient ? "تم حفظ التعديلات." : `تم فتح ملف جديد برقم ${saved.mrn}.`);
       onSaved(saved);
       onOpenChange(false);
@@ -130,7 +133,7 @@ export function PatientDialog({
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             <FieldRow label="اسم المريض" htmlFor="pt-name">
               <Input
                 id="pt-name"
@@ -156,6 +159,16 @@ export function PatientDialog({
                     مواليد {dateLabel(nid.birthDate)} — {nid.gender === "male" ? "ذكر" : "أنثى"}
                   </span>
                 ))}
+            </FieldRow>
+            <FieldRow label="القسم" htmlFor="pt-dept">
+              <DeptSelect
+                value={d.department || "all"}
+                onChange={(v) => set("department", v === "all" ? "" : v)}
+                allowAll
+                label="القسم"
+                allLabel="بدون قسم"
+                className="w-full"
+              />
             </FieldRow>
             <FieldRow label="التليفون" htmlFor="pt-phone">
               <Input

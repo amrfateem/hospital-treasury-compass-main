@@ -141,7 +141,7 @@ export function NotificationsPanel({
                 </span>
               </h3>
               {waiting.length ? (
-                <ul className="grid gap-2">
+                <ul className="grid gap-4">
                   {waiting.map((n) => (
                     <PendingCard key={n.key} n={n} />
                   ))}
@@ -158,7 +158,7 @@ export function NotificationsPanel({
           {(mine.decided.length > 0 || mine.waiting.length > 0 || !approver) && (
             <section aria-label="طلباتي">
               <h3 className="mb-2 text-sm font-bold">طلباتك</h3>
-              <ul className="grid gap-2">
+              <ul className="grid gap-4">
                 {mine.decided.map((n) => (
                   <DecidedCard key={n.key} n={n} fresh={(n.decidedAt ?? 0) > seenWhenOpened} />
                 ))}
@@ -247,7 +247,7 @@ function PendingCard({ n }: { n: Notice }) {
       )}
       {mode === "reject" ? (
         <form
-          className="grid gap-2"
+          className="grid gap-4"
           onSubmit={(e) => {
             e.preventDefault();
             void decide(false);

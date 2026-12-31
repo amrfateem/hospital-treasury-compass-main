@@ -23,6 +23,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { EmptyRow, FieldRow, HeadRow, TableCard, Td, Th } from "@/components/hospital/kit";
 import { ROLE_LABELS, useHospitalSession, type Role } from "@/lib/hospital/store";
+
 import {
   createStaff,
   deleteStaff,
@@ -100,7 +101,11 @@ export function UsersManager() {
   const setPass = useServerFn(setStaffPassword);
   const setPerms = useServerFn(setStaffPermissions);
   const remove = useServerFn(deleteStaff);
-  const staff = useQuery({ queryKey: ["staff"], queryFn: () => list() });
+  const staff = useQuery({
+    queryKey: ["staff"],
+    queryFn: () =>
+      list(),
+  });
   const refresh = () => qc.invalidateQueries({ queryKey: ["staff"] });
 
   const [editing, setEditing] = useState<StaffRow | "new" | null>(null);
@@ -193,7 +198,7 @@ export function UsersManager() {
                     onClick={async () => {
                       if (!window.confirm(`حذف حساب ${u.fullName} نهائيًا؟`)) return;
                       try {
-                        await remove({ data: { id: u.id } });
+                        await (remove({ data: { id: u.id } }));
                         toast.success("تم حذف الحساب.");
                         void refresh();
                       } catch (e) {
@@ -221,21 +226,28 @@ export function UsersManager() {
             };
             const permissions = changedPerms(v.role, v.perms);
             if (v.id) {
-              await update({
-                data: { id: v.id, fullName: v.fullName, role: v.role, active: v.active, controls },
-              });
-              if (v.role !== "admin") await setPerms({ data: { id: v.id, permissions } });
+              await (update({
+                    data: {
+                      id: v.id,
+                      fullName: v.fullName,
+                      role: v.role,
+                      active: v.active,
+                      controls,
+                    },
+                  }));
+              if (v.role !== "admin")
+                await (setPerms({ data: { id: v.id, permissions } }));
             } else
-              await create({
-                data: {
-                  username: v.username,
-                  fullName: v.fullName,
-                  password: v.password,
-                  role: v.role,
-                  permissions,
-                  controls,
-                },
-              });
+              await (create({
+                    data: {
+                      username: v.username,
+                      fullName: v.fullName,
+                      password: v.password,
+                      role: v.role,
+                      permissions,
+                      controls,
+                    },
+                  }));
             toast.success(v.id ? "تم حفظ التعديل." : `تم إنشاء حساب ${v.fullName}.`);
             setEditing(null);
             void refresh();
@@ -251,7 +263,7 @@ export function UsersManager() {
         onSave={async (password) => {
           if (!passFor) return;
           try {
-            await setPass({ data: { id: passFor.id, password } });
+            await (setPass({ data: { id: passFor.id, password } }));
             toast.success(`تم تعيين كلمة مرور جديدة لـ ${passFor.fullName}.`);
             setPassFor(null);
           } catch (e) {
@@ -413,7 +425,7 @@ function StaffDialog({
                   onChange={(e) => setD({ ...d, username: e.target.value })}
                 />
               </FieldRow>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-5 sm:grid-cols-2">
                 <FieldRow label="كلمة المرور" htmlFor="st-pass">
                   <Input
                     id="st-pass"

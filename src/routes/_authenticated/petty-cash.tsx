@@ -52,6 +52,7 @@ import { StatusBadge } from "@/components/hospital/orders/StatusBadge";
 import { findDepartment, GENERAL_DEPT_ID } from "@/lib/hospital/constants";
 import { dateLabel, egp, isoDate, money, monthLabel, periodOf } from "@/lib/hospital/format";
 import { getPetty } from "@/lib/hospital/petty.functions";
+
 import type { Transaction } from "@/lib/hospital/model";
 import {
   addPettyExpense,
@@ -105,7 +106,8 @@ function PettyCashPage() {
 
   const { data } = useQuery({
     queryKey: ["petty", version, period, query, pageIndex],
-    queryFn: () => getPetty({ data: { period, query, page: pageIndex } }),
+    queryFn: () =>
+      getPetty({ data: { period, query, page: pageIndex } }),
   });
   const rows = data?.rows ?? [];
   const spent = data?.spent ?? 0;
@@ -160,7 +162,7 @@ function PettyCashPage() {
         }
       />
 
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,12.5rem),1fr))] gap-4">
         <StatCard
           label="رصيد الخزينة الرئيسية"
           value={money(balance)}
@@ -335,7 +337,7 @@ function TotalsCard({
   rows: { id: string; label: string; total: number; share: number }[];
 }) {
   return (
-    <section className="ledger-card p-4">
+    <section className="ledger-card p-5">
       <h2 className="mb-3 font-bold">{title}</h2>
       {rows.length ? (
         <ul className="space-y-2 text-sm">
@@ -526,7 +528,7 @@ function SpendDialog({
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             <FieldRow label="التاريخ" htmlFor="pt-date">
               <Input
                 id="pt-date"
@@ -565,7 +567,7 @@ function SpendDialog({
               placeholder="مثال: شاي وسكر للاستقبال"
             />
           </FieldRow>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             <FieldRow label="المستلم (اختياري)" htmlFor="pt-to">
               <Input
                 id="pt-to"

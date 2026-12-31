@@ -1,4 +1,5 @@
 import { forwardRef, useSyncExternalStore, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { HOSPITAL } from "@/lib/hospital/constants";
 import type { HospitalSettings } from "@/lib/hospital/store";
 
@@ -46,8 +47,9 @@ export const OfficialDocument = forwardRef<
     () => printDocumentOpen,
     () => false,
   );
-  if (!mounted) return null;
-  return (
+  if (!mounted || typeof document === "undefined") return null;
+  const pageSize = format === "a5" ? "A5" : orientation === "landscape" ? "A4 landscape" : "A4";
+  const doc = (
     <div
       ref={ref}
       data-pdf-root
@@ -57,6 +59,7 @@ export const OfficialDocument = forwardRef<
       className="pointer-events-none fixed top-0"
       style={{ left: -20000, width }}
     >
+      <style>{`@media print { @page { size: ${pageSize}; margin: 8mm; } }`}</style>
       <div data-pdf-header className="official-doc" style={{ paddingBottom: 10 }}>
         <div
           style={{
@@ -69,7 +72,7 @@ export const OfficialDocument = forwardRef<
           <div>
             <div
               style={{
-                fontFamily: "'Tajawal', 'Segoe UI', serif",
+                fontFamily: "'IBM Plex Sans Arabic', 'Segoe UI', serif",
                 fontSize: compact ? 23 : 30,
                 fontWeight: 700,
                 color: "var(--doc-teal)",
@@ -142,6 +145,7 @@ export const OfficialDocument = forwardRef<
       </div>
     </div>
   );
+  return createPortal(doc, document.body);
 });
 
 export function SignatureBlock({ roles }: { roles: string[] }) {

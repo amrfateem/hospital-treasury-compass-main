@@ -9,6 +9,7 @@ const filters = z.object({
   dept: z.string().max(60),
   cat: z.string().max(60),
   box: z.string().max(60),
+  method: z.string().max(60).optional(),
   query: z.string().max(100),
   page: z.number().int().min(0).max(100000),
   perPage: z.number().int().min(10).max(10_000).optional(),
@@ -29,7 +30,7 @@ export const getExpenses = createServerFn({ method: "POST" })
     await requireLevel(context, "expenses", "view");
     const { expensesLedger } = await import("./expenses.server");
     const { db, version } = await board(context.me);
-    const key = `${context.me.id}|${version}|${data.period}|${data.dept}|${data.cat}|${data.box}|${data.query}`;
+    const key = `${context.me.id}|${version}|${data.period}|${data.dept}|${data.cat}|${data.box}|${data.method ?? "all"}|${data.query}`;
     let ledger = cache?.key === key ? cache.ledger : null;
     if (!ledger) {
       ledger = expensesLedger(db, {
@@ -37,6 +38,7 @@ export const getExpenses = createServerFn({ method: "POST" })
         dept: data.dept,
         cat: data.cat,
         box: data.box,
+        method: data.method,
         query: data.query,
       });
       cache = ledger.rows.length <= CACHE_ROWS ? { key, ledger } : null;

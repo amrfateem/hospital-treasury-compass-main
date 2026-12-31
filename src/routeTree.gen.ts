@@ -15,13 +15,11 @@ import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedAdmissionsRouteImport } from './routes/_authenticated/admissions'
 import { Route as AuthenticatedAdvancesRouteImport } from './routes/_authenticated/advances'
 import { Route as AuthenticatedAppointmentsRouteImport } from './routes/_authenticated/appointments'
-import { Route as AuthenticatedBankRouteImport } from './routes/_authenticated/bank'
 import { Route as AuthenticatedBillingRouteImport } from './routes/_authenticated/billing'
 import { Route as AuthenticatedBudgetRouteImport } from './routes/_authenticated/budget'
 import { Route as AuthenticatedClosingRouteImport } from './routes/_authenticated/closing'
 import { Route as AuthenticatedControlRouteImport } from './routes/_authenticated/control'
 import { Route as AuthenticatedCostCentersRouteImport } from './routes/_authenticated/cost-centers'
-import { Route as AuthenticatedDailyClosingRouteImport } from './routes/_authenticated/daily-closing'
 import { Route as AuthenticatedDevicesRouteImport } from './routes/_authenticated/devices'
 import { Route as AuthenticatedDoctorsRouteImport } from './routes/_authenticated/doctors'
 import { Route as AuthenticatedEInvoicingRouteImport } from './routes/_authenticated/e-invoicing'
@@ -49,7 +47,6 @@ import { Route as AuthenticatedRevenuesExpensesRouteImport } from './routes/_aut
 import { Route as AuthenticatedReviewRouteImport } from './routes/_authenticated/review'
 import { Route as AuthenticatedServicesRouteImport } from './routes/_authenticated/services'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
-import { Route as AuthenticatedShiftsRouteImport } from './routes/_authenticated/shifts'
 import { Route as AuthenticatedStaffRouteImport } from './routes/_authenticated/staff'
 import { Route as AuthenticatedStockRouteImport } from './routes/_authenticated/stock'
 import { Route as AuthenticatedSupplierAccountsRouteImport } from './routes/_authenticated/supplier-accounts'
@@ -96,11 +93,6 @@ const AuthenticatedAppointmentsRoute =
     path: '/appointments',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedBankRoute = AuthenticatedBankRouteImport.update({
-  id: '/bank',
-  path: '/bank',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const AuthenticatedBillingRoute = AuthenticatedBillingRouteImport.update({
   id: '/billing',
   path: '/billing',
@@ -125,12 +117,6 @@ const AuthenticatedCostCentersRoute =
   AuthenticatedCostCentersRouteImport.update({
     id: '/cost-centers',
     path: '/cost-centers',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedDailyClosingRoute =
-  AuthenticatedDailyClosingRouteImport.update({
-    id: '/daily-closing',
-    path: '/daily-closing',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedDevicesRoute = AuthenticatedDevicesRouteImport.update({
@@ -278,11 +264,6 @@ const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedShiftsRoute = AuthenticatedShiftsRouteImport.update({
-  id: '/shifts',
-  path: '/shifts',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const AuthenticatedStaffRoute = AuthenticatedStaffRouteImport.update({
   id: '/staff',
   path: '/staff',
@@ -366,13 +347,11 @@ export interface FileRoutesByFullPath {
   '/admissions': typeof AuthenticatedAdmissionsRoute
   '/advances': typeof AuthenticatedAdvancesRoute
   '/appointments': typeof AuthenticatedAppointmentsRoute
-  '/bank': typeof AuthenticatedBankRoute
   '/billing': typeof AuthenticatedBillingRoute
   '/budget': typeof AuthenticatedBudgetRoute
   '/closing': typeof AuthenticatedClosingRoute
   '/control': typeof AuthenticatedControlRoute
   '/cost-centers': typeof AuthenticatedCostCentersRoute
-  '/daily-closing': typeof AuthenticatedDailyClosingRoute
   '/devices': typeof AuthenticatedDevicesRoute
   '/doctors': typeof AuthenticatedDoctorsRoute
   '/e-invoicing': typeof AuthenticatedEInvoicingRoute
@@ -400,7 +379,6 @@ export interface FileRoutesByFullPath {
   '/review': typeof AuthenticatedReviewRoute
   '/services': typeof AuthenticatedServicesRoute
   '/settings': typeof AuthenticatedSettingsRoute
-  '/shifts': typeof AuthenticatedShiftsRoute
   '/staff': typeof AuthenticatedStaffRoute
   '/stock': typeof AuthenticatedStockRoute
   '/supplier-accounts': typeof AuthenticatedSupplierAccountsRoute
@@ -422,13 +400,11 @@ export interface FileRoutesByTo {
   '/admissions': typeof AuthenticatedAdmissionsRoute
   '/advances': typeof AuthenticatedAdvancesRoute
   '/appointments': typeof AuthenticatedAppointmentsRoute
-  '/bank': typeof AuthenticatedBankRoute
   '/billing': typeof AuthenticatedBillingRoute
   '/budget': typeof AuthenticatedBudgetRoute
   '/closing': typeof AuthenticatedClosingRoute
   '/control': typeof AuthenticatedControlRoute
   '/cost-centers': typeof AuthenticatedCostCentersRoute
-  '/daily-closing': typeof AuthenticatedDailyClosingRoute
   '/devices': typeof AuthenticatedDevicesRoute
   '/doctors': typeof AuthenticatedDoctorsRoute
   '/e-invoicing': typeof AuthenticatedEInvoicingRoute
@@ -456,7 +432,6 @@ export interface FileRoutesByTo {
   '/review': typeof AuthenticatedReviewRoute
   '/services': typeof AuthenticatedServicesRoute
   '/settings': typeof AuthenticatedSettingsRoute
-  '/shifts': typeof AuthenticatedShiftsRoute
   '/staff': typeof AuthenticatedStaffRoute
   '/stock': typeof AuthenticatedStockRoute
   '/supplier-accounts': typeof AuthenticatedSupplierAccountsRoute
@@ -481,13 +456,11 @@ export interface FileRoutesById {
   '/_authenticated/admissions': typeof AuthenticatedAdmissionsRoute
   '/_authenticated/advances': typeof AuthenticatedAdvancesRoute
   '/_authenticated/appointments': typeof AuthenticatedAppointmentsRoute
-  '/_authenticated/bank': typeof AuthenticatedBankRoute
   '/_authenticated/billing': typeof AuthenticatedBillingRoute
   '/_authenticated/budget': typeof AuthenticatedBudgetRoute
   '/_authenticated/closing': typeof AuthenticatedClosingRoute
   '/_authenticated/control': typeof AuthenticatedControlRoute
   '/_authenticated/cost-centers': typeof AuthenticatedCostCentersRoute
-  '/_authenticated/daily-closing': typeof AuthenticatedDailyClosingRoute
   '/_authenticated/devices': typeof AuthenticatedDevicesRoute
   '/_authenticated/doctors': typeof AuthenticatedDoctorsRoute
   '/_authenticated/e-invoicing': typeof AuthenticatedEInvoicingRoute
@@ -515,7 +488,6 @@ export interface FileRoutesById {
   '/_authenticated/review': typeof AuthenticatedReviewRoute
   '/_authenticated/services': typeof AuthenticatedServicesRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
-  '/_authenticated/shifts': typeof AuthenticatedShiftsRoute
   '/_authenticated/staff': typeof AuthenticatedStaffRoute
   '/_authenticated/stock': typeof AuthenticatedStockRoute
   '/_authenticated/supplier-accounts': typeof AuthenticatedSupplierAccountsRoute
@@ -541,13 +513,11 @@ export interface FileRouteTypes {
     | '/admissions'
     | '/advances'
     | '/appointments'
-    | '/bank'
     | '/billing'
     | '/budget'
     | '/closing'
     | '/control'
     | '/cost-centers'
-    | '/daily-closing'
     | '/devices'
     | '/doctors'
     | '/e-invoicing'
@@ -575,7 +545,6 @@ export interface FileRouteTypes {
     | '/review'
     | '/services'
     | '/settings'
-    | '/shifts'
     | '/staff'
     | '/stock'
     | '/supplier-accounts'
@@ -597,13 +566,11 @@ export interface FileRouteTypes {
     | '/admissions'
     | '/advances'
     | '/appointments'
-    | '/bank'
     | '/billing'
     | '/budget'
     | '/closing'
     | '/control'
     | '/cost-centers'
-    | '/daily-closing'
     | '/devices'
     | '/doctors'
     | '/e-invoicing'
@@ -631,7 +598,6 @@ export interface FileRouteTypes {
     | '/review'
     | '/services'
     | '/settings'
-    | '/shifts'
     | '/staff'
     | '/stock'
     | '/supplier-accounts'
@@ -655,13 +621,11 @@ export interface FileRouteTypes {
     | '/_authenticated/admissions'
     | '/_authenticated/advances'
     | '/_authenticated/appointments'
-    | '/_authenticated/bank'
     | '/_authenticated/billing'
     | '/_authenticated/budget'
     | '/_authenticated/closing'
     | '/_authenticated/control'
     | '/_authenticated/cost-centers'
-    | '/_authenticated/daily-closing'
     | '/_authenticated/devices'
     | '/_authenticated/doctors'
     | '/_authenticated/e-invoicing'
@@ -689,7 +653,6 @@ export interface FileRouteTypes {
     | '/_authenticated/review'
     | '/_authenticated/services'
     | '/_authenticated/settings'
-    | '/_authenticated/shifts'
     | '/_authenticated/staff'
     | '/_authenticated/stock'
     | '/_authenticated/supplier-accounts'
@@ -767,13 +730,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppointmentsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/bank': {
-      id: '/_authenticated/bank'
-      path: '/bank'
-      fullPath: '/bank'
-      preLoaderRoute: typeof AuthenticatedBankRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/billing': {
       id: '/_authenticated/billing'
       path: '/billing'
@@ -807,13 +763,6 @@ declare module '@tanstack/react-router' {
       path: '/cost-centers'
       fullPath: '/cost-centers'
       preLoaderRoute: typeof AuthenticatedCostCentersRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/daily-closing': {
-      id: '/_authenticated/daily-closing'
-      path: '/daily-closing'
-      fullPath: '/daily-closing'
-      preLoaderRoute: typeof AuthenticatedDailyClosingRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/devices': {
@@ -1005,13 +954,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/shifts': {
-      id: '/_authenticated/shifts'
-      path: '/shifts'
-      fullPath: '/shifts'
-      preLoaderRoute: typeof AuthenticatedShiftsRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/staff': {
       id: '/_authenticated/staff'
       path: '/staff'
@@ -1124,13 +1066,11 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdmissionsRoute: typeof AuthenticatedAdmissionsRoute
   AuthenticatedAdvancesRoute: typeof AuthenticatedAdvancesRoute
   AuthenticatedAppointmentsRoute: typeof AuthenticatedAppointmentsRoute
-  AuthenticatedBankRoute: typeof AuthenticatedBankRoute
   AuthenticatedBillingRoute: typeof AuthenticatedBillingRoute
   AuthenticatedBudgetRoute: typeof AuthenticatedBudgetRoute
   AuthenticatedClosingRoute: typeof AuthenticatedClosingRoute
   AuthenticatedControlRoute: typeof AuthenticatedControlRoute
   AuthenticatedCostCentersRoute: typeof AuthenticatedCostCentersRoute
-  AuthenticatedDailyClosingRoute: typeof AuthenticatedDailyClosingRoute
   AuthenticatedDevicesRoute: typeof AuthenticatedDevicesRoute
   AuthenticatedDoctorsRoute: typeof AuthenticatedDoctorsRoute
   AuthenticatedEInvoicingRoute: typeof AuthenticatedEInvoicingRoute
@@ -1158,7 +1098,6 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedReviewRoute: typeof AuthenticatedReviewRoute
   AuthenticatedServicesRoute: typeof AuthenticatedServicesRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
-  AuthenticatedShiftsRoute: typeof AuthenticatedShiftsRoute
   AuthenticatedStaffRoute: typeof AuthenticatedStaffRoute
   AuthenticatedStockRoute: typeof AuthenticatedStockRoute
   AuthenticatedSupplierAccountsRoute: typeof AuthenticatedSupplierAccountsRoute
@@ -1171,13 +1110,11 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdmissionsRoute: AuthenticatedAdmissionsRoute,
   AuthenticatedAdvancesRoute: AuthenticatedAdvancesRoute,
   AuthenticatedAppointmentsRoute: AuthenticatedAppointmentsRoute,
-  AuthenticatedBankRoute: AuthenticatedBankRoute,
   AuthenticatedBillingRoute: AuthenticatedBillingRoute,
   AuthenticatedBudgetRoute: AuthenticatedBudgetRoute,
   AuthenticatedClosingRoute: AuthenticatedClosingRoute,
   AuthenticatedControlRoute: AuthenticatedControlRoute,
   AuthenticatedCostCentersRoute: AuthenticatedCostCentersRoute,
-  AuthenticatedDailyClosingRoute: AuthenticatedDailyClosingRoute,
   AuthenticatedDevicesRoute: AuthenticatedDevicesRoute,
   AuthenticatedDoctorsRoute: AuthenticatedDoctorsRoute,
   AuthenticatedEInvoicingRoute: AuthenticatedEInvoicingRoute,
@@ -1205,7 +1142,6 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedReviewRoute: AuthenticatedReviewRoute,
   AuthenticatedServicesRoute: AuthenticatedServicesRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
-  AuthenticatedShiftsRoute: AuthenticatedShiftsRoute,
   AuthenticatedStaffRoute: AuthenticatedStaffRoute,
   AuthenticatedStockRoute: AuthenticatedStockRoute,
   AuthenticatedSupplierAccountsRoute: AuthenticatedSupplierAccountsRoute,

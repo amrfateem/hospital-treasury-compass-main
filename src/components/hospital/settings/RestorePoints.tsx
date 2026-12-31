@@ -15,16 +15,22 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { dateLabel, int } from "@/lib/hospital/format";
+import { dateLabel, int, isoDate } from "@/lib/hospital/format";
 import { listRestoreDays, restoreToDay } from "@/lib/hospital/restore.functions";
-import { loadHospital, unsentCount } from "@/lib/hospital/store";
+
+import { loadHospital, unsentCount, useHospitalSession } from "@/lib/hospital/store";
 
 const WORD = "استعادة";
 
 /** Director-only: return the whole system to how it was at the start of an earlier day. */
 export function RestorePoints() {
   const qc = useQueryClient();
-  const days = useQuery({ queryKey: ["restore-days"], queryFn: () => listRestoreDays() });
+  const { me } = useHospitalSession();
+  const days = useQuery({
+    queryKey: ["restore-days"],
+    queryFn: () =>
+      listRestoreDays(),
+  });
   const [day, setDay] = useState<string | null>(null);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
@@ -37,7 +43,7 @@ export function RestorePoints() {
     }
     setBusy(true);
     try {
-      await restoreToDay({ data: { day } });
+      await (restoreToDay({ data: { day } }));
       await loadHospital();
       await qc.invalidateQueries({ queryKey: ["restore-days"] });
       toast.success(`تمت استعادة النظام إلى بداية يوم ${dateLabel(day)}.`);
@@ -78,7 +84,7 @@ export function RestorePoints() {
           </p>
         )}
         {!!list.length && (
-          <ul className="grid max-h-80 gap-2 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid max-h-80 gap-4 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3">
             {list.map((d) => (
               <li
                 key={d.day}

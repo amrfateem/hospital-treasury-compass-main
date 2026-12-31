@@ -62,6 +62,7 @@ import { OfficialDocument, SignatureBlock } from "@/components/hospital/Official
 import { GENERAL_DEPT_ID } from "@/lib/hospital/constants";
 import { accountSummary, makeInstallments, type AccountSummary } from "@/lib/hospital/credit";
 import { getCreditAccount, getReceivables } from "@/lib/hospital/receipts.functions";
+
 import { dateLabel, egp, int, isoDate, money } from "@/lib/hospital/format";
 import {
   collectCredit,
@@ -112,7 +113,8 @@ function ReceivablesPage() {
 
   const { data } = useQuery({
     queryKey: ["receivables", version],
-    queryFn: () => getReceivables(),
+    queryFn: () =>
+      getReceivables(),
   });
   const rows = data?.rows ?? [];
   const shown = rows.filter(
@@ -150,7 +152,7 @@ function ReceivablesPage() {
           ) : undefined
         }
       />
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,12.5rem),1fr))] gap-4">
         <StatCard
           label="إجمالي المستحق على الحسابات"
           value={money(totalBal)}
@@ -392,7 +394,7 @@ function AccountDialog({
             مريض يدفع على أقساط، أو شركة متعاقدة يُحمَّل عليها علاج موظفيها وتسدد بعد مدة.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-5 sm:grid-cols-2">
           <FieldRow label="النوع">
             <Select
               value={f.kind}
@@ -541,7 +543,7 @@ function ChargeDialog({ accountId, onClose }: { accountId: string | null; onClos
             رصيد قديم قبل بداية النظام، أو خدمة اتعملت للحساب من غير إيصال.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-5 sm:grid-cols-2">
           <FieldRow label="الحساب">
             <Select value={acct} onValueChange={setAcct}>
               <SelectTrigger aria-label="الحساب">
@@ -663,7 +665,7 @@ function CollectDialog({ summary, onClose }: { summary: AccountSummary; onClose:
             أقدم قسط الأول.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-3">
+        <div className="grid gap-4">
           <FieldRow label="التاريخ" htmlFor="co-d">
             <Input id="co-d" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </FieldRow>
@@ -717,7 +719,8 @@ function AccountSheet({
   const a = summary?.account;
   const { data: detail } = useQuery({
     queryKey: ["credit-account", a?.id, version],
-    queryFn: () => getCreditAccount({ data: { id: a!.id } }),
+    queryFn: () =>
+      getCreditAccount({ data: { id: a!.id } }),
     enabled: !!a,
   });
   const st = detail?.statement ?? null;
@@ -757,7 +760,7 @@ function AccountSheet({
                   <FileDown /> كشف حساب PDF
                 </Button>
               </div>
-              <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
+              <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
                 {(
                   [
                     ["لم يستحق", summary.aging.current],

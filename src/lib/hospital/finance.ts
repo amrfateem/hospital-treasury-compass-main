@@ -236,6 +236,7 @@ export interface ShareService {
   id: string;
   name: string;
   department?: string | undefined;
+  kind?: "consult" | "surgery" | "procedure" | "other" | undefined;
   doctorShare?: DoctorShareRule | undefined;
 }
 
@@ -318,7 +319,12 @@ export interface DoctorShareLine {
   rule: DoctorShareRule;
   source: "doctor" | "service" | "general";
   share: number;
+  kind?: "consult" | "surgery" | "procedure" | "other" | undefined;
+  revisit?: boolean | undefined;
 }
+
+const isRevisit = (description: string, service?: ShareService | undefined) =>
+  /إعادة|revisit/i.test(`${description} ${service?.name ?? ""} ${service?.id ?? ""}`);
 
 /** One receipt's contribution to a doctor's dues, line by line. */
 export function doctorReceiptShare(
@@ -342,11 +348,8 @@ export function doctorReceiptShare(
       continue;
     }
     if (who !== doctor.id) continue;
-    const found = shareRuleFor(
-      doctor,
-      it,
-      serviceOfLine(services, it, inv.department, inv.clinicId),
-    );
+    const svc = serviceOfLine(services, it, inv.department, inv.clinicId);
+    const found = shareRuleFor(doctor, it, svc);
     if (!found) continue;
     const amount = round2(qty * Math.max(0, it.unitPrice || 0));
     const share = applyShareRule(found.rule, qty, it.unitPrice);
@@ -357,6 +360,14 @@ export function doctorReceiptShare(
       interventionBase += amount;
       interventions += share;
     }
+    const rawKind = it.kind ?? svc?.kind;
+    const kind: DoctorShareLine["kind"] =
+      rawKind === "consult" ||
+      rawKind === "surgery" ||
+      rawKind === "procedure" ||
+      rawKind === "other"
+        ? rawKind
+        : undefined;
     lines.push({
       description: it.description,
       qty,
@@ -364,6 +375,8 @@ export function doctorReceiptShare(
       rule: found.rule,
       source: found.source,
       share,
+      kind,
+      revisit: kind === "consult" ? isRevisit(it.description, svc) : undefined,
     });
   }
   const days =
@@ -412,6 +425,72 @@ export function doctorStatement<T extends DoctorInvoiceInput>(
     .filter((i) => i.date.startsWith(period) && doctorOnInvoice(doctor.id, i))
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((invoice) => ({ invoice, ...doctorReceiptShare(doctor, invoice, services) }));
+}
+
+/** The receipts a doctor earns from between two dates (inclusive), oldest first. */
+export function doctorStatementRange<T extends DoctorInvoiceInput>(
+  doctor: DoctorTerms,
+  invoices: T[],
+  from: string,
+  to: string,
+  services: ShareService[] = [],
+) {
+  return invoices
+    .filter((i) => i.date >= from && i.date <= to && doctorOnInvoice(doctor.id, i))
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((invoice) => ({ invoice, ...doctorReceiptShare(doctor, invoice, services) }));
+}
+
+/**
+ * A doctor's work counts and dues over an arbitrary date range: examinations, revisits,
+ * additional services, surgeries, supervision and the totals of each share kind.
+ */
+export function doctorActivity(
+  doctor: DoctorTerms,
+  invoices: DoctorInvoiceInput[],
+  from: string,
+  to: string,
+  services: ShareService[] = [],
+) {
+  const rows = doctorStatementRange(doctor, invoices, from, to, services);
+  let exams = 0;
+  let revisits = 0;
+  let extras = 0;
+  for (const row of rows) {
+    const inv = row.invoice;
+    for (const it of inv.items as DuesItem[]) {
+      const qty = Math.max(0, it.qty || 0);
+      if (!qty || it.stockItemId) continue;
+      const svc = serviceOfLine(services, it, inv.department, inv.clinicId);
+      const kind = it.kind ?? svc?.kind;
+      if (kind === "surgery") continue;
+      const who = lineDoctor(it, inv);
+      if (who !== doctor.id) continue;
+      if (kind === "consult") {
+        if (isRevisit(it.description, svc)) revisits += qty;
+        else exams += qty;
+      } else extras += qty;
+    }
+  }
+  const sum = (k: "percent" | "interventions" | "surgery" | "supervision") =>
+    round2(rows.reduce((s, r) => s + r[k], 0));
+  const consult = sum("percent");
+  const interventions = sum("interventions");
+  const surgery = sum("surgery");
+  const supervision = sum("supervision");
+  return {
+    invoices: rows.length,
+    exams,
+    revisits,
+    extras,
+    surgeries: rows.reduce((s, r) => s + r.surgeries, 0),
+    supervisionDays: rows.reduce((s, r) => s + r.supervisionDays, 0),
+    consult,
+    interventions,
+    surgery,
+    supervision,
+    total: round2(consult + interventions + surgery + supervision),
+  };
 }
 
 /**

@@ -22,6 +22,9 @@ import {
   setBackupFolders,
 } from "@/lib/hospital/backup.functions";
 import { BACKUP_CHANGED } from "@/lib/hospital/backup-events";
+
+import { isoDate } from "@/lib/hospital/format";
+import { useHospitalSession } from "@/lib/hospital/store";
 import { cn } from "@/lib/utils";
 
 type Info = Awaited<ReturnType<typeof getBackupInfo>>;
@@ -40,6 +43,7 @@ const gb = (b: number | null) => (b === null ? "—" : `${(b / 1024 ** 3).toFixe
 const stale = (iso: string | null) => !iso || Date.now() - Date.parse(iso) > 26 * 3600 * 1000;
 
 export function BackupPanel() {
+  const { me } = useHospitalSession();
   const [info, setInfo] = useState<Info | null>(null);
   const [busy, setBusy] = useState(false);
   const [extra, setExtra] = useState<string[]>([]);
@@ -47,7 +51,7 @@ export function BackupPanel() {
 
   const load = () => {
     setBusy(true);
-    void getBackupInfo()
+    void (getBackupInfo())
       .then((i) => {
         setInfo(i);
         setExtra(i.extraDirs);
@@ -60,7 +64,9 @@ export function BackupPanel() {
 
   const run = () => {
     setBusy(true);
-    void backupNow()
+    void (
+      backupNow()
+    )
       .then((r) => {
         if (r.failed.length)
           toast.warning(`اتحفظت في ${r.saved} مكان، وفشلت في ${r.failed.length} — شوف التفاصيل.`);
@@ -74,7 +80,9 @@ export function BackupPanel() {
 
   const acknowledge = () => {
     setBusy(true);
-    void acknowledgeRecovery()
+    void (
+      acknowledgeRecovery()
+    )
       .then(() => {
         toast.success("تمام — رسالة الاسترجاع مش هتظهر تاني.");
         window.dispatchEvent(new Event(BACKUP_CHANGED));
@@ -86,7 +94,9 @@ export function BackupPanel() {
 
   const saveFolders = (next: string[]) => {
     setBusy(true);
-    void setBackupFolders({ data: { extraDirs: next } })
+    void (
+      setBackupFolders({ data: { extraDirs: next } })
+    )
       .then((r) => {
         setExtra(r.extraDirs);
         setDraft("");
@@ -179,7 +189,7 @@ export function BackupPanel() {
         )}
 
         {info && (
-          <div className="mt-4 grid gap-3 md:grid-cols-3">
+          <div className="mt-4 grid gap-4 md:grid-cols-3">
             {info.destinations.map((d) => {
               const Icon = KIND_ICON[d.kind];
               const bad = !!d.lastError || (info.appMode && stale(d.lastAt));

@@ -60,7 +60,7 @@ export const KIND_LINKS = {
   patientDelete: "/patients",
   refund: "/refunds",
   advance: "/advances",
-  dayReopen: "/daily-closing",
+  dayReopen: "/treasury",
 } as const satisfies Record<RequestKind, string>;
 
 const decided = (s: string): NoticeStatus =>

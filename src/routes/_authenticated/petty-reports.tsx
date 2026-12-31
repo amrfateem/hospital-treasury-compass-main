@@ -133,7 +133,7 @@ function PettyReportsPage() {
       }
       summary={
         <div className="grid gap-6">
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12.5rem),1fr))] gap-4">
             <StatCard
               label="النثريات المصروفة"
               value={money(t.total)}
@@ -180,7 +180,7 @@ function PettyReportsPage() {
               ))}
             </tbody>
           </TableCard>
-          <div className="grid gap-6 lg:grid-cols-3">
+          <div className="grid gap-5 lg:grid-cols-3">
             <TopCard title="أكبر البنود" rows={r.byCategory} />
             <TopCard title="حسب القسم" rows={r.byDepartment} />
             <TopCard title="حسب مقدم الطلب" rows={r.byRequester} />

@@ -105,10 +105,10 @@ describe("reception permissions (enforced by the same rules on the server)", () 
     return runOp(db, "savePatientInvoice", { id: "i1", input: baseInvoice }, ctx(desk));
   }
 
-  it("refuses an invoice when the receptionist has no open shift", () => {
-    expect(() =>
-      runOp(emptyDB(), "savePatientInvoice", { id: "x", input: baseInvoice }, ctx(desk)),
-    ).toThrow(OpError);
+  it("saves a reception invoice without requiring a shift", () => {
+    const db = runOp(emptyDB(), "savePatientInvoice", { id: "i1", input: baseInvoice }, ctx(desk));
+    expect(db.patientInvoices).toHaveLength(1);
+    expect(db.transactions.some((t) => t.ref === "i1")).toBe(true);
   });
 
   it("lets reception edit before printing but not after", () => {
@@ -204,10 +204,6 @@ describe("reception permissions (enforced by the same rules on the server)", () 
     expect(() => runOp(emptyDB(), "resetSystem", { mode: "everything" }, ctx(desk))).toThrow(
       OpError,
     );
-    // A receipt needs the person's own open shift on the main treasury.
-    expect(() =>
-      runOp(emptyDB(), "savePatientInvoice", { id: "i", input: baseInvoice }, ctx(desk)),
-    ).toThrow(OpError);
   });
 
   it("hides payroll and everyone else's treasury entries from reception — only their own shifts show", () => {

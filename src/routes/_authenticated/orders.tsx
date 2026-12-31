@@ -43,7 +43,7 @@ function OrdersPage() {
         title="أوامر الصرف والطلبيات"
         description="كل صرف نقدي يمر بأمر صرف، وكل طلبية شراء، وكل طلب قسم من المخزن — لا يُنفَّذ شيء منها إلا بعد موافقة المدير المالي."
       />
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,12.5rem),1fr))] gap-4">
         <StatCard
           label="أوامر صرف بانتظار الاعتماد"
           value={int(pendingPay.length)}

@@ -125,7 +125,7 @@ function JournalPage() {
         </TabsList>
 
         <TabsContent value="entries">
-          <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-3">
+          <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-3">
             <StatCard label="قيود الفترة" value={int(list.length)} icon={BookPlus} />
             <StatCard
               label="إجمالي المدين = الدائن"
@@ -343,7 +343,7 @@ function EntryDialog({
             اكتب الحسابات المدينة والدائنة؛ لازم إجمالي المدين يساوي الدائن.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-3">
           <FieldRow label="التاريخ" htmlFor="je-date">
             <Input
               id="je-date"
@@ -511,12 +511,12 @@ function ChartOfAccounts({ accounts, canEdit }: { accounts: Account[]; canEdit: 
   const custom = new Set(db.customAccounts.map((c) => c.code));
   return (
     <>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-6 lg:grid-cols-2">
         {Object.entries(GROUPS).map(([code, g]) => {
           const subs = accounts.filter((a) => a.group === code && a.code !== code);
           const controlled = isControlled(code);
           return (
-            <div key={code} className="ledger-card p-4">
+            <div key={code} className="ledger-card p-5">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="font-bold">

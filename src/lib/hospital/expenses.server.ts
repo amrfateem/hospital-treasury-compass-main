@@ -13,6 +13,7 @@ export interface ExpenseFilter {
   dept: string;
   cat: string;
   box: string;
+  method?: string | undefined;
   query: string;
 }
 
@@ -42,6 +43,7 @@ export function expensesLedger(db: HospitalDB, f: ExpenseFilter): ExpensesLedger
         (f.dept === "all" || t.department === f.dept) &&
         (f.cat === "all" || t.cat.id === f.cat) &&
         (f.box === "all" || (t.boxId ?? MAIN_BOX_ID) === f.box) &&
+        (!f.method || f.method === "all" || (t.method ?? "cash") === f.method) &&
         matches(f.query, t.description, t.receiptId, t.paidTo, t.cat.label),
     )
     .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);

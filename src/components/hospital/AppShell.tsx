@@ -1,11 +1,9 @@
-import { Link, Navigate, useRouterState } from "@tanstack/react-router";
+import { Link, Navigate, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   BadgePercent,
   BookOpen,
   Boxes,
   FileBadge,
-  Landmark,
-  CalendarCheck,
   CalendarCheck2,
   ClipboardList,
   CloudUpload,
@@ -28,7 +26,6 @@ import {
   Receipt,
   Settings,
   Stethoscope,
-  Timer,
   Truck,
   Users,
   Wallet,
@@ -59,7 +56,14 @@ import {
   CheckCircle2,
   Loader2,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { toast } from "sonner";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -82,15 +86,15 @@ import {
   NotificationsPanel,
 } from "@/components/hospital/notifications/NotificationsPanel";
 import { ServerAddress } from "@/components/hospital/ServerAddress";
+import { PwaInstall } from "@/components/hospital/PwaInstall";
 import { acknowledgeRecovery, backupNow, getBackupInfo } from "@/lib/hospital/backup.functions";
 import { BACKUP_CHANGED } from "@/lib/hospital/backup-events";
+import { isoDate } from "@/lib/hospital/format";
+
 
 type NavPath =
   | "/"
   | "/treasury"
-  | "/shifts"
-  | "/daily-closing"
-  | "/bank"
   | "/billing"
   | "/admissions"
   | "/refunds"
@@ -200,14 +204,6 @@ const NAV: { group: string; icon: LucideIcon; items: NavItem[] }[] = [
     icon: Wallet,
     items: [
       { to: "/treasury", label: "الخزائن وحركة النقدية", icon: Wallet, sections: ["treasury"] },
-      { to: "/shifts", label: "الورديات وتقفيل الشيفت", icon: Timer, sections: ["shifts"] },
-      {
-        to: "/daily-closing",
-        label: "الإقفال اليومي للخزينة",
-        icon: CalendarCheck,
-        sections: ["treasury"],
-      },
-      { to: "/bank", label: "البنوك والمطابقة", icon: Landmark, sections: ["bank"] },
     ],
   },
   {
@@ -239,8 +235,8 @@ const NAV: { group: string; icon: LucideIcon; items: NavItem[] }[] = [
     group: "المصروفات والمشتريات",
     icon: TrendingDown,
     items: [
-      { to: "/expenses", label: "إدارة المصروفات", icon: TrendingDown, sections: ["expenses"] },
       { to: "/petty-cash", label: "النثريات", icon: Coins, sections: ["pettyCash"] },
+      { to: "/expenses", label: "إدارة المصروفات", icon: TrendingDown, sections: ["expenses"] },
       { to: "/orders", label: "أوامر الصرف والطلبيات", icon: PackageCheck, sections: ["orders"] },
       { to: "/suppliers", label: "مشتريات الموردين", icon: Truck, sections: ["suppliers"] },
       {
@@ -373,57 +369,58 @@ function Brand() {
         <p className="font-display text-lg leading-tight font-bold text-sidebar-accent-foreground">
           {HOSPITAL.name}
         </p>
-        <p className="truncate text-[11px] text-sidebar-foreground/70">{HOSPITAL.owner}</p>
+        <p className="break-words text-[11px] text-sidebar-foreground/70">{HOSPITAL.owner}</p>
       </div>
     </div>
   );
 }
 
-const OPEN_KEY = "alrahma-nav-open";
+/** Core pages kept in the simple menu; the full menu opens with «عرض كل الأدوات». */
+const SIMPLE_PATHS = new Set<NavPath>([
+  "/",
+  "/billing",
+  "/patients",
+  "/treasury",
+  "/petty-cash",
+  "/expenses",
+]);
+const SIMPLE_LABELS: Partial<Record<NavPath, string>> = {
+  "/treasury": "الخزينة",
+  "/petty-cash": "المصروف",
+};
+const ADVANCED_KEY = "alrahma:advanced-ui";
 
 function NavList({
   me,
   onNavigate,
   badges,
+  advanced,
 }: {
   me: PermActor;
   onNavigate?: (() => void) | undefined;
   badges?: Partial<Record<NavPath, number>>;
+  advanced: boolean;
 }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [query, setQuery] = useState("");
-  // Groups the person opened by hand; the current page's group is always open.
-  const [opened, setOpened] = useState<string[]>([]);
-  useEffect(() => {
-    try {
-      const saved = JSON.parse(window.localStorage.getItem(OPEN_KEY) ?? "[]") as unknown;
-      if (Array.isArray(saved)) setOpened(saved.filter((x): x is string => typeof x === "string"));
-    } catch {
-      /* ignore */
-    }
-  }, []);
-  const toggle = (group: string) =>
-    setOpened((prev) => {
-      const next = prev.includes(group) ? prev.filter((g) => g !== group) : [...prev, group];
-      try {
-        window.localStorage.setItem(OPEN_KEY, JSON.stringify(next));
-      } catch {
-        /* ignore */
-      }
-      return next;
-    });
+  // Accordion: every group starts closed; opening one closes the previous group.
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
+  const toggle = (group: string) => setOpenGroup((prev) => (prev === group ? null : group));
   const q = query.trim();
   const groups = NAV.map((g) => ({
     ...g,
     items: g.items.filter(
-      (i) => visible(me, i) && (!q || i.label.includes(q) || g.group.includes(q)),
+      (i) =>
+        visible(me, i) &&
+        (advanced || SIMPLE_PATHS.has(i.to)) &&
+        (!q || i.label.includes(q) || g.group.includes(q)),
     ),
   })).filter((g) => g.items.length > 0);
   const total = groups.reduce((s, g) => s + g.items.length, 0);
 
   return (
-    <nav className="flex flex-1 flex-col overflow-hidden">
-      {allowedItems(me).length > 8 && (
+    <nav className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      {advanced && allowedItems(me).length > 8 && (
         <div className="px-4 pb-3">
           <label className="nav-search">
             <Search className="size-4 shrink-0 opacity-60" />
@@ -442,19 +439,23 @@ function NavList({
         {groups.map((g) => {
           const hasActive = g.items.some((i) => isActive(i.to, pathname));
           const single = g.items.length === 1 && !q;
-          const open = !!q || hasActive || opened.includes(g.group) || single;
+          const open = !advanced || !!q || single || openGroup === g.group;
           const badge = g.items.reduce((s, i) => s + (badges?.[i.to] ?? 0), 0);
           const GroupIcon = g.icon;
+          const toneIndex = NAV.findIndex((n) => n.group === g.group);
+          const tone = {
+            "--nav-tone": `var(--nav-tone-${((toneIndex < 0 ? 0 : toneIndex) % 11) + 1})`,
+          } as CSSProperties;
           return (
-            <div key={g.group}>
-              {!single && (
+            <div key={g.group} className={cn(!advanced && "mb-1")} style={tone}>
+              {advanced && !single && (
                 <button
                   type="button"
                   onClick={() => toggle(g.group)}
                   aria-expanded={open}
                   className={cn("nav-group", hasActive && "nav-group-current")}
                 >
-                  <GroupIcon className="size-4 shrink-0 opacity-70" />
+                  <GroupIcon className="nav-group-icon size-4 shrink-0" />
                   <span className="flex-1 text-right">{g.group}</span>
                   {!open && !!badge && <span className="nav-badge num">{badge}</span>}
                   <ChevronDown
@@ -466,10 +467,11 @@ function NavList({
                 </button>
               )}
               {open && (
-                <ul className={cn("space-y-0.5", !single && "mb-2 mt-0.5")}>
+                <ul className={cn("space-y-0.5", advanced && !single && "mb-2 mt-0.5")}>
                   {g.items.map((item) => {
                     const active = isActive(item.to, pathname);
                     const Icon = item.icon;
+                    const label = !advanced ? (SIMPLE_LABELS[item.to] ?? item.label) : item.label;
                     return (
                       <li key={item.to}>
                         <Link
@@ -477,7 +479,7 @@ function NavList({
                           onClick={onNavigate}
                           className={cn(
                             "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar",
-                            !single && "ps-5",
+                            advanced && !single && "ps-5",
                             active
                               ? "nav-active font-semibold text-sidebar-accent-foreground"
                               : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",
@@ -485,14 +487,17 @@ function NavList({
                         >
                           <span
                             className={cn(
-                              "h-5 w-1 rounded-full transition-colors",
-                              active ? "bg-sidebar-primary" : "bg-transparent",
+                              "nav-item-bar h-5 w-1 rounded-full transition-colors",
+                              active && "nav-item-bar-active",
                             )}
                           />
                           <Icon
-                            className={cn("size-4.5 shrink-0", active && "text-sidebar-primary")}
+                            className={cn(
+                              "nav-item-icon size-4.5 shrink-0",
+                              active && "nav-item-icon-active",
+                            )}
                           />
-                          <span className="flex-1">{item.label}</span>
+                          <span className="flex-1">{label}</span>
                           {!!badges?.[item.to] && (
                             <span
                               className="nav-badge num"
@@ -523,9 +528,13 @@ function NavList({
 function SidebarBody({
   onNavigate,
   onSignOut,
+  advanced,
+  onToggleAdvanced,
 }: {
   onNavigate?: (() => void) | undefined;
   onSignOut: () => void;
+  advanced: boolean;
+  onToggleAdvanced: () => void;
 }) {
   const { me, db } = useHospitalSession();
   if (!me) return null;
@@ -533,17 +542,35 @@ function SidebarBody({
     <div className="sidebar-glow flex h-full flex-col text-sidebar-foreground">
       <Brand />
       <div className="mx-5 mb-5 h-px bg-sidebar-border" />
-      <NavList me={me} onNavigate={onNavigate} badges={{ "/review": approvableCount(db, me) }} />
+      <NavList
+        me={me}
+        onNavigate={onNavigate}
+        badges={{ "/review": approvableCount(db, me) }}
+        advanced={advanced}
+      />
+      <div className="border-t border-sidebar-border px-4 py-3">
+        <button
+          type="button"
+          onClick={onToggleAdvanced}
+          aria-pressed={advanced}
+          className="flex w-full items-center justify-between gap-2 rounded-lg border border-sidebar-border bg-sidebar-accent/40 px-3 py-2 text-[11px] font-semibold text-sidebar-foreground transition-colors hover:bg-sidebar-accent/75"
+        >
+          <span>{advanced ? "وضع متقدم" : "وضع مبسط"}</span>
+          <span className="text-sidebar-primary">
+            {advanced ? "إخفاء الأدوات المتقدمة" : "عرض كل الأدوات"}
+          </span>
+        </button>
+      </div>
       <div className="border-t border-sidebar-border px-4 py-4">
         <div className="flex items-center gap-3">
           <div className="grid size-9 shrink-0 place-items-center rounded-full bg-sidebar-accent font-bold text-sidebar-accent-foreground">
             {me.name.slice(0, 1)}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-sidebar-accent-foreground">
+            <p className="break-words text-sm font-semibold text-sidebar-accent-foreground">
               {me.name}
             </p>
-            <p className="truncate text-[11px] text-sidebar-foreground/60">
+            <p className="break-words text-[11px] text-sidebar-foreground/60">
               {ROLE_LABELS[me.role]}
               {me.boxId ? ` • ${findBox(db, me.boxId).name}` : ""}
             </p>
@@ -587,15 +614,17 @@ function LegacyImport() {
         <Button
           size="sm"
           onClick={() => {
-            void fetch("/api/backup", {
-              method: "POST",
-              credentials: "include",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(legacy),
-            })
-              .then(async (res) => {
-                const body = (await res.json()) as { ok?: boolean; error?: string };
-                if (!res.ok || !body.ok) throw new Error(body.error ?? "تعذّر الرفع.");
+            const upload = fetch("/api/backup", {
+                  method: "POST",
+                  credentials: "include",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify(legacy),
+                }).then(async (res) => {
+                  const body = (await res.json()) as { ok?: boolean; error?: string };
+                  if (!res.ok || !body.ok) throw new Error(body.error ?? "تعذّر الرفع.");
+                });
+            void upload
+              .then(async () => {
                 forgetLegacyDeviceData();
                 setLegacy(null);
                 await loadHospital();
@@ -667,11 +696,15 @@ function TestModeBanner() {
 
 /** Warns the director when backups stopped, failed, or the database was recovered from a backup. */
 function BackupHealthAlert() {
+  const { me } = useHospitalSession();
   const [problem, setProblem] = useState<string | null>(null);
   const [action, setAction] = useState<"ack" | "backup" | null>(null);
   const [busy, setBusy] = useState(false);
+  const role = me?.role ?? "";
   const check = useCallback(() => {
-    void getBackupInfo()
+    void (
+      getBackupInfo()
+    )
       .then((i) => {
         if (!i.appMode) return;
         const week = Date.now() - 7 * 86400000;
@@ -709,7 +742,7 @@ function BackupHealthAlert() {
         }
       })
       .catch(() => undefined);
-  }, []);
+  }, [role]);
   useEffect(() => {
     check();
     // The start-up backup finishes a few seconds after the app opens; look again so the warning clears on its own.
@@ -727,7 +760,7 @@ function BackupHealthAlert() {
   useEffect(check, [path, check]);
   const acknowledge = () => {
     setBusy(true);
-    void acknowledgeRecovery()
+    void (acknowledgeRecovery())
       .then(() => {
         toast.success("تمام — الرسالة دي مش هتظهر تاني.");
         setProblem(null);
@@ -738,7 +771,9 @@ function BackupHealthAlert() {
   };
   const backup = () => {
     setBusy(true);
-    void backupNow()
+    void (
+      backupNow()
+    )
       .then((r) => {
         if (r.failed.length)
           toast.warning(
@@ -804,9 +839,29 @@ function ApprovalAlert({ onOpen }: { onOpen: () => void }) {
 export function AppShell({ children, onSignOut }: { children: ReactNode; onSignOut: () => void }) {
   const [open, setOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [advanced, setAdvanced] = useState(() => {
+    try {
+      return window.localStorage.getItem(ADVANCED_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
   const openNotifications = useCallback(() => setNotifOpen(true), []);
   const { me } = useHospitalSession();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const navigate = useNavigate();
+  const toggleAdvanced = useCallback(() => {
+    setAdvanced((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(ADVANCED_KEY, next ? "1" : "0");
+      } catch {
+        /* ignore */
+      }
+      if (!next && !SIMPLE_PATHS.has(pathname as NavPath)) void navigate({ to: "/" });
+      return next;
+    });
+  }, [navigate, pathname]);
   if (!me) return null;
   const allowed = allowedItems(me);
   const current = allowed.find((i) => isActive(i.to, pathname));
@@ -829,12 +884,12 @@ export function AppShell({ children, onSignOut }: { children: ReactNode; onSignO
 
   return (
     <div className="flex min-h-screen bg-background">
-      <aside className="sticky top-0 hidden h-screen w-72 shrink-0 lg:block">
-        <SidebarBody onSignOut={onSignOut} />
+      <aside className="fixed start-0 top-0 z-40 hidden h-dvh w-[var(--sidebar-width)] shrink-0 xl:block">
+        <SidebarBody onSignOut={onSignOut} advanced={advanced} onToggleAdvanced={toggleAdvanced} />
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex items-center gap-3 border-b bg-sidebar px-4 py-3 text-sidebar-foreground lg:hidden">
+      <div className="flex min-w-0 flex-1 flex-col xl:ps-[var(--sidebar-width)]">
+        <header className="sticky top-0 z-30 flex items-center gap-3 border-b bg-sidebar px-4 py-3 text-sidebar-foreground xl:hidden">
           <Button
             variant="ghost"
             size="icon"
@@ -844,8 +899,8 @@ export function AppShell({ children, onSignOut }: { children: ReactNode; onSignO
           >
             <Menu />
           </Button>
-          <HeartPulse className="size-5 text-sidebar-primary" />
-          <span className="flex-1 truncate font-display font-bold text-sidebar-accent-foreground">
+          <HeartPulse className="size-5 shrink-0 text-sidebar-primary" />
+          <span className="min-w-0 flex-1 break-words font-display font-bold leading-tight text-sidebar-accent-foreground">
             {HOSPITAL.name}
           </span>
           <ServerAddress
@@ -853,44 +908,54 @@ export function AppShell({ children, onSignOut }: { children: ReactNode; onSignO
             className="text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
           />
           <SyncBadge compact />
+          <PwaInstall
+            compact
+            className="text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+          />
           <NotificationsBell
             onOpen={openNotifications}
             className="text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
           />
         </header>
-        <div className="topbar sticky top-0 z-30 hidden items-center gap-3 px-10 py-3 lg:flex">
-          <span className="stat-icon size-8 text-primary">
+        <div className="topbar sticky top-0 z-30 hidden items-center gap-3 px-[var(--page-x)] py-3 xl:flex">
+          <span className="stat-icon size-8 shrink-0 text-primary">
             <current.icon className="size-4" />
           </span>
-          <span className="flex-1 truncate text-sm font-semibold text-foreground">
+          <span className="min-w-0 flex-1 break-words text-sm font-semibold text-foreground">
             {current.label}
           </span>
           <ServerAddress />
           <SyncBadge />
+          <PwaInstall />
           <span className="h-5 w-px bg-border" />
           <span className="text-xs font-medium text-muted-foreground">{me.name}</span>
           <NotificationsBell onOpen={openNotifications} />
         </div>
         <NotificationsPanel open={notifOpen} onOpenChange={setNotifOpen} />
         <Sheet open={open} onOpenChange={setOpen}>
-          <SheetContent side="right" className="w-72 border-0 p-0">
+          <SheetContent side="right" className="w-[min(20rem,calc(100vw-1rem))] border-0 p-0">
             <SheetTitle className="sr-only">القائمة الرئيسية</SheetTitle>
-            <SidebarBody onNavigate={() => setOpen(false)} onSignOut={onSignOut} />
+            <SidebarBody
+              onNavigate={() => setOpen(false)}
+              onSignOut={onSignOut}
+              advanced={advanced}
+              onToggleAdvanced={toggleAdvanced}
+            />
           </SheetContent>
         </Sheet>
 
-        <main key={pathname} className="fade-up relative flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
+        <main className="relative w-full min-w-0 max-w-full flex-1 px-[var(--page-x)] py-[var(--page-y)]">
           <LegacyImport />
           <TestModeBanner />
           {pathname !== "/review" && <ApprovalAlert onOpen={openNotifications} />}
           {me.role === "admin" && pathname !== "/settings" && <BackupHealthAlert />}
-          {readOnly && (
+          {pathname !== "/" && readOnly && (
             <div className="mb-6 flex items-center gap-2 rounded-lg border border-copper/40 bg-copper/10 px-4 py-2.5 text-sm">
               <Eye className="size-4 shrink-0 text-copper" />
               صلاحيتك على هذا القسم: عرض فقط — أي تعديل سيتم رفضه.
             </div>
           )}
-          {addOnly && (
+          {pathname !== "/" && addOnly && (
             <div className="mb-6 flex items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 px-4 py-2.5 text-sm">
               <Eye className="size-4 shrink-0 text-primary" />
               صلاحيتك على هذا القسم: عرض وإضافة — يمكنك تسجيل الجديد فقط، والتعديل أو الحذف سيتم

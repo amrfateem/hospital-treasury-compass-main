@@ -21,6 +21,7 @@ import { EmptyRow, HeadRow, TableCard, Td, Th } from "@/components/hospital/kit"
 import { findDepartment } from "@/lib/hospital/constants";
 import { dateLabel, money } from "@/lib/hospital/format";
 import { getAccountLedger } from "@/lib/hospital/journal.functions";
+
 import {
   accountName,
   chartOfAccounts,
@@ -107,15 +108,15 @@ function AccountSheet({
   // The lines behind one amount are fetched when the sheet opens, not shipped with the report.
   const { data: r, isFetching } = useQuery({
     queryKey: ["account-ledger", target?.account, target?.from, target?.to, target?.costCenter],
-    queryFn: () =>
-      getAccountLedger({
-        data: {
-          account: target!.account,
-          from: target!.from,
-          to: target!.to,
-          ...(target?.costCenter ? { costCenter: target.costCenter } : {}),
-        },
-      }),
+    queryFn: () => {
+      const input = {
+        account: target!.account,
+        from: target!.from,
+        to: target!.to,
+        ...(target?.costCenter ? { costCenter: target.costCenter } : {}),
+      };
+      return getAccountLedger({ data: input });
+    },
     enabled: !!target,
   });
   const title = target
@@ -138,7 +139,7 @@ function AccountSheet({
         )}
         {r && (
           <div className="space-y-3 px-4 pb-6">
-            <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
               <Mini label="رصيد أول المدة" value={r.opening} />
               <Mini label="مدين" value={r.debit} />
               <Mini label="دائن" value={r.credit} />
@@ -177,7 +178,7 @@ function AccountSheet({
                         {ENTRY_SOURCE_LABELS[x.entry.source]}
                       </p>
                     </Td>
-                    <Td className="max-w-64 truncate">{x.entry.description}</Td>
+                    <Td className="max-w-64 break-words">{x.entry.description}</Td>
                     <Td num>{x.line.debit ? money(x.line.debit) : ""}</Td>
                     <Td num>{x.line.credit ? money(x.line.credit) : ""}</Td>
                     <Td num className="font-semibold">

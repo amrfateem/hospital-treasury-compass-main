@@ -5,6 +5,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
+
 interface Addresses {
   host: string;
   port: number;
@@ -53,10 +54,10 @@ export function ServerAddress({
 
   useEffect(() => {
     let alive = true;
-    fetch("/api/addresses")
-      .then((r) =>
-        r.ok ? (r.json() as Promise<Addresses>) : Promise.reject(new Error(String(r.status))),
-      )
+    const load = fetch("/api/addresses").then((r) =>
+          r.ok ? (r.json() as Promise<Addresses>) : Promise.reject(new Error(String(r.status))),
+        );
+    load
       .then((data) => {
         if (alive && data.urls?.length) setAddresses(data);
         else if (alive) setAddresses(null);
@@ -129,7 +130,7 @@ export function ServerAddress({
                   <p className="text-[11px] text-muted-foreground">
                     {index === 0 ? "الاسم الثابت" : "عنوان الشبكة"}
                   </p>
-                  <code dir="ltr" className="block truncate text-xs font-semibold">
+                  <code dir="ltr" className="block break-words text-xs font-semibold">
                     {url}
                   </code>
                 </div>

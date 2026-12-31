@@ -298,7 +298,7 @@ export function ReceiptPrinterMenu({
             />
           </div>
         )}
-        <div className="grid gap-2">
+        <div className="grid gap-4">
           <Button variant="secondary" className="w-full" onClick={onTest}>
             <Printer /> طباعة تجريبية
           </Button>

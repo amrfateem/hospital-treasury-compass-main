@@ -240,7 +240,7 @@ export function CashDetails({
               <li key={row.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-sm">
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold">{row.title}</p>
-                  <p className="truncate text-xs text-muted-foreground">{row.sub}</p>
+                  <p className="break-words text-xs text-muted-foreground">{row.sub}</p>
                 </div>
                 <span className="num font-semibold">{money(row.amount)}</span>
                 {allowed ? (
@@ -391,7 +391,7 @@ export function CashDetails({
                   </Td>
                   <Td className="font-medium">{invoice.patientName}</Td>
                   <Td className="text-xs">{deptOf(invoice.department)}</Td>
-                  <Td className="max-w-52 truncate text-xs">{services}</Td>
+                  <Td className="max-w-52 break-words text-xs">{services}</Td>
                   <Td num className="font-semibold text-income">
                     {money(amounts.total)}
                   </Td>
@@ -447,7 +447,7 @@ export function CashDetails({
                 <Td className="font-mono text-xs">
                   <span dir="ltr">{t.receiptId}</span>
                 </Td>
-                <Td className="max-w-64 truncate">{t.description}</Td>
+                <Td className="max-w-64 break-words">{t.description}</Td>
                 <Td className="text-xs">
                   {t.category ? listLabel(db.lists.expenseCategories, t.category) : "—"}
                 </Td>
@@ -496,7 +496,7 @@ export function CashDetails({
                 <Td className="font-mono text-xs">
                   <span dir="ltr">{request.number}</span>
                 </Td>
-                <Td className="max-w-64 truncate">{request.description}</Td>
+                <Td className="max-w-64 break-words">{request.description}</Td>
                 <Td className="text-xs">
                   {request.category ? listLabel(db.lists.pettyCategories, request.category) : "—"} •{" "}
                   {deptOf(request.department)}
@@ -606,7 +606,7 @@ function DetailDialog({
                 ))}
               </tbody>
             </table>
-            <dl className="grid grid-cols-2 gap-2 rounded-lg bg-muted/40 p-3 text-sm">
+            <dl className="grid grid-cols-2 gap-4 rounded-lg bg-muted/40 p-3 text-sm">
               <div>
                 <dt className="text-xs text-muted-foreground">الإجمالي</dt>
                 <dd className="num font-bold">{money(invoice.amounts.total)}</dd>
@@ -644,7 +644,7 @@ function DetailDialog({
                 {expense.description} — {dateLabel(expense.date)}
               </DialogDescription>
             </DialogHeader>
-            <dl className="grid grid-cols-2 gap-2 rounded-lg bg-muted/40 p-3 text-sm">
+            <dl className="grid grid-cols-2 gap-4 rounded-lg bg-muted/40 p-3 text-sm">
               <div>
                 <dt className="text-xs text-muted-foreground">المبلغ</dt>
                 <dd className="num font-bold text-expense">{money(expense.amount)}</dd>
@@ -690,7 +690,7 @@ function DetailDialog({
                 {pettyRow.request.description} — {dateLabel(pettyRow.request.date)}
               </DialogDescription>
             </DialogHeader>
-            <dl className="grid grid-cols-2 gap-2 rounded-lg bg-muted/40 p-3 text-sm">
+            <dl className="grid grid-cols-2 gap-4 rounded-lg bg-muted/40 p-3 text-sm">
               <div>
                 <dt className="text-xs text-muted-foreground">المبلغ</dt>
                 <dd className="num font-bold text-expense">{money(pettyRow.request.amount)}</dd>

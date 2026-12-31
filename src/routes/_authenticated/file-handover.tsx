@@ -300,7 +300,7 @@ function FileHandoverPage() {
             <tr key={h.id} className="border-b last:border-0 hover:bg-muted/30">
               <Td className="num font-semibold">{h.number}</Td>
               {showDate && (
-                <Td className="whitespace-nowrap">
+                <Td className="">
                   {dateLabel(h.date)}{" "}
                   <span className="num text-xs text-muted-foreground">{h.time}</span>
                 </Td>
@@ -403,7 +403,7 @@ function FileHandoverPage() {
         }
       />
 
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-4">
         <StatCard
           label="سراكي الفترة"
           value={int(totals.batches)}
@@ -446,7 +446,7 @@ function FileHandoverPage() {
             </p>
           )}
           {incomingDepts.map((id) => (
-            <section key={id} className="grid gap-2">
+            <section key={id} className="grid gap-4">
               <h2 className="font-bold">وارد إلى {dept(id)}</h2>
               <Register list={incoming.filter((h) => h.toDept === id)} />
             </section>
@@ -508,7 +508,7 @@ function FileHandoverPage() {
             <p className="text-sm text-muted-foreground">مفيش حركة لملف بالاسم أو الرقم ده.</p>
           )}
           {!!trail.length && (
-            <div className="ledger-card p-4">
+            <div className="ledger-card p-5">
               <p className="mb-1 text-xs text-muted-foreground">آخر مكان مسجّل للملف</p>
               {(() => {
                 const { h, it } = trail[0]!;
@@ -524,11 +524,11 @@ function FileHandoverPage() {
               })()}
             </div>
           )}
-          <ol className="grid gap-3 border-s-2 border-primary/30 ps-4">
+          <ol className="grid gap-4 border-s-2 border-primary/30 ps-4">
             {trail.map(({ h, it }, i) => (
               <li
                 key={`${h.id}-${i}`}
-                className="ledger-card flex flex-wrap items-center justify-between gap-3 p-4 text-sm"
+                className="ledger-card flex flex-wrap items-center justify-between gap-3 p-5 text-sm"
               >
                 <div>
                   <p className="font-semibold">
@@ -573,7 +573,7 @@ function FileHandoverPage() {
           </DialogHeader>
           {draft && (
             <div className="grid gap-4">
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-3">
                 <FieldRow label="القسم المُسلِّم">
                   <DeptSelect
                     value={draft.fromDept}
@@ -626,7 +626,7 @@ function FileHandoverPage() {
                 </FieldRow>
               </div>
               <div className="overflow-x-auto rounded-lg border">
-                <table className="w-full min-w-[820px] text-sm">
+                <table className="w-full text-sm">
                   <thead>
                     <tr className="bg-secondary/60 text-xs">
                       <th className="p-2 text-right">م</th>
@@ -760,7 +760,7 @@ function FileHandoverPage() {
             </DialogDescription>
           </DialogHeader>
           {receiving && (
-            <div className="grid gap-3">
+            <div className="grid gap-4">
               <div className="grid gap-1.5">
                 {receiving.items.map((it, i) => (
                   <label

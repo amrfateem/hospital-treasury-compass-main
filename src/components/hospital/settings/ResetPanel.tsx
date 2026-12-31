@@ -25,6 +25,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { int, isoDate } from "@/lib/hospital/format";
 import { getDataCounts } from "@/lib/hospital/money.functions";
+
 import { clearPeriodRange, previewClearPeriod } from "@/lib/hospital/clear-period.functions";
 import { setTestModeNow } from "@/lib/hospital/test-mode.functions";
 import { RestorePoints } from "./RestorePoints";
@@ -58,7 +59,8 @@ export function ResetPanel() {
   const { me, version, test } = useHospitalSession();
   const { data: totals } = useQuery({
     queryKey: ["data-counts", version],
-    queryFn: () => getDataCounts(),
+    queryFn: () =>
+      getDataCounts(),
   });
   const owner = me?.role === "admin";
   const [mode, setMode] = useState<ResetMode | null>(null);
@@ -84,12 +86,15 @@ export function ResetPanel() {
   ];
 
   async function download() {
-    const res = await fetch("/api/backup", { credentials: "include" });
-    if (!res.ok) {
-      toast.error("تعذّر تنزيل النسخة الاحتياطية — هذه الصفحة لمدير المستشفى.");
-      return;
+    let blob: Blob;
+    {
+      const res = await fetch("/api/backup", { credentials: "include" });
+      if (!res.ok) {
+        toast.error("تعذّر تنزيل النسخة الاحتياطية — هذه الصفحة لمدير المستشفى.");
+        return;
+      }
+      blob = await res.blob();
     }
-    const blob = await res.blob();
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -102,14 +107,17 @@ export function ResetPanel() {
 
   async function upload(file: File) {
     try {
-      const res = await fetch("/api/backup", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: await file.text(),
-      });
-      const body = (await res.json()) as { ok?: boolean; error?: string };
-      if (!res.ok || !body.ok) throw new Error(body.error ?? "تعذّرت الاستعادة.");
+      const text = await file.text();
+      {
+        const res = await fetch("/api/backup", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: text,
+        });
+        const body = (await res.json()) as { ok?: boolean; error?: string };
+        if (!res.ok || !body.ok) throw new Error(body.error ?? "تعذّرت الاستعادة.");
+      }
       await loadHospital();
       toast.success("تمت استعادة النسخة الاحتياطية.");
     } catch (e) {
@@ -126,7 +134,9 @@ export function ResetPanel() {
     }
     setBusy(true);
     try {
-      const p = (await previewClearPeriod({ data: range })) as Preview;
+      const p = (
+        await previewClearPeriod({ data: range })
+      ) as Preview;
       if (!p.count) {
         toast.info("لا توجد بيانات في هذه الفترة.");
         return;
@@ -143,7 +153,9 @@ export function ResetPanel() {
   async function confirmClear() {
     setBusy(true);
     try {
-      const r = (await clearPeriodRange({ data: range })) as { removedFile: string | null };
+      const r = (
+        await clearPeriodRange({ data: range })
+      ) as { removedFile: string | null };
       setPreview(null);
       await loadHospital();
       toast.success(
@@ -166,7 +178,7 @@ export function ResetPanel() {
       return;
     setBusy(true);
     try {
-      await setTestModeNow({ data: next });
+      await (setTestModeNow({ data: next }));
       toast.success(
         next
           ? "وضع التجربة يعمل — كل ما يُسجَّل الآن مؤقت."
@@ -187,7 +199,8 @@ export function ResetPanel() {
       invoices?: number;
       movements?: number;
       patients?: number;
-    }>((resolve, reject) => {
+    }>(async (resolve, reject) => {
+      
       const xhr = new XMLHttpRequest();
       xhr.open("POST", "/api/restore-db");
       xhr.upload.onprogress = (e) => {
@@ -207,6 +220,7 @@ export function ResetPanel() {
   }
 
   function applyUpdate(file: File) {
+    
     if (
       !window.confirm(
         "سيتم تطبيق تحديث النظام على هذا الجهاز وعلى كل الأجهزة المتصلة. هل تريد المتابعة؟",
@@ -309,9 +323,7 @@ export function ResetPanel() {
             <Upload className="size-5 text-primary" /> تحديث النظام
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            اختر ملف تحديث رسمي بصيغة <span className="font-mono text-xs">.rahma</span>. يتحقق
-            النظام من صحة الملف وتوقيعه، ثم يستبدل الملفات المتغيرة تلقائيًا ويحتفظ بنسخة من الملفات
-            القديمة للرجوع عند الحاجة.
+            {"اختر ملف تحديث رسمي بصيغة .rahma. يتحقق النظام من صحة الملف وتوقيعه، ثم يستبدل الملفات المتغيرة تلقائيًا ويحتفظ بنسخة من الملفات القديمة للرجوع عند الحاجة."}
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <Button
@@ -466,7 +478,7 @@ export function ResetPanel() {
           <p className="mt-1 text-sm text-muted-foreground">
             البيانات الحالية: {counts.map(([label, n]) => `${int(n)} ${label}`).join(" • ")}
           </p>
-          <div className="mt-4 grid gap-3 md:grid-cols-2">
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
             <div className="rounded-lg border p-4">
               <p className="font-semibold">تصفير البيانات فقط</p>
               <p className="mt-1 text-xs text-muted-foreground">

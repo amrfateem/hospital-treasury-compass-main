@@ -61,6 +61,7 @@ import { ICU_BOX_ID, MAIN_BOX_ID } from "@/lib/hospital/model";
 import { isDeskRole } from "@/lib/hospital/permissions";
 import { getTreasury } from "@/lib/hospital/treasury.functions";
 
+
 type TransferInfo = { number: string; from: string; to: string; note?: string | undefined };
 type LedgerRow = Transaction & { balance: number; transfer?: TransferInfo | undefined };
 
@@ -109,7 +110,8 @@ function TreasuryPage() {
 
   const { data: ledger } = useQuery({
     queryKey: ["treasury", version, period, dept, kind, query, scope, pageIndex],
-    queryFn: () => getTreasury({ data: { period, dept, kind, query, scope, page: pageIndex } }),
+    queryFn: () =>
+      getTreasury({ data: { period, dept, kind, query, scope, page: pageIndex } }),
   });
   const periods = ledger?.periods ?? [];
   const rows: LedgerRow[] = ledger?.rows ?? [];
@@ -139,8 +141,8 @@ function TreasuryPage() {
       const all: LedgerRow[] = [];
       for (let page = 0; ; page++) {
         const res = await getTreasury({
-          data: { period, dept, kind, query, scope, page, perPage: chunk },
-        });
+              data: { period, dept, kind, query, scope, page, perPage: chunk },
+            });
         all.push(...(res.rows as LedgerRow[]));
         if (page + 1 >= res.pages) break;
       }
@@ -204,7 +206,7 @@ function TreasuryPage() {
 
       <div
         className={cn(
-          "ledger-card mb-6 grid gap-3 p-4 sm:grid-cols-2",
+          "ledger-card mb-6 grid gap-4 p-5 sm:grid-cols-2",
           seesWholeTreasury ? "lg:grid-cols-5" : "lg:grid-cols-4",
         )}
       >
@@ -241,7 +243,7 @@ function TreasuryPage() {
         </div>
       </div>
 
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,12.5rem),1fr))] gap-4">
         <StatCard label="رصيد أول المدة" value={money(opening)} icon={Scale} />
         <StatCard label="إجمالي الداخل" value={money(totalIn)} icon={ArrowDownLeft} tone="income" />
         <StatCard
@@ -261,7 +263,7 @@ function TreasuryPage() {
 
       <div ref={tableRef} className="ledger-card scroll-mt-4 overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[960px] text-sm">
+          <table className="w-full text-sm">
             <thead>
               <tr className="border-b bg-secondary/60 text-xs text-secondary-foreground">
                 <th className="px-3 py-3 text-right font-semibold">التاريخ</th>
@@ -674,7 +676,7 @@ function TransactionDialog({
             </label>
           )}
           {!opening && (
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-4">
               {(["in", "out"] as const).map((k) => (
                 <button
                   type="button"
@@ -694,7 +696,7 @@ function TransactionDialog({
               ))}
             </div>
           )}
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor="tx-date">التاريخ</Label>
               <Input
@@ -726,7 +728,7 @@ function TransactionDialog({
             />
           </div>
           {currencies.length > 0 && (
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-4">
               <div className="grid gap-1.5">
                 <Label>العملة</Label>
                 <Select

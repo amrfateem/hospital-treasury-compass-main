@@ -33,6 +33,7 @@ import { dateLabel, int, isoDate } from "@/lib/hospital/format";
 import { useCan, useHospitalDB } from "@/lib/hospital/store";
 import { errorText } from "@/lib/hospital/upload";
 import { listLabOrders, saveLabOrder } from "@/lib/medical/medical.functions";
+
 import {
   LAB_PRESETS,
   LAB_STATUS,
@@ -104,7 +105,8 @@ function LabPage() {
   const to = toD.toISOString();
   const list = useQuery({
     queryKey: ["lab-orders", from, to, status],
-    queryFn: () => listLabOrders({ data: { status, from, to } }),
+    queryFn: () =>
+      listLabOrders({ data: { status, from, to } }),
     placeholderData: keepPreviousData,
   });
   const all = list.data ?? [];
@@ -150,21 +152,20 @@ function LabPage() {
     }
     setSaving(true);
     try {
-      const r = await saveLabOrder({
-        data: {
-          id: draft.id,
-          patientId: draft.patient.id,
-          doctorId: draft.doctorId || null,
-          tests: tests.map((t) => ({
-            name: t.name.trim(),
-            result: t.result.trim(),
-            unit: t.unit.trim(),
-            range: t.range.trim(),
-          })),
-          notes: draft.notes.trim() || null,
-          status: cancel ? "cancelled" : draft.status === "cancelled" ? "ordered" : draft.status,
-        },
-      });
+      const payload = {
+        id: draft.id,
+        patientId: draft.patient.id,
+        doctorId: draft.doctorId || null,
+        tests: tests.map((t) => ({
+          name: t.name.trim(),
+          result: t.result.trim(),
+          unit: t.unit.trim(),
+          range: t.range.trim(),
+        })),
+        notes: draft.notes.trim() || null,
+        status: cancel ? "cancelled" : draft.status === "cancelled" ? "ordered" : draft.status,
+      };
+      const r = await (saveLabOrder({ data: payload }));
       toast.success(
         cancel
           ? "اتلغى الطلب."
@@ -200,7 +201,7 @@ function LabPage() {
         }
       />
 
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,12.5rem),1fr))] gap-4">
         <StatCard label="طلبات الفترة" value={int(all.length)} icon={TestTubes} tone="primary" />
         <StatCard label="مطلوب" value={int(count("ordered"))} icon={FlaskConical} />
         <StatCard
@@ -257,7 +258,7 @@ function LabPage() {
             return (
               <tr key={o.id} className="border-b last:border-0 hover:bg-muted/30">
                 <Td className="num font-semibold">{o.orderNo}</Td>
-                <Td className="text-xs whitespace-nowrap">{stamp(o.orderedAt)}</Td>
+                <Td className="text-xs">{stamp(o.orderedAt)}</Td>
                 <Td>
                   <div className="font-semibold">{o.patientName}</div>
                   <div className="num text-xs text-muted-foreground">{o.patientMrn}</div>
@@ -348,7 +349,7 @@ function LabPage() {
             <div className="grid gap-4">
               {mode === "order" && (
                 <>
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="grid gap-5 sm:grid-cols-2">
                     <FieldRow label="المريض">
                       <PatientPicker
                         value={draft.patient}
@@ -374,7 +375,7 @@ function LabPage() {
                       </select>
                     </FieldRow>
                   </div>
-                  <div className="grid gap-2">
+                  <div className="grid gap-4">
                     <p className="text-sm font-semibold">تحاليل شائعة</p>
                     <div className="flex flex-wrap gap-1.5">
                       {LAB_PRESETS.map((p) => (
@@ -405,7 +406,7 @@ function LabPage() {
                 </>
               )}
               <div className="overflow-x-auto rounded-lg border">
-                <table className="w-full min-w-[640px] text-sm">
+                <table className="w-full text-sm">
                   <thead>
                     <tr className="bg-secondary/60 text-xs">
                       <th className="p-2 text-right">التحليل</th>

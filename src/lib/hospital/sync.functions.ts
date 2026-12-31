@@ -11,6 +11,20 @@ const state = () => import("./state.server");
 
 /** Work outside the document that must follow some operations (after they are saved). */
 async function afterOp(op: string, args: unknown, before: HospitalDB) {
+  if (op === "savePatientInvoice") {
+    const a = args as { input?: { patientId?: string | null; department?: string | null } };
+    const patientId = a.input?.patientId;
+    const department = a.input?.department?.trim();
+    if (!patientId || !department) return;
+    const { run } = await import("@/lib/local/db.server");
+    run(
+      "UPDATE patients SET department = ?, updated_at = ? WHERE id = ?",
+      department,
+      new Date().toISOString(),
+      patientId,
+    );
+    return;
+  }
   if (op !== "decidePatientDelete") return;
   const a = args as { id: string; approve: boolean };
   if (!a.approve) return;

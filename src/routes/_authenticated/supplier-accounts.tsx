@@ -107,7 +107,7 @@ function SupplierAccountsPage() {
         }
       />
 
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,12.5rem),1fr))] gap-4">
         <StatCard label="عدد الموردين" value={int(balances.length)} icon={Truck} />
         <StatCard
           label="إجمالي المستحق للموردين"
@@ -155,7 +155,7 @@ function SupplierAccountsPage() {
                   )}
                 >
                   <span className="min-w-0">
-                    <span className="block truncate font-semibold">{b.name}</span>
+                    <span className="block break-words font-semibold">{b.name}</span>
                     {b.lastDate && (
                       <span className="text-[11px] text-muted-foreground">
                         آخر حركة {dateLabel(b.lastDate)}
@@ -213,7 +213,7 @@ function SupplierAccountsPage() {
                     <Td num className="text-right">
                       {dateLabel(l.date)}
                     </Td>
-                    <Td className="font-mono text-xs whitespace-nowrap">
+                    <Td className="font-mono text-xs">
                       <span dir="ltr">{l.ref}</span>
                     </Td>
                     <Td className="text-sm">{l.description}</Td>
@@ -363,7 +363,7 @@ function PayDialog({
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             <FieldRow label="التاريخ" htmlFor="sp-date">
               <Input
                 id="sp-date"

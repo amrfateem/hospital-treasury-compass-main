@@ -75,6 +75,23 @@ describe("expense register", () => {
     expect(search.rows.map((r) => r.id)).toEqual(["f"]);
   });
 
+  it("filters by payment method", () => {
+    const db = fixture();
+    db.transactions = db.transactions.map((t) =>
+      t.id === "a" ? { ...t, method: "card" } : t.id === "f" ? { ...t, method: "transfer" } : t,
+    );
+    const card = expensesLedger(db, {
+      period: "2026-11",
+      dept: "all",
+      cat: "all",
+      box: "all",
+      method: "card",
+      query: "",
+    });
+    expect(card.rows.map((r) => r.id)).toEqual(["a"]);
+    expect(card.total).toBe(300);
+  });
+
   it("offers only the categories present in the period, before the other filters", () => {
     const db = fixture();
     const l = expensesLedger(db, {

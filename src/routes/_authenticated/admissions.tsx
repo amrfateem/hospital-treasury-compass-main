@@ -18,6 +18,7 @@ import { AdmissionAccount } from "@/components/hospital/admissions/AdmissionAcco
 import { NewAdmissionDialog } from "@/components/hospital/admissions/NewAdmissionDialog";
 import { dateLabel, int, isoDate, money, periodOf } from "@/lib/hospital/format";
 import { getAdmissions } from "@/lib/hospital/receipts.functions";
+
 import { deleteAdmission, useCan, useHospitalDB, useHospitalSession } from "@/lib/hospital/store";
 import { cn } from "@/lib/utils";
 
@@ -55,7 +56,8 @@ function AdmissionsPage() {
 
   const { data } = useQuery({
     queryKey: ["admissions", version],
-    queryFn: () => getAdmissions(),
+    queryFn: () =>
+      getAdmissions(),
   });
   const all = data ?? [];
   const rows = all
@@ -97,7 +99,7 @@ function AdmissionsPage() {
         }
       />
 
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,12.5rem),1fr))] gap-4">
         <StatCard
           label="مقيمون حاليًا"
           value={int(openOnes.length)}
@@ -120,7 +122,7 @@ function AdmissionsPage() {
         <StatCard label="خروج هذا الشهر" value={int(outThisMonth)} icon={LogOut} />
       </div>
 
-      <div className="ledger-card mb-6 flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between">
+      <div className="ledger-card mb-6 flex flex-col gap-3 p-5 md:flex-row md:items-center md:justify-between">
         <div className="flex gap-1" role="tablist" aria-label="عرض الحسابات">
           {(["open", "discharged"] as const).map((k) => (
             <button

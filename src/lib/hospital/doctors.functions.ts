@@ -52,6 +52,21 @@ type DoctorPeriod = {
 };
 let periodCache: { key: string; value: DoctorPeriod } | null = null;
 
+type DoctorReportRow = {
+  id: string;
+  name: string;
+  specialty: string;
+  departmentName: string;
+  active: boolean;
+  activity: ReturnType<(typeof import("./finance"))["doctorActivity"]>;
+  paid: number;
+};
+let reportCache: {
+  key: string;
+  rows: DoctorReportRow[];
+  specialties: string[];
+} | null = null;
+
 export const getDoctorDues = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .inputValidator((d: unknown) =>
@@ -183,6 +198,96 @@ export const getDoctorAccount = createServerFn({ method: "POST" })
     return {
       account: doctorAccount(doctor, invoices, db.doctorPayouts, data.period, db.lists.services),
       current: doctorDues(doctor, invoices, db.doctorPayouts, data.period, db.lists.services),
+    };
+  });
+
+/** Doctors' work report for an arbitrary date range and specialty (exams, revisits, extras, surgeries). */
+export const getDoctorReport = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        from: z.string().max(10),
+        to: z.string().max(10),
+        specialty: z.string().max(100),
+        query: z.string().max(100),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await requireLevel(context, "doctors", "view");
+    const [{ doctorActivity }, { matches }, { findDepartment }] = await Promise.all([
+      import("./finance"),
+      import("./search"),
+      import("./constants"),
+    ]);
+    const { db, version } = await board(context.me);
+    const key = `${context.me.id}|${version}|${data.from}|${data.to}`;
+    let report = reportCache?.key === key ? reportCache : null;
+    if (!report) {
+      const invoices = await nets(db);
+      const services = db.lists.services;
+      const rows = db.doctors
+        .map((d) => ({
+          id: d.id,
+          name: d.name,
+          specialty: d.specialty,
+          departmentName: findDepartment(db.departments, d.department).name,
+          active: d.active,
+          activity: doctorActivity(d, invoices, data.from, data.to, services),
+          paid:
+            Math.round(
+              db.doctorPayouts
+                .filter((p) => p.doctorId === d.id && p.date >= data.from && p.date <= data.to)
+                .reduce((s, p) => s + p.amount, 0) * 100,
+            ) / 100,
+        }))
+        .filter((r) => r.active || r.activity.invoices > 0 || r.activity.total > 0 || r.paid > 0);
+      report = {
+        key,
+        rows,
+        specialties: [...new Set(db.doctors.map((d) => d.specialty).filter(Boolean))].sort((a, b) =>
+          a.localeCompare(b, "ar"),
+        ),
+      };
+      reportCache = report;
+    }
+    const rows = report.rows.filter(
+      (r) =>
+        (data.specialty === "all" || r.specialty === data.specialty) &&
+        matches(data.query, r.name, r.specialty),
+    );
+    const totals = rows.reduce(
+      (s, r) => ({
+        doctors: s.doctors + 1,
+        exams: s.exams + r.activity.exams,
+        revisits: s.revisits + r.activity.revisits,
+        extras: s.extras + r.activity.extras,
+        surgeries: s.surgeries + r.activity.surgeries,
+        total: s.total + r.activity.total,
+        paid: s.paid + r.paid,
+      }),
+      { doctors: 0, exams: 0, revisits: 0, extras: 0, surgeries: 0, total: 0, paid: 0 },
+    );
+    return { rows, totals, specialties: report.specialties };
+  });
+
+/** One doctor's statement and work counts for an arbitrary date range. */
+export const getDoctorRangeStatement = createServerFn({ method: "POST" })
+  .middleware([requireAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ id: z.string().max(60), from: z.string().max(10), to: z.string().max(10) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await requireLevel(context, "doctors", "view");
+    const { doctorActivity, doctorStatementRange } = await import("./finance");
+    const { db } = await board(context.me);
+    const doctor = db.doctors.find((d) => d.id === data.id);
+    if (!doctor) return { rows: [], activity: null };
+    const invoices = await nets(db);
+    return {
+      rows: doctorStatementRange(doctor, invoices, data.from, data.to, db.lists.services),
+      activity: doctorActivity(doctor, invoices, data.from, data.to, db.lists.services),
     };
   });
 

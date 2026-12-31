@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+
+import { useHospitalSession } from "@/lib/hospital/store";
 import {
   ChevronDown,
   Eye,
@@ -60,9 +62,14 @@ const errMsg = (e: unknown) => (e instanceof Error ? e.message : "حدث خطأ�
 
 function PermissionsPage() {
   const qc = useQueryClient();
+  const { me } = useHospitalSession();
   const list = useServerFn(listStaff);
   const save = useServerFn(setStaffPermissions);
-  const staff = useQuery({ queryKey: ["staff"], queryFn: () => list() });
+  const staff = useQuery({
+    queryKey: ["staff"],
+    queryFn: () =>
+      list(),
+  });
   const people = useMemo(
     () => (staff.data ?? []).filter((u) => u.role && u.role !== "admin"),
     [staff.data],
@@ -91,7 +98,7 @@ function PermissionsPage() {
           لا يوجد موظفون بعد. أضف الحسابات من صفحة الإعدادات ثم حدد صلاحياتهم هنا.
         </div>
       )}
-      <div className="ledger-card mb-6 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="ledger-card mb-6 grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
         {LEVELS.map(({ level, icon: Icon }) => (
           <div key={level} className="flex items-start gap-2">
             <Icon className="mt-0.5 size-4 shrink-0 text-primary" />
@@ -132,7 +139,7 @@ function PermissionsPage() {
             user={current}
             onSave={async (permissions) => {
               try {
-                await save({ data: { id: current.id, permissions } });
+                await (save({ data: { id: current.id, permissions } }));
                 await qc.invalidateQueries({ queryKey: ["staff"] });
                 toast.success(`تم حفظ صلاحيات ${current.fullName}.`);
               } catch (e) {

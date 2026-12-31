@@ -26,6 +26,7 @@ import {
 } from "@/components/hospital/kit";
 import { findDepartment } from "@/lib/hospital/constants";
 import { getBudgetActuals } from "@/lib/hospital/reports.functions";
+
 import { int, money, monthLabel, periodOf } from "@/lib/hospital/format";
 import { saveBudget, useCan, useHospitalDB, useHospitalSession } from "@/lib/hospital/store";
 import type { Budget } from "@/lib/hospital/model";
@@ -85,7 +86,8 @@ function BudgetPage() {
   const { version } = useHospitalSession();
   const { data: actualRows = [] } = useQuery({
     queryKey: ["budget-actuals", version, year, months.join(",")],
-    queryFn: () => getBudgetActuals({ data: { year, months } }),
+    queryFn: () =>
+      getBudgetActuals({ data: { year, months } }),
   });
   const actual = useMemo(() => {
     const map = new Map<string, { revenue: number; expense: number }>();
@@ -134,7 +136,7 @@ function BudgetPage() {
         title="الموازنة التقديرية — المخطط مقابل الفعلي"
         description="حدد لكل قسم الإيراد والمصروف المتوقع لكل شهر، والنظام يقارنه بالفعلي من الإيصالات والمصروفات ويبين نسبة الانحراف."
       />
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,12.5rem),1fr))] gap-4">
         <StatCard label="الإيراد المخطط" value={money(t.pr)} icon={Target} hint={label} />
         <StatCard
           label="الإيراد الفعلي"
@@ -319,7 +321,7 @@ function BudgetDialog({
             اكتب المتوقع لكل شهر، أو اكتب الرقم السنوي ووزعه بالتساوي.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2">
           <div className="flex items-end gap-2">
             <Input
               type="number"

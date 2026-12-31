@@ -42,6 +42,7 @@ import { findDepartment } from "@/lib/hospital/constants";
 import { pendingRequests } from "@/lib/hospital/approvals";
 import { getReview } from "@/lib/hospital/review.functions";
 import { getInvoiceBriefs } from "@/lib/hospital/money.functions";
+
 import { reviewState, type ReviewState } from "@/lib/hospital/review-state";
 import { dateLabel, int, isoDate, money, monthLabel, periodOf } from "@/lib/hospital/format";
 import {
@@ -165,7 +166,8 @@ function TxReview({ canEdit }: { canEdit: boolean }) {
   useEffect(() => setPageIndex(0), [period, state, query]);
   const { data } = useQuery({
     queryKey: ["review", version, period, state, query, pageIndex],
-    queryFn: () => getReview({ data: { period, state, query, page: pageIndex } }),
+    queryFn: () =>
+      getReview({ data: { period, state, query, page: pageIndex } }),
   });
   const counts = data?.counts ?? { pending: 0, approved: 0, flagged: 0, changed: 0 };
   const rows = data?.rows ?? [];
@@ -173,7 +175,7 @@ function TxReview({ canEdit }: { canEdit: boolean }) {
 
   return (
     <div>
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,12.5rem),1fr))] gap-4">
         <StatCard label="لم تُراجع" value={int(counts.pending)} icon={ScanSearch} tone="copper" />
         <StatCard label="معتمدة" value={int(counts.approved)} icon={CheckCircle2} tone="income" />
         <StatCard
@@ -409,7 +411,8 @@ function Approvals() {
   const delPatients = db.patientDeleteRequests.filter((r) => r.status === "pending");
   const { data: briefs = [] } = useQuery({
     queryKey: ["invoice-briefs", reqs.map((r) => r.invoiceId).join(",")],
-    queryFn: () => getInvoiceBriefs({ data: { ids: reqs.map((r) => r.invoiceId) } }),
+    queryFn: () =>
+      getInvoiceBriefs({ data: { ids: reqs.map((r) => r.invoiceId) } }),
     enabled: reqs.length > 0,
   });
   const inv = (id: string) => briefs.find((i) => i.id === id);
@@ -691,7 +694,7 @@ function AuditLog() {
         <tbody>
           {rows.map((e) => (
             <tr key={e.id} className="border-b last:border-0 hover:bg-muted/50">
-              <Td num className="text-right text-xs whitespace-nowrap">
+              <Td num className="text-right text-xs">
                 {timeFmt.format(new Date(e.at))}
               </Td>
               <Td>

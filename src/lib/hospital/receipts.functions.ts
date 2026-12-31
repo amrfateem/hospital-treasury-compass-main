@@ -79,9 +79,13 @@ export const getReceipts = createServerFn({ method: "POST" })
     await requireLevel(context, "billing", "view");
     const { receiptsRegister } = await import("./receipts.server");
     const { dayPages } = await import("./paging");
-    const board = await viewed(context.me);
+    const { rangeInvoices } = await import("./money-read.server");
+    const { readState } = await import("./state.server");
+    const { db } = await readState();
     const today = isoDate(new Date());
-    const register = receiptsRegister(board, data, today);
+    const scoped =
+      data.period === "all" ? undefined : rangeInvoices(`${data.period}-01`, `${data.period}-31`);
+    const register = receiptsRegister(db, data, today, scoped);
     const pagesArr = dayPages(register.days);
     const page = Math.min(data.page, pagesArr.length - 1);
     return {

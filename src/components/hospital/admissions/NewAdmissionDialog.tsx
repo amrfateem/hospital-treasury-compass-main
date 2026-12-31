@@ -25,6 +25,7 @@ import {
   type PatientRefLite,
 } from "@/lib/medical/medical.functions";
 import { stayRates } from "@/lib/hospital/catalog";
+
 import { int, isoDate } from "@/lib/hospital/format";
 import { addAdmissionDeposit, openAdmission, useHospitalDB } from "@/lib/hospital/store";
 
@@ -90,7 +91,8 @@ export function NewAdmissionDialog({
     if (q.length < 2) return setSuggest([]);
     let live = true;
     const t = setTimeout(() => {
-      findPatientsForBilling({ data: { q } })
+      (findPatientsForBilling({ data: { q } })
+      )
         .then((r) => live && setSuggest(r))
         .catch(() => live && setSuggest([]));
     }, 250);
@@ -112,9 +114,9 @@ export function NewAdmissionDialog({
     if (!linked) {
       setBusy(true);
       try {
-        const p = await openPatientFromBilling({
-          data: { fullName: name.trim(), phone: phone.trim() || null },
-        });
+        const p = await (openPatientFromBilling({
+              data: { fullName: name.trim(), phone: phone.trim() || null, department: ward },
+            }));
         linked = { id: p.id, mrn: p.mrn };
       } catch {
         toast.warning("فُتح الحساب بدون ربطه بملف مريض (تعذّر فتح الملف).");
@@ -155,7 +157,7 @@ export function NewAdmissionDialog({
             والفاتورة النهائية عند الخروج.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
+        <form onSubmit={submit} className="grid gap-5 sm:grid-cols-2">
           <FieldRow label="اسم المريض" htmlFor="ad-name" className="relative">
             <Input
               id="ad-name"
@@ -313,7 +315,7 @@ export function NewAdmissionDialog({
               </FieldRow>
             </>
           )}
-          <fieldset className="grid gap-3 rounded-lg border border-primary/30 bg-primary/5 p-3 sm:col-span-2 sm:grid-cols-2">
+          <fieldset className="grid gap-4 rounded-lg border border-primary/30 bg-primary/5 p-3 sm:col-span-2 sm:grid-cols-2">
             <legend className="px-1 text-sm font-semibold">التأمين المقدم عند الدخول</legend>
             <FieldRow label="المبلغ (ج.م)" htmlFor="ad-dep">
               <Input

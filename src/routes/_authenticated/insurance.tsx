@@ -52,6 +52,7 @@ import {
   type PatientInvoice,
 } from "@/lib/hospital/store";
 import { getInsuredInvoices } from "@/lib/hospital/receipts.functions";
+
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/insurance")({
@@ -88,7 +89,8 @@ function InsurancePage() {
 
   const { data } = useQuery({
     queryKey: ["insured-invoices", version],
-    queryFn: () => getInsuredInvoices(),
+    queryFn: () =>
+      getInsuredInvoices(),
   });
   const all = data ?? [];
   const inPeriod = all.filter((r) => period === "all" || r.inv.date.startsWith(period));
@@ -144,7 +146,7 @@ function InsurancePage() {
         }
       />
 
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,12.5rem),1fr))] gap-4">
         <StatCard
           label="نصيب الجهات"
           value={money(share)}
@@ -392,7 +394,7 @@ function CollectDialog({ inv, onClose }: { inv: PatientInvoice | null; onClose: 
               required
             />
           </FieldRow>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             <FieldRow label="إلى خزينة">
               <BoxSelect value={boxId} onChange={setBoxId} />
             </FieldRow>

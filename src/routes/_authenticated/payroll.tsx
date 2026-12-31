@@ -221,7 +221,7 @@ function PayrollPage() {
       />
 
       {/* Period controls */}
-      <div className="ledger-card mb-6 flex flex-col gap-4 p-4 md:flex-row md:items-center md:justify-between">
+      <div className="ledger-card mb-6 flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           <div
             className="inline-flex rounded-lg bg-muted p-1"
@@ -301,7 +301,7 @@ function PayrollPage() {
       </div>
 
       {/* Summary */}
-      <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+      <div className="mb-6 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
         <StatCard label="الأجر الأساسي الثابت" value={money(totals.fixed)} icon={Wallet} />
         <StatCard
           label="الأجر المتغير والبدلات"
@@ -352,7 +352,7 @@ function PayrollPage() {
       {/* Table */}
       <div className="ledger-card overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1020px] text-sm">
+          <table className="w-full text-sm">
             <thead>
               <tr className="border-b bg-secondary/60 text-xs text-secondary-foreground">
                 <Th className="text-right">الموظف</Th>
@@ -379,7 +379,7 @@ function PayrollPage() {
                     <DeptBadge id={r.employee.department} />
                   </td>
                   <td className="px-3 py-3 text-xs text-muted-foreground">
-                    <p className="whitespace-nowrap text-foreground">{r.duration}</p>
+                    <p className="break-words text-foreground">{r.duration}</p>
                     <p className="num">منذ {dateLabel(r.employee.hireDate)}</p>
                   </td>
                   {annual && <Td>{int(r.months)}</Td>}
@@ -533,11 +533,7 @@ function PayrollPage() {
 }
 
 function Th({ children, className }: { children?: React.ReactNode; className?: string }) {
-  return (
-    <th className={cn("px-3 py-3 text-left font-semibold whitespace-nowrap", className)}>
-      {children}
-    </th>
-  );
+  return <th className={cn("px-3 py-3 text-left font-semibold", className)}>{children}</th>;
 }
 function Td({ children, className }: { children?: React.ReactNode; className?: string }) {
   return <td className={cn("num px-3 py-3 text-left", className)}>{children}</td>;

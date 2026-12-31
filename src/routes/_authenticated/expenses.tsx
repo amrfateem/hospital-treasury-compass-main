@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { FileDown, Layers, Plus, Receipt, Trash2, TrendingDown } from "lucide-react";
+import { FileDown, Layers, Plus, Printer, Receipt, Trash2, TrendingDown } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -43,6 +43,7 @@ import { OfficialDocument, SignatureBlock } from "@/components/hospital/Official
 import { findDepartment, GENERAL_DEPT_ID } from "@/lib/hospital/constants";
 import { dateLabel, egp, int, isoDate, money, monthLabel, periodOf } from "@/lib/hospital/format";
 import { getExpenses } from "@/lib/hospital/expenses.functions";
+
 import type { ExpenseRow } from "@/lib/hospital/expenses.server";
 import {
   addExpense,
@@ -82,16 +83,18 @@ function ExpensesPage() {
   const [dept, setDept] = useState("all");
   const [cat, setCat] = useState("all");
   const [box, setBox] = useState("all");
+  const [method, setMethod] = useState("all");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [pageIndex, setPageIndex] = useState(0);
   const [pdfRows, setPdfRows] = useState<ExpenseRow[] | null>(null);
-  useEffect(() => setPageIndex(0), [period, dept, cat, box, query]);
+  useEffect(() => setPageIndex(0), [period, dept, cat, box, method, query]);
   const pdf = usePdfExport();
 
   const { data } = useQuery({
-    queryKey: ["expenses", version, period, dept, cat, box, query, pageIndex],
-    queryFn: () => getExpenses({ data: { period, dept, cat, box, query, page: pageIndex } }),
+    queryKey: ["expenses", version, period, dept, cat, box, method, query, pageIndex],
+    queryFn: () =>
+      getExpenses({ data: { period, dept, cat, box, method, query, page: pageIndex } }),
   });
   const rows = data?.rows ?? [];
   const total = data?.total ?? 0;
@@ -100,24 +103,28 @@ function ExpensesPage() {
   const byCat = data?.byCat ?? [];
   const byDept = data?.byDept ?? [];
   const scope = period === "all" ? "كل الفترات" : `شهر ${monthLabel(period)}`;
+  const methodName = (id: string | undefined) =>
+    db.lists.paymentMethods.find((m) => m.id === (id ?? "cash"))?.name ?? id ?? "نقدي";
 
-  async function exportPdf() {
+  async function runReport(kind: "pdf" | "print") {
     if (pdf.busy) return;
     if (
       count > 1000 &&
       !window.confirm(
-        `السجل فيه ${int(count)} حركة — تجهيز ملف PDF قد يستغرق دقيقة أو أكثر. هل تريد المتابعة؟`,
+        `السجل فيه ${int(count)} حركة — تجهيز التقرير قد يستغرق دقيقة أو أكثر. هل تريد المتابعة؟`,
       )
     )
       return;
     const loading = toast.loading(`جارٍ تجهيز ${int(count)} حركة…`);
     try {
       const all = await fetchAllPages<ExpenseRow>((page, perPage) =>
-        getExpenses({ data: { period, dept, cat, box, query, page, perPage } }),
+        getExpenses({ data: { period, dept, cat, box, method, query, page, perPage } }),
       );
       setPdfRows(all);
       await new Promise((r) => requestAnimationFrame(r));
-      await pdf.run(`سجل-المصروفات-${period}.pdf`, "تم تصدير سجل المصروفات.");
+      await new Promise((r) => requestAnimationFrame(r));
+      if (kind === "pdf") await pdf.run(`سجل-المصروفات-${period}.pdf`, "تم تصدير سجل المصروفات.");
+      else await pdf.print();
     } finally {
       toast.dismiss(loading);
     }
@@ -142,8 +149,11 @@ function ExpensesPage() {
                 </Link>
               </Button>
             )}
-            <Button variant="outline" disabled={pdf.busy} onClick={() => void exportPdf()}>
-              <FileDown /> {pdf.busy ? "جارٍ التصدير..." : "تصدير PDF"}
+            <Button variant="outline" disabled={pdf.busy} onClick={() => void runReport("pdf")}>
+              <FileDown /> {pdf.busy ? "جارٍ التجهيز..." : "تصدير PDF"}
+            </Button>
+            <Button variant="outline" disabled={pdf.busy} onClick={() => void runReport("print")}>
+              <Printer /> طباعة التقرير
             </Button>
           </>
         }
@@ -166,6 +176,13 @@ function ExpensesPage() {
           </SelectContent>
         </Select>
         <BoxSelect value={box} onChange={setBox} allowAll className="md:w-52" />
+        <MethodSelect
+          value={method}
+          onChange={setMethod}
+          allowAll
+          label="طريقة الدفع"
+          className="md:w-44"
+        />
         <SearchBox
           value={query}
           onChange={setQuery}
@@ -174,7 +191,7 @@ function ExpensesPage() {
         />
       </FilterBar>
 
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,12.5rem),1fr))] gap-4">
         <StatCard
           label="إجمالي المصروفات"
           value={money(total)}
@@ -199,7 +216,7 @@ function ExpensesPage() {
         />
       </div>
 
-      <div className="mb-6 grid gap-4 lg:grid-cols-2">
+      <div className="mb-6 grid gap-6 lg:grid-cols-2">
         <Breakdown title="حسب بند المصروف" groups={byCat} />
         <Breakdown title="حسب القسم" groups={byDept} />
       </div>
@@ -292,6 +309,7 @@ function ExpensesPage() {
               <th>رقم الإيصال</th>
               <th>البند</th>
               <th>القسم</th>
+              <th>طريقة الدفع</th>
               <th>البيان</th>
               <th>المبلغ</th>
             </tr>
@@ -303,12 +321,13 @@ function ExpensesPage() {
                 <td dir="ltr">{t.receiptId}</td>
                 <td>{t.cat.label}</td>
                 <td>{findDepartment(db.departments, t.department).name}</td>
+                <td>{methodName(t.method)}</td>
                 <td className="text-start">{t.description}</td>
                 <td>{money(t.amount)}</td>
               </tr>
             ))}
             <tr className="doc-total" data-pdf-break>
-              <td colSpan={5} className="text-start">
+              <td colSpan={6} className="text-start">
                 الإجمالي
               </td>
               <td>{money(total)}</td>
@@ -329,14 +348,14 @@ function Breakdown({
   groups: { id: string; label: string; total: number; share: number; count: number }[];
 }) {
   return (
-    <section className="ledger-card p-4">
+    <section className="ledger-card p-5">
       <h2 className="mb-3 font-bold">{title}</h2>
       {groups.length ? (
         <ul className="space-y-2.5">
           {groups.slice(0, 8).map((g) => (
             <li key={g.id}>
               <div className="mb-1 flex items-center justify-between gap-2 text-sm">
-                <span className="truncate">{g.label}</span>
+                <span className="break-words">{g.label}</span>
                 <span className="num shrink-0 font-semibold">{money(g.total)}</span>
               </div>
               <div className="h-1.5 overflow-hidden rounded-full bg-muted">
@@ -414,7 +433,7 @@ function ExpenseDialog({
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             <FieldRow label="التاريخ" htmlFor="ex-date">
               <Input
                 id="ex-date"
@@ -450,7 +469,7 @@ function ExpenseDialog({
               placeholder="مثال: فاتورة كهرباء شهر نوفمبر"
             />
           </FieldRow>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2">
             <FieldRow label="المستفيد (اختياري)" htmlFor="ex-to">
               <Input
                 id="ex-to"

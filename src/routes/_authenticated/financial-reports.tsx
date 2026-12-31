@@ -55,6 +55,7 @@ import {
 } from "@/lib/hospital/ledger";
 import { getFinancialStatements } from "@/lib/hospital/reports.functions";
 import { getJournalPage } from "@/lib/hospital/journal.functions";
+
 import { useHospitalDB, useHospitalSession } from "@/lib/hospital/store";
 import { BranchSelect } from "@/components/hospital/BranchSelect";
 
@@ -93,10 +94,10 @@ function FinancialReportsPage() {
   const cc = center === "all" ? undefined : center;
   const { data } = useQuery({
     queryKey: ["financial", version, range.from, range.to, branch, center],
-    queryFn: () =>
-      getFinancialStatements({
-        data: { from: range.from, to: range.to, branch, ...(cc ? { center: cc } : {}) },
-      }),
+    queryFn: () => {
+      const input = { from: range.from, to: range.to, branch, ...(cc ? { center: cc } : {}) };
+      return getFinancialStatements({ data: input });
+    },
   });
   const empty = { revenue: [], expenses: [], totalRevenue: 0, totalExpenses: 0, net: 0 };
   const income = data?.income ?? empty;
@@ -138,9 +139,18 @@ function FinancialReportsPage() {
               if (tab !== "journal")
                 return void pdf.run(`${tabTitle[tab]}-${range.to}.pdf`, "تم تصدير التقرير.");
               // The printed journal shows the newest 800 entries; fetch them, then print.
-              void getJournalPage({
-                data: { from: range.from, to: range.to, branch, query: "", page: 0, perPage: 800 },
-              })
+              void (
+                getJournalPage({
+                      data: {
+                        from: range.from,
+                        to: range.to,
+                        branch,
+                        query: "",
+                        page: 0,
+                        perPage: 800,
+                      },
+                    })
+              )
                 .then(async (res) => {
                   setPdfEntries(res.rows);
                   await new Promise((r) => requestAnimationFrame(r));
@@ -167,7 +177,7 @@ function FinancialReportsPage() {
         )}
       </FilterBar>
 
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,12.5rem),1fr))] gap-4">
         <StatCard
           label="الإيرادات"
           value={money(income.totalRevenue)}
@@ -246,7 +256,7 @@ function FinancialReportsPage() {
                 الميزانية غير متوازنة — راجع القيود.
               </p>
             )}
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className="grid gap-6 lg:grid-cols-2">
               <TableCard minWidth={420}>
                 <tbody>
                   <StatementSection
@@ -353,7 +363,7 @@ function FinancialReportsPage() {
           </TabsContent>
 
           <TabsContent value="cash">
-            <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,12.5rem),1fr))] gap-4">
               <StatCard label="رصيد أول المدة" value={money(cash.opening)} icon={Landmark} />
               <StatCard
                 label="المقبوضات"
@@ -375,7 +385,7 @@ function FinancialReportsPage() {
               />
             </div>
             {!!cash.rows.length && (
-              <div className="ledger-card mb-4 h-72 p-4" dir="ltr">
+              <div className="ledger-card mb-4 h-72 p-5" dir="ltr">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={cash.rows.map((r) => ({ ...r, day: r.date.slice(5) }))}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
@@ -715,7 +725,7 @@ function JournalList({
                   {ENTRY_SOURCE_LABELS[e.source]}
                 </p>
               </Td>
-              <Td className="max-w-72 truncate">{e.description}</Td>
+              <Td className="max-w-72 break-words">{e.description}</Td>
               <Td className="text-xs text-muted-foreground">
                 {e.lines.map((l) => `${l.debit ? "من" : "إلى"} ${name(l.account)}`).join(" • ")}
               </Td>

@@ -17,6 +17,7 @@ import type { Me } from "./me";
 
 export interface DashboardData {
   today: { receipts: number; paid: number; inpatients: number; waiting: number };
+  month: { receipts: number; paid: number };
   cash: { main: number; icu: number; banks: number };
   totals: { day: PeriodTotals; month: PeriodTotals; year: PeriodTotals };
   depts: { id: string; inn: number; out: number; net: number }[];
@@ -26,10 +27,15 @@ export interface DashboardData {
   hasBanks: boolean;
 }
 
+let cache: { key: string; value: DashboardData } | null = null;
+
 export async function dashboardData(me: Me, today: string, period: string): Promise<DashboardData> {
-  const { db: full } = await readState();
+  const { db: full, version } = await readState();
+  const key = `${me.id}|${version}|${today}|${period}|${JSON.stringify(me)}`;
+  if (cache?.key === key) return cache.value;
   const db = viewFor(full, me);
   const todays = db.patientInvoices.filter((i) => i.date === today);
+  const monthly = db.patientInvoices.filter((i) => i.date.startsWith(period));
   const entries = buildJournal(db, today);
   const monthTx = db.transactions.filter((t) => t.date.startsWith(period));
   const depts = db.departments
@@ -42,12 +48,16 @@ export async function dashboardData(me: Me, today: string, period: string): Prom
     .filter((x) => x.inn + x.out > 0)
     .sort((a, b) => b.inn + b.out - (a.inn + a.out));
   const banks = db.cashboxes.filter((b) => isBank(b) && b.active);
-  return {
+  const value: DashboardData = {
     today: {
       receipts: todays.length,
       paid: todays.reduce((s, i) => s + invoiceAmounts(i).paidNow, 0),
       inpatients: db.admissions.filter((a) => a.status === "open").length,
       waiting: approvableCount(db, me),
+    },
+    month: {
+      receipts: monthly.length,
+      paid: monthly.reduce((s, i) => s + invoiceAmounts(i).paidNow, 0),
     },
     cash: {
       main: boxBalance(MAIN_BOX_ID, db.transactions, db.transfers),
@@ -67,4 +77,6 @@ export async function dashboardData(me: Me, today: string, period: string): Prom
     empty: !db.transactions.length && !db.employees.length,
     hasBanks: banks.length > 0,
   };
+  cache = { key, value };
+  return value;
 }

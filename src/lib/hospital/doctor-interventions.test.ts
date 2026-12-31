@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { doctorAccount, doctorDay, doctorDues, doctorStatement } from "./finance";
+import { doctorAccount, doctorActivity, doctorDay, doctorDues, doctorStatement } from "./finance";
 import { buildJournal } from "./ledger";
 import {
   emptyDB,
@@ -152,6 +152,47 @@ describe("doctors' share on interventions (ECG, stitching)", () => {
     expect(
       doctorDues(special, db.patientInvoices, [], "2026-11", db.lists.services).interventions,
     ).toBe(80);
+  });
+
+  it("counts examinations, revisits and extra services over a date range", () => {
+    let db = setup();
+    const revisit: ServiceItem = {
+      id: "s-revisit",
+      name: "استشارة (إعادة خلال أسبوعين)",
+      price: 150,
+      department: "clinics",
+      kind: "consult",
+    };
+    db = runOp(db, "saveListItem", { key: "services", item: revisit }, ctx(4));
+    db = runOp(
+      db,
+      "savePatientInvoice",
+      receipt(
+        "i1",
+        "2026-11-14",
+        [
+          { description: "كشف باطنة", qty: 1, unitPrice: 300 },
+          { description: revisit.name, qty: 1, unitPrice: 150 },
+          { description: "رسم قلب", qty: 2, unitPrice: 200 },
+        ],
+        "dA",
+      ),
+      ctx(10),
+    );
+    db = runOp(
+      db,
+      "savePatientInvoice",
+      receipt("i2", "2026-10-14", [{ description: "كشف باطنة", qty: 1, unitPrice: 300 }], "dA"),
+      ctx(11),
+    );
+    const a = doctorActivity(
+      drA,
+      db.patientInvoices,
+      "2026-11-01",
+      "2026-11-30",
+      db.lists.services,
+    );
+    expect(a).toMatchObject({ invoices: 1, exams: 1, revisits: 1, extras: 2, total: 280 });
   });
 
   it("refuses a receipt with an intervention that carries a share but no doctor", () => {

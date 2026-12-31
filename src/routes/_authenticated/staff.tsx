@@ -107,7 +107,7 @@ function StaffPage() {
           )
         }
       />
-      <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="على رأس العمل" value={int(active.length)} icon={Users} tone="primary" />
         <StatCard label="بعقد موقَّع" value={int(signed)} icon={FileSignature} tone="income" />
         <StatCard
