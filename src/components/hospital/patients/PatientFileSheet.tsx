@@ -25,15 +25,15 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   BoxSelect,
   DeptSelect,
+  DocInfoGrid,
   FieldRow,
   MethodSelect,
   Pager,
   usePaged,
+  usePdfExport,
 } from "@/components/hospital/kit";
+import { OfficialDocument, SignatureBlock } from "@/components/hospital/OfficialDocument";
 import { StatCard } from "@/components/hospital/ui";
-import { layoutOf, useReceiptPrinter } from "@/lib/hospital/receipt-printer";
-import { isNativePrint, printReceiptNative } from "@/lib/hospital/native-print";
-import { printableWidth, printHtml, thermalPaymentHtml } from "@/lib/hospital/thermal-receipt";
 import { findDepartment } from "@/lib/hospital/constants";
 import { listFiles } from "@/lib/hospital/files.functions";
 import { invoiceAmounts } from "@/lib/hospital/finance";
@@ -497,7 +497,7 @@ export function CollectDialog({
 }) {
   const { me } = useHospitalSession();
   const db = useHospitalDB();
-  const [printer] = useReceiptPrinter();
+  const pdf = usePdfExport();
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState(db.lists.paymentMethods[0]?.id ?? "cash");
   const [boxId, setBoxId] = useState(
@@ -516,35 +516,6 @@ export function CollectDialog({
   const [printFailed, setPrintFailed] = useState(false);
   const desk = isDeskRole(me?.role);
   const boxName = db.cashboxes.find((b) => b.id === boxId)?.name ?? boxId;
-  async function printVoucher(r: NonNullable<typeof receipt>) {
-    const html = thermalPaymentHtml(
-      db,
-      {
-        patientName: patient.fullName,
-        mrn: patient.mrn ?? undefined,
-        phone: patient.phone ?? undefined,
-        ...r,
-      },
-      { ...layoutOf(printer), copies: printer.copies, printedAt: Date.now() },
-    );
-    try {
-      if (printer.silent && isNativePrint()) {
-        await printReceiptNative(html, {
-          widthMm: printer.width,
-          printableMm: printableWidth(printer.width, printer.printableMm),
-          copies: printer.copies,
-          printer: printer.printer,
-          cut: true,
-        });
-      } else {
-        await printHtml(html, printer.width, printer.page);
-      }
-      return true;
-    } catch (e) {
-      console.error(e);
-      return false;
-    }
-  }
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     const n = Number(amount || remaining);
@@ -578,16 +549,16 @@ export function CollectDialog({
       by: me?.name ?? "",
     };
     setReceipt(next);
-    if (printer.silent && isNativePrint()) {
-      setTimeout(() => {
-        void printVoucher(next).then((ok) => {
+    setTimeout(() => {
+      void pdf
+        .print(
+          "تم حفظ السداد بنجاح، لكن تعذّر فتح نافذة الطباعة. السداد مسجّل ولا يحتاج إعادته.",
+        )
+        .then((ok) => {
           if (ok) setReceipt(null);
           else setPrintFailed(true);
         });
-      }, 150);
-    } else {
-      setPrintFailed(true);
-    }
+    }, 150);
   }
   return (
     <>
@@ -597,7 +568,7 @@ export function CollectDialog({
             <DialogTitle>سداد الباقي — {patient.fullName}</DialogTitle>
             <DialogDescription>
               المتبقي عليه {egp(remaining)}. اختر الخزينة التي تستلم المبلغ؛ يُضاف المبلغ لإيرادات
-              اليوم ويقل المتبقي في ملفه، ويمكن طباعة سند السداد.
+              اليوم ويقل المتبقي في ملفه، وتُفتح طباعة سند السداد تلقائيًا.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={submit} className="grid gap-4">
@@ -650,15 +621,14 @@ export function CollectDialog({
               type="button"
               variant="outline"
               onClick={() => {
-                if (!receipt) return;
-                void printVoucher(receipt).then((ok) => {
-                  if (ok) {
-                    setPrintFailed(false);
-                    setReceipt(null);
-                  } else {
-                    toast.info("السداد مسجّل بالفعل — جرّب الطباعة لاحقًا من ملف المريض.");
-                  }
-                });
+                void pdf
+                  .print("تعذّر فتح نافذة الطباعة — السداد مسجّل بالفعل.")
+                  .then((ok) => {
+                    if (ok) {
+                      setPrintFailed(false);
+                      setReceipt(null);
+                    }
+                  });
               }}
             >
               طباعة السند
@@ -675,6 +645,37 @@ export function CollectDialog({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <OfficialDocument
+        ref={pdf.ref}
+        settings={db.settings}
+        title="سند سداد المتبقي"
+        subtitle={receipt ? `بتاريخ ${dateLabel(receipt.date)}` : undefined}
+        issuedOn={dateLabel(isoDate(new Date()))}
+        format="a5"
+      >
+        {receipt && (
+          <>
+            <DocInfoGrid
+              items={[
+                ["اسم المريض", patient.fullName],
+                ["رقم الملف", patient.mrn || "—"],
+                ["التليفون", patient.phone || "—"],
+                ["المبلغ المسدد", egp(receipt.amount)],
+                ["المتبقي بعد السداد", egp(receipt.remainingAfter)],
+                ["طريقة الدفع", receipt.methodName],
+                ["الخزينة", receipt.boxName],
+                ["المستلم", receipt.by || "—"],
+              ]}
+            />
+            <p style={{ marginTop: 12, fontSize: 12.5 }}>
+              تم تسجيل المبلغ وإضافته إلى إيرادات اليوم. هذا السند يفيد بسداد{" "}
+              <b>{egp(receipt.amount)}</b> من المتبقي على المريض <b>{patient.fullName}</b>، والمتبقي
+              بعد السداد <b>{egp(receipt.remainingAfter)}</b>.
+            </p>
+            <SignatureBlock roles={["المستلم", "المريض"]} />
+          </>
+        )}
+      </OfficialDocument>
     </>
   );
 }
