@@ -1,6 +1,17 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { isDeskRole } from "@/lib/hospital/permissions";
-import { HandCoins, Loader2, Pencil, Trash2, Upload } from "lucide-react";
+import {
+  CalendarDays,
+  FileText,
+  HandCoins,
+  Loader2,
+  Pencil,
+  ReceiptText,
+  Trash2,
+  Upload,
+  UserRound,
+  Wallet,
+} from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -30,7 +41,7 @@ import {
   Pager,
   usePaged,
 } from "@/components/hospital/kit";
-import { StatCard } from "@/components/hospital/ui";
+import { DeptBadge, StatCard } from "@/components/hospital/ui";
 import { layoutOf, printThermalHtml, useReceiptPrinter } from "@/lib/hospital/receipt-printer";
 import { thermalPaymentHtml } from "@/lib/hospital/thermal-receipt";
 import { findDepartment } from "@/lib/hospital/constants";
@@ -74,7 +85,11 @@ export function PatientFileSheet({
 }) {
   return (
     <Sheet open={!!patientId} onOpenChange={onOpenChange}>
-      <SheetContent side="left" dir="rtl" className="w-full overflow-y-auto sm:max-w-2xl">
+      <SheetContent
+        side="left"
+        dir="rtl"
+        className="w-full overflow-y-auto border-s border-border/70 bg-background sm:max-w-3xl"
+      >
         {patientId && (
           <PatientFile id={patientId} onEdit={onEdit} onClose={() => onOpenChange(false)} />
         )}
@@ -214,33 +229,58 @@ function PatientFile({
 
   return (
     <>
-      <SheetHeader className="text-right sm:text-right">
-        <SheetTitle className="font-display text-2xl">{p.fullName}</SheetTitle>
-        <SheetDescription>
-          ملف{" "}
-          <span dir="ltr" className="num">
-            {p.mrn}
-          </span>{" "}
-          — مفتوح منذ {dateLabel(p.createdAt.slice(0, 10))}
-        </SheetDescription>
+      <SheetHeader className="border-b border-border/70 pb-5 text-right sm:text-right">
+        <div className="flex items-start gap-3">
+          <span className="stat-icon size-11 shrink-0 text-primary" aria-hidden="true">
+            <UserRound className="size-5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <SheetTitle className="break-words font-display text-2xl leading-tight">
+              {p.fullName}
+            </SheetTitle>
+            <SheetDescription className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+              <span
+                dir="ltr"
+                className="num inline-flex items-center rounded-full bg-muted px-2.5 py-1 font-mono text-[11px] font-semibold text-foreground"
+              >
+                {p.mrn}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <CalendarDays className="size-3.5 shrink-0" aria-hidden="true" />
+                مفتوح منذ {dateLabel(p.createdAt.slice(0, 10))}
+              </span>
+              <span className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary">
+                {deptName}
+              </span>
+            </SheetDescription>
+          </div>
+        </div>
       </SheetHeader>
-      <div className="mt-2 grid gap-4 px-4 sm:grid-cols-3">
+      <div className="mt-4 grid gap-3 px-4 sm:grid-cols-3">
         <StatCard
           label="إجمالي المطلوب منه"
           value={m ? egp(m.billed) : "…"}
           hint={m ? `${int(m.receipts)} إيصال` : undefined}
+          icon={ReceiptText}
+          tone="primary"
         />
-        <StatCard label="المدفوع" value={m ? egp(m.paidAtDesk + m.collected) : "…"} tone="income" />
+        <StatCard
+          label="المدفوع"
+          value={m ? egp(m.paidAtDesk + m.collected) : "…"}
+          icon={Wallet}
+          tone="income"
+        />
         <StatCard
           label="المتبقي عليه"
           value={m ? egp(m.remaining) : "…"}
+          icon={HandCoins}
           tone={m && m.remaining > 0 ? "expense" : "default"}
         />
       </div>
-      <div className="flex flex-wrap items-center gap-2 px-4 pt-3">
+      <div className="mx-4 mt-4 flex flex-wrap items-center gap-2 rounded-xl border bg-card/70 p-3">
         {canSetDepartment ? (
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-            <span className="text-xs font-medium text-muted-foreground">القسم</span>
+            <span className="shrink-0 text-xs font-medium text-muted-foreground">القسم</span>
             <DeptSelect
               value={p.department ?? "all"}
               onChange={(v) => void changeDepartment(v)}
@@ -254,20 +294,28 @@ function PatientFile({
           <span className="text-xs font-medium text-muted-foreground">القسم: {deptName}</span>
         )}
         {m && m.remaining > 0 && (
-          <span className="rounded-full bg-expense/10 px-3 py-1 text-sm font-bold text-expense">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-expense/10 px-3 py-1 text-xs font-bold text-expense">
+            <HandCoins className="size-3.5" aria-hidden="true" />
             المتبقي: {egp(m.remaining)}
           </span>
         )}
-        {canEdit && (
-          <Button variant="outline" onClick={() => onEdit(p)}>
-            <Pencil /> تعديل البيانات
-          </Button>
-        )}
-        {canAdd && !pendingDelete && (
-          <Button variant="ghost" className="text-destructive" onClick={() => setDeleting(true)}>
-            <Trash2 /> حذف الملف
-          </Button>
-        )}
+        <div className="ms-auto flex flex-wrap items-center gap-2">
+          {canEdit && (
+            <Button size="sm" variant="outline" onClick={() => onEdit(p)}>
+              <Pencil /> تعديل البيانات
+            </Button>
+          )}
+          {canAdd && !pendingDelete && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="text-destructive"
+              onClick={() => setDeleting(true)}
+            >
+              <Trash2 /> حذف الملف
+            </Button>
+          )}
+        </div>
       </div>
       {pendingDelete && (
         <p className="mx-4 mt-3 rounded-md border border-dashed border-destructive/50 bg-destructive/5 px-3 py-2 text-sm">
@@ -282,68 +330,102 @@ function PatientFile({
       )}
 
       <Tabs defaultValue="receipts" dir="rtl" className="px-4 pt-4 pb-6">
-        <TabsList className="mb-3">
-          <TabsTrigger value="receipts">الإيصالات ({int(receipts.length)})</TabsTrigger>
-          <TabsTrigger value="info">البيانات</TabsTrigger>
-          <TabsTrigger value="visits">الزيارات ({int(file.data?.visits.length ?? 0)})</TabsTrigger>
-          <TabsTrigger value="files">المرفقات</TabsTrigger>
+        <TabsList className="mb-4 h-auto w-full justify-start gap-1 overflow-x-auto rounded-xl bg-muted/70 p-1">
+          <TabsTrigger value="receipts" className="gap-1.5 px-3 py-1.5 text-xs sm:text-sm">
+            <ReceiptText className="size-3.5" aria-hidden="true" />
+            الإيصالات ({int(receipts.length)})
+          </TabsTrigger>
+          <TabsTrigger value="info" className="px-3 py-1.5 text-xs sm:text-sm">
+            البيانات
+          </TabsTrigger>
+          <TabsTrigger value="visits" className="px-3 py-1.5 text-xs sm:text-sm">
+            الزيارات ({int(file.data?.visits.length ?? 0)})
+          </TabsTrigger>
+          <TabsTrigger value="files" className="px-3 py-1.5 text-xs sm:text-sm">
+            المرفقات
+          </TabsTrigger>
           {id.startsWith("legacy-") && (
-            <TabsTrigger value="legacy">
+            <TabsTrigger value="legacy" className="px-3 py-1.5 text-xs sm:text-sm">
               السيستم القديم ({int(legacy.data?.length ?? 0)})
             </TabsTrigger>
           )}
         </TabsList>
-        <TabsContent value="receipts">
+        <TabsContent value="receipts" className="mt-0">
           {receipts.length ? (
             <>
-              <ul className="ledger-card divide-y">
+              <ul className="grid gap-3">
                 {pagedReceipts.rows.map((inv) => {
                   const a = invoiceAmounts(inv);
                   const own = inv.credit?.accountId.startsWith("pt-") ? a.credit : 0;
                   const left = own > 0 ? (receiptRemaining[inv.id] ?? own) : 0;
+                  const services = inv.items.map((it) => it.description);
                   return (
-                    <li
-                      key={inv.id}
-                      className="grid grid-cols-[1fr_auto] gap-1 px-3 py-2.5 text-sm"
-                    >
-                      <span>
-                        <span className="num font-mono text-xs" dir="ltr">
-                          {inv.number}
-                        </span>{" "}
-                        — {findDepartment(db.departments, inv.department).name}
-                        <span className="block text-xs text-muted-foreground">
-                          {dateLabel(inv.date)} •{" "}
-                          {inv.items
-                            .map((i) => i.description)
-                            .slice(0, 3)
-                            .join("، ")}
-                        </span>
-                      </span>
-                      <span className="flex flex-col items-end gap-1 text-left">
-                        <span className="num block font-semibold">{money(a.patientShare)}</span>
-                        {own > 0 ? (
-                          left > 0.001 ? (
-                            <>
-                              <span className="num text-xs text-expense">
-                                متبقي {money(left)}
-                                {left < own - 0.005 ? ` من ${money(own)}` : ""}
+                    <li key={inv.id} className="ledger-card min-w-0 p-4 transition-colors hover:border-primary/30">
+                      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                        <div className="flex min-w-0 flex-1 items-start gap-3">
+                          <span
+                            className="stat-icon shrink-0 text-primary"
+                            aria-hidden="true"
+                          >
+                            <ReceiptText className="size-4.5" />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span
+                                dir="ltr"
+                                className="num rounded-md bg-muted px-2 py-0.5 font-mono text-[11px] font-semibold text-foreground"
+                              >
+                                {inv.number}
                               </span>
-                              {canCollect && (
-                                <Button
-                                  size="sm"
-                                  onClick={() => setCollecting({ invoice: inv, remaining: left })}
-                                >
-                                  <HandCoins /> سداد الباقي
-                                </Button>
-                              )}
-                            </>
+                              <DeptBadge id={inv.department} />
+                            </div>
+                            <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                              <CalendarDays className="size-3.5 shrink-0" aria-hidden="true" />
+                              <span>{dateLabel(inv.date)}</span>
+                            </p>
+                            {services.length > 0 && (
+                              <p className="mt-2 break-words text-sm leading-6">{services.join("، ")}</p>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex flex-col items-end gap-2 border-t border-border/60 pt-3 text-left sm:min-w-44 sm:border-s sm:border-t-0 sm:ps-4 sm:pt-0">
+                          <div>
+                            <span className="num block font-display text-lg font-bold leading-none">
+                              {money(a.patientShare)}
+                            </span>
+                            <span className="mt-1 block text-[11px] font-medium text-muted-foreground">
+                              إجمالي الإيصال
+                            </span>
+                          </div>
+                          {own > 0 ? (
+                            left > 0.001 ? (
+                              <>
+                                <span className="num inline-flex items-center rounded-full bg-expense/10 px-2.5 py-1 text-xs font-bold text-expense">
+                                  متبقي {money(left)}
+                                  {left < own - 0.005 ? ` من ${money(own)}` : ""}
+                                </span>
+                                {canCollect && (
+                                  <Button
+                                    size="sm"
+                                    className="gap-1.5"
+                                    onClick={() => setCollecting({ invoice: inv, remaining: left })}
+                                  >
+                                    <HandCoins className="size-4" /> سداد الباقي
+                                  </Button>
+                                )}
+                              </>
+                            ) : (
+                              <span className="inline-flex items-center rounded-full bg-income/10 px-2.5 py-1 text-xs font-semibold text-income">
+                                سُدِّد المتبقي
+                              </span>
+                            )
                           ) : (
-                            <span className="text-xs text-income">سُدِّد المتبقي</span>
-                          )
-                        ) : (
-                          <span className="text-xs text-income">مدفوع</span>
-                        )}
-                      </span>
+                            <span className="inline-flex items-center rounded-full bg-income/10 px-2.5 py-1 text-xs font-semibold text-income">
+                              مدفوع
+                            </span>
+                          )}
+                        </div>
+                      </div>
                     </li>
                   );
                 })}
@@ -356,49 +438,68 @@ function PatientFile({
               />
             </>
           ) : (
-            <p className="ledger-card p-6 text-center text-sm text-muted-foreground">
-              لا توجد إيصالات مربوطة بهذا الملف بعد.
-            </p>
+            <div className="ledger-card flex flex-col items-center gap-2 p-10 text-center">
+              <ReceiptText className="size-7 text-muted-foreground/60" aria-hidden="true" />
+              <p className="text-sm text-muted-foreground">لا توجد إيصالات مربوطة بهذا الملف بعد.</p>
+            </div>
           )}
           {m && m.collected > 0 && (
-            <p className="mt-2 text-xs text-muted-foreground">
+            <p className="mt-3 text-xs text-muted-foreground">
               حُصِّل من المتبقي لاحقًا: {egp(m.collected)}
             </p>
           )}
         </TabsContent>
-        <TabsContent value="info">
-          <dl className="grid grid-cols-[8rem_1fr] gap-x-3 gap-y-2 text-sm">
+        <TabsContent value="info" className="mt-0">
+          <dl className="grid gap-3 sm:grid-cols-2">
             {info.map(([k, v]) => (
-              <div key={k} className="contents">
-                <dt className="text-muted-foreground">{k}</dt>
-                <dd className={cn((k === "رقم الملف" || k === "الرقم القومي") && "num")}>{v}</dd>
+              <div key={k} className="min-w-0 rounded-xl border bg-card p-3">
+                <dt className="text-[11px] font-medium text-muted-foreground">{k}</dt>
+                <dd
+                  className={cn(
+                    "mt-1 break-words text-sm font-semibold",
+                    (k === "رقم الملف" || k === "الرقم القومي") && "num",
+                  )}
+                >
+                  {v}
+                </dd>
               </div>
             ))}
           </dl>
-          {p.notes && <p className="mt-3 rounded-md bg-muted/60 p-3 text-sm">{p.notes}</p>}
+          {p.notes && (
+            <div className="mt-4 rounded-xl border bg-muted/40 p-4 text-sm">
+              <p className="mb-1 text-[11px] font-semibold text-muted-foreground">ملاحظات</p>
+              <p className="whitespace-pre-wrap break-words">{p.notes}</p>
+            </div>
+          )}
         </TabsContent>
-        <TabsContent value="visits">
+        <TabsContent value="visits" className="mt-0">
           {file.data?.visits.length ? (
-            <ul className="ledger-card divide-y text-sm">
+            <ul className="grid gap-3 text-sm">
               {file.data.visits.map((v) => (
-                <li key={v.id} className="px-3 py-2.5">
-                  <span className="font-semibold">{dateLabel(v.visitDate)}</span> —{" "}
-                  {findDepartment(db.departments, v.department).name}
-                  {v.diagnosis && (
-                    <span className="block text-xs text-muted-foreground">
-                      التشخيص: {v.diagnosis}
-                    </span>
-                  )}
+                <li key={v.id} className="ledger-card flex items-start gap-3 p-4">
+                  <CalendarDays className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <p className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold">{dateLabel(v.visitDate)}</span>
+                      <DeptBadge id={v.department} />
+                    </p>
+                    {v.diagnosis && (
+                      <p className="mt-1.5 break-words text-xs leading-5 text-muted-foreground">
+                        التشخيص: {v.diagnosis}
+                      </p>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="ledger-card p-6 text-center text-sm text-muted-foreground">
-              لا توجد زيارات مسجلة.
-            </p>
+            <div className="ledger-card flex flex-col items-center gap-2 p-10 text-center">
+              <CalendarDays className="size-7 text-muted-foreground/60" aria-hidden="true" />
+              <p className="text-sm text-muted-foreground">لا توجد زيارات مسجلة.</p>
+            </div>
           )}
         </TabsContent>
-        <TabsContent value="legacy">
+        <TabsContent value="legacy" className="mt-0">
           {legacy.data?.length ? (
             <ul className="ledger-card divide-y text-sm">
               {legacy.data.map((r) => (
@@ -425,7 +526,7 @@ function PatientFile({
             </p>
           )}
         </TabsContent>
-        <TabsContent value="files">
+        <TabsContent value="files" className="mt-0">
           <div className="grid gap-4">
             {canAdd && (
               <>
@@ -452,19 +553,31 @@ function PatientFile({
                 </Button>
               </>
             )}
-            {(files.data ?? []).map((f) => (
-              <a
-                key={f.id}
-                href={f.url ?? "#"}
-                target="_blank"
-                rel="noreferrer"
-                className="text-sm text-primary hover:underline"
-              >
-                {f.fileName || "مرفق"} — {dateLabel(f.createdAt.slice(0, 10))}
-              </a>
-            ))}
+            {(files.data ?? []).length > 0 && (
+              <ul className="grid gap-2">
+                {(files.data ?? []).map((f) => (
+                  <li key={f.id}>
+                    <a
+                      href={f.url ?? "#"}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-center gap-3 rounded-xl border bg-card px-3 py-2.5 text-sm text-foreground transition-colors hover:border-primary/40 hover:text-primary"
+                    >
+                      <FileText className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                      <span className="min-w-0 flex-1 break-words">{f.fileName || "مرفق"}</span>
+                      <span className="num shrink-0 text-[11px] text-muted-foreground">
+                        {dateLabel(f.createdAt.slice(0, 10))}
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
             {!files.isLoading && !files.data?.length && (
-              <p className="text-xs text-muted-foreground">لا توجد مرفقات.</p>
+              <div className="ledger-card flex flex-col items-center gap-2 p-10 text-center">
+                <FileText className="size-7 text-muted-foreground/60" aria-hidden="true" />
+                <p className="text-sm text-muted-foreground">لا توجد مرفقات.</p>
+              </div>
             )}
           </div>
         </TabsContent>
@@ -581,21 +694,50 @@ export function CollectDialog({
   }
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent dir="rtl" className="sm:max-w-md">
+      <DialogContent dir="rtl" className="sm:max-w-lg">
         <DialogHeader className="text-right sm:text-right">
-          <DialogTitle>
-            سداد الباقي — {patient.fullName}
-            {invoice ? ` — إيصال ${invoice.number}` : ""}
-          </DialogTitle>
-          <DialogDescription>
-            المتبقي على الإيصال {egp(remaining)}
-            {invoice?.items.length
-              ? ` (${invoice.items.map((it) => it.description).join("، ")})`
-              : ""}
-            . اختر الخزينة التي تستلم المبلغ؛ يُضاف المبلغ لإيرادات اليوم ويُطبع إيصال بالسداد على
-            طابعة الإيصالات.
-          </DialogDescription>
+          <div className="flex items-start gap-3">
+            <span className="stat-icon shrink-0 text-primary" aria-hidden="true">
+              <HandCoins className="size-4.5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <DialogTitle className="font-display text-xl">سداد متبقي الإيصال</DialogTitle>
+              <DialogDescription className="mt-1">
+                يُضاف المبلغ لإيرادات اليوم ويُطبع إيصال بالسداد على طابعة الإيصالات.
+              </DialogDescription>
+            </div>
+          </div>
         </DialogHeader>
+        <div className="grid gap-3 rounded-xl border bg-muted/35 p-3.5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="break-words text-sm font-semibold">{patient.fullName}</p>
+              <p className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                {invoice && (
+                  <span
+                    dir="ltr"
+                    className="num rounded-md bg-background px-1.5 py-0.5 font-mono font-semibold text-foreground"
+                  >
+                    {invoice.number}
+                  </span>
+                )}
+                {patient.mrn && <span className="num">ملف {patient.mrn}</span>}
+              </p>
+            </div>
+            <div className="shrink-0 text-left">
+              <p className="text-[11px] font-medium text-muted-foreground">المتبقي على الإيصال</p>
+              <p className="num mt-1 font-display text-xl font-bold leading-none text-expense">
+                {egp(remaining)}
+              </p>
+            </div>
+          </div>
+          {invoice?.items.length ? (
+            <p className="border-t border-border/60 pt-2 text-xs leading-5 text-muted-foreground">
+              <span className="font-semibold text-foreground">البيان: </span>
+              {invoice.items.map((it) => it.description).join("، ")}
+            </p>
+          ) : null}
+        </div>
         <form onSubmit={submit} className="grid gap-4">
           <FieldRow label="المبلغ المسدد" htmlFor="col-amt">
             <Input
@@ -606,17 +748,25 @@ export function CollectDialog({
               max={remaining}
               value={amount}
               placeholder={String(remaining)}
+              className="num text-base font-semibold"
               onChange={(e) => setAmount(e.target.value)}
             />
+            <p className="text-[11px] text-muted-foreground">
+              اتركه فارغًا لسداد كامل المتبقي ({egp(remaining)}).
+            </p>
           </FieldRow>
-          <FieldRow label="طريقة الدفع">
-            <MethodSelect value={method} onChange={setMethod} />
-          </FieldRow>
-          <FieldRow label="الخزينة التي تستلم المبلغ">
-            <BoxSelect value={boxId} onChange={setBoxId} cashOnly={desk} label="خزينة التحصيل" />
-          </FieldRow>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FieldRow label="طريقة الدفع">
+              <MethodSelect value={method} onChange={setMethod} />
+            </FieldRow>
+            <FieldRow label="الخزينة التي تستلم المبلغ">
+              <BoxSelect value={boxId} onChange={setBoxId} cashOnly={desk} label="خزينة التحصيل" />
+            </FieldRow>
+          </div>
           <DialogFooter className="gap-2 sm:justify-start">
-            <Button type="submit">تسجيل السداد</Button>
+            <Button type="submit" className="gap-1.5">
+              <HandCoins className="size-4" /> تسجيل السداد
+            </Button>
             <Button type="button" variant="outline" onClick={onClose}>
               إلغاء
             </Button>
