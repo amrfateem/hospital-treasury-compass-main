@@ -1,8 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { isDeskRole } from "@/lib/hospital/permissions";
 import { HandCoins, Loader2, Pencil, Trash2, Upload } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,18 +25,14 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   BoxSelect,
   DeptSelect,
-  DocInfoGrid,
   FieldRow,
   MethodSelect,
   Pager,
   usePaged,
 } from "@/components/hospital/kit";
-import {
-  OfficialDocument,
-  setPrintDocumentOpen,
-  SignatureBlock,
-} from "@/components/hospital/OfficialDocument";
 import { StatCard } from "@/components/hospital/ui";
+import { layoutOf, printThermalHtml, useReceiptPrinter } from "@/lib/hospital/receipt-printer";
+import { thermalPaymentHtml } from "@/lib/hospital/thermal-receipt";
 import { findDepartment } from "@/lib/hospital/constants";
 import { listFiles } from "@/lib/hospital/files.functions";
 import { invoiceAmounts } from "@/lib/hospital/finance";
@@ -470,6 +465,7 @@ function PatientFile({
         open={collecting}
         onClose={() => setCollecting(false)}
         patient={p}
+        total={m?.billed ?? 0}
         remaining={m?.remaining ?? 0}
         onDone={() => {
           void qc.invalidateQueries({ queryKey: patientMoneyKey });
@@ -490,17 +486,20 @@ export function CollectDialog({
   open,
   onClose,
   patient,
+  total,
   remaining,
   onDone,
 }: {
   open: boolean;
   onClose: () => void;
   patient: { id: string; fullName: string; mrn?: string | null; phone?: string | null };
+  total: number;
   remaining: number;
   onDone: () => void;
 }) {
-  const { me } = useHospitalSession();
+  const { me, version } = useHospitalSession();
   const db = useHospitalDB();
+  const [printer] = useReceiptPrinter();
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState(db.lists.paymentMethods[0]?.id ?? "cash");
   const [boxId, setBoxId] = useState(
@@ -508,43 +507,24 @@ export function CollectDialog({
       db.cashboxes.find((b) => b.kind !== "bank")?.id ??
       "main",
   );
-  const [receipt, setReceipt] = useState<{
-    amount: number;
-    remainingAfter: number;
-    methodName: string;
-    boxName: string;
-    date: string;
-    by: string;
-  } | null>(null);
-  const [printFailed, setPrintFailed] = useState(false);
   const desk = isDeskRole(me?.role);
   const boxName = db.cashboxes.find((b) => b.id === boxId)?.name ?? boxId;
-  useEffect(() => {
-    setPrintDocumentOpen(!!receipt);
-    return () => setPrintDocumentOpen(false);
-  }, [receipt]);
-  function printVoucher() {
-    let opened = false;
-    const onBeforePrint = () => {
-      opened = true;
-    };
-    window.addEventListener("beforeprint", onBeforePrint, { once: true });
-    try {
-      window.print();
-    } catch (e) {
+  const receiptsQ = useQuery({
+    queryKey: ["patient-receipts", patient.id, version],
+    queryFn: () => getPatientReceipts({ data: { patientId: patient.id } }),
+    enabled: open && !!patient.id,
+  });
+
+  function printVoucher(info: Parameters<typeof thermalPaymentHtml>[1]) {
+    const html = thermalPaymentHtml(db, info, {
+      ...layoutOf(printer),
+      copies: printer.copies,
+      printedAt: Date.now(),
+    });
+    void printThermalHtml(html, printer).catch((e) => {
       console.error(e);
-      toast.warning("تعذّر فتح نافذة الطباعة — السداد مسجّل بالفعل.");
-      setPrintFailed(true);
-      return;
-    } finally {
-      window.removeEventListener("beforeprint", onBeforePrint);
-    }
-    if (opened) {
-      setPrintFailed(false);
-      setReceipt(null);
-    } else {
-      setPrintFailed(true);
-    }
+      toast.error("تعذّر فتح نافذة الطباعة — السداد مسجّل بالفعل.");
+    });
   }
 
   async function submit(e: React.FormEvent) {
@@ -555,144 +535,83 @@ export function CollectDialog({
       return;
     }
     const date = isoDate(new Date());
-    if (
-      !(await collectPatientRemaining({
-        patientId: patient.id,
-        date,
-        amount: n,
-        method,
-        boxId,
-      }))
-    )
-      return;
+    const collected = await collectPatientRemaining({
+      patientId: patient.id,
+      date,
+      amount: n,
+      method,
+      boxId,
+    });
+    if (!collected) return;
     const remainingAfter = Math.max(0, remaining - n);
     const methodName = db.lists.paymentMethods.find((m) => m.id === method)?.name ?? method;
-    toast.success(`تم سداد ${egp(n)} من ${patient.fullName} في ${boxName}.`);
-    onDone();
-    setAmount("");
-    onClose();
-    const next = {
+    const openReceipts = (receiptsQ.data?.invoices ?? []).filter(
+      (inv) => (receiptsQ.data?.remaining[inv.id] ?? 0) > 0,
+    );
+    const whatFor = [
+      ...new Set(openReceipts.flatMap((inv) => inv.items.map((it) => it.description))),
+    ].join("، ");
+    const voucher = {
+      number: collected.transaction?.receiptId,
+      patientName: patient.fullName,
+      mrn: patient.mrn ?? undefined,
+      phone: patient.phone ?? undefined,
       amount: n,
+      total: Math.max(total || 0, remaining),
       remainingAfter,
+      whatFor: whatFor || "رصيد متبقي على حساب المريض",
       methodName,
       boxName,
       date,
+      createdAt: collected.transaction?.createdAt ?? Date.now(),
       by: me?.name ?? "",
     };
-    setPrintDocumentOpen(true);
-    flushSync(() => {
-      setPrintFailed(false);
-      setReceipt(next);
+    toast.success(`تم سداد ${egp(n)} من ${patient.fullName} في ${boxName}.`, {
+      action: { label: "طباعة الإيصال", onClick: () => printVoucher(voucher) },
     });
-    printVoucher();
+    onDone();
+    setAmount("");
+    onClose();
+    if (printer.autoPrint) printVoucher(voucher);
   }
   return (
-    <>
-      <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-        <DialogContent dir="rtl" className="sm:max-w-md">
-          <DialogHeader className="text-right sm:text-right">
-            <DialogTitle>سداد الباقي — {patient.fullName}</DialogTitle>
-            <DialogDescription>
-              المتبقي عليه {egp(remaining)}. اختر الخزينة التي تستلم المبلغ؛ يُضاف المبلغ لإيرادات
-              اليوم ويقل المتبقي في ملفه، وتُفتح طباعة سند السداد.
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={submit} className="grid gap-4">
-            <FieldRow label="المبلغ المسدد" htmlFor="col-amt">
-              <Input
-                id="col-amt"
-                type="number"
-                min="0"
-                step="0.01"
-                max={remaining}
-                value={amount}
-                placeholder={String(remaining)}
-                onChange={(e) => setAmount(e.target.value)}
-              />
-            </FieldRow>
-            <FieldRow label="طريقة الدفع">
-              <MethodSelect value={method} onChange={setMethod} />
-            </FieldRow>
-            <FieldRow label="الخزينة التي تستلم المبلغ">
-              <BoxSelect value={boxId} onChange={setBoxId} cashOnly={desk} label="خزينة التحصيل" />
-            </FieldRow>
-            <DialogFooter className="gap-2 sm:justify-start">
-              <Button type="submit">تسجيل السداد</Button>
-              <Button type="button" variant="outline" onClick={onClose}>
-                إلغاء
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-      <Dialog
-        open={printFailed}
-        onOpenChange={(o) => {
-          if (!o) {
-            setPrintFailed(false);
-            setReceipt(null);
-          }
-        }}
-      >
-        <DialogContent dir="rtl" className="sm:max-w-sm">
-          <DialogHeader className="text-right sm:text-right">
-            <DialogTitle>تم تسجيل السداد بنجاح</DialogTitle>
-            <DialogDescription>
-              المبلغ {receipt ? egp(receipt.amount) : ""} اتسجل في الخزينة وإيرادات اليوم. تقدر
-              تطبع سند السداد الآن أو لاحقًا من ملف المريض.
-            </DialogDescription>
-          </DialogHeader>
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent dir="rtl" className="sm:max-w-md">
+        <DialogHeader className="text-right sm:text-right">
+          <DialogTitle>سداد الباقي — {patient.fullName}</DialogTitle>
+          <DialogDescription>
+            المتبقي عليه {egp(remaining)}. اختر الخزينة التي تستلم المبلغ؛ يُضاف المبلغ لإيرادات
+            اليوم ويقل المتبقي في ملفه، ويُطبع إيصال بسداد المتبقي على طابعة الإيصالات.
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="grid gap-4">
+          <FieldRow label="المبلغ المسدد" htmlFor="col-amt">
+            <Input
+              id="col-amt"
+              type="number"
+              min="0"
+              step="0.01"
+              max={remaining}
+              value={amount}
+              placeholder={String(remaining)}
+              onChange={(e) => setAmount(e.target.value)}
+            />
+          </FieldRow>
+          <FieldRow label="طريقة الدفع">
+            <MethodSelect value={method} onChange={setMethod} />
+          </FieldRow>
+          <FieldRow label="الخزينة التي تستلم المبلغ">
+            <BoxSelect value={boxId} onChange={setBoxId} cashOnly={desk} label="خزينة التحصيل" />
+          </FieldRow>
           <DialogFooter className="gap-2 sm:justify-start">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={printVoucher}
-            >
-              طباعة السند
-            </Button>
-            <Button
-              type="button"
-              onClick={() => {
-                setPrintFailed(false);
-                setReceipt(null);
-              }}
-            >
-              إغلاق
+            <Button type="submit">تسجيل السداد</Button>
+            <Button type="button" variant="outline" onClick={onClose}>
+              إلغاء
             </Button>
           </DialogFooter>
-        </DialogContent>
-      </Dialog>
-      <OfficialDocument
-        settings={db.settings}
-        title="سند سداد المتبقي"
-        subtitle={receipt ? `بتاريخ ${dateLabel(receipt.date)}` : undefined}
-        issuedOn={dateLabel(isoDate(new Date()))}
-        format="a5"
-      >
-        {receipt && (
-          <>
-            <DocInfoGrid
-              items={[
-                ["اسم المريض", patient.fullName],
-                ["رقم الملف", patient.mrn || "—"],
-                ["التليفون", patient.phone || "—"],
-                ["المبلغ المسدد", egp(receipt.amount)],
-                ["المتبقي بعد السداد", egp(receipt.remainingAfter)],
-                ["طريقة الدفع", receipt.methodName],
-                ["الخزينة", receipt.boxName],
-                ["المستلم", receipt.by || "—"],
-              ]}
-            />
-            <p style={{ marginTop: 12, fontSize: 12.5 }}>
-              تم تسجيل المبلغ وإضافته إلى إيرادات اليوم. هذا السند يفيد بسداد{" "}
-              <b>{egp(receipt.amount)}</b> من المتبقي على المريض <b>{patient.fullName}</b>، والمتبقي
-              بعد السداد <b>{egp(receipt.remainingAfter)}</b>.
-            </p>
-            <SignatureBlock roles={["المستلم", "المريض"]} />
-          </>
-        )}
-      </OfficialDocument>
-    </>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 

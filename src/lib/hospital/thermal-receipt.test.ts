@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { emptyDB, type PatientInvoice } from "./model";
-import { pageRule, printableWidth, slipLeftMm, thermalReceiptHtml } from "./thermal-receipt";
+import {
+  pageRule,
+  printableWidth,
+  slipLeftMm,
+  thermalPaymentHtml,
+  thermalReceiptHtml,
+} from "./thermal-receipt";
+import { money } from "./format";
 import { dotsFor, trimRaster } from "./native-print";
 
 const inv: PatientInvoice = {
@@ -74,6 +81,37 @@ describe("thermal receipt", () => {
     const html = thermalReceiptHtml(db(), inv, { width: 80, copies: 1 });
     expect(html).toContain("أحمد &lt;علي&gt;");
     expect(html).not.toContain("<علي>");
+  });
+
+  it("prints a remainder collection as a receipt with total, paid, left and what for", () => {
+    const html = thermalPaymentHtml(
+      db(),
+      {
+        number: "COL-0001",
+        patientName: "أحمد <علي>",
+        mrn: "MRN-1",
+        amount: 100,
+        total: 900,
+        remainingAfter: 400,
+        whatFor: "صورة دم كاملة",
+        methodName: "نقدي",
+        boxName: "الخزينة الرئيسية",
+        date: "2026-11-15",
+        createdAt: Date.UTC(2026, 10, 15, 10, 30),
+        by: "admin",
+      },
+      { width: 80, copies: 1 },
+    );
+    expect(html).toContain("إيصال سداد المتبقي");
+    expect(html).toContain("سداد متبقي — صورة دم كاملة");
+    expect(html).toContain("أحمد &lt;علي&gt;");
+    expect(html).toContain("الإجمالي");
+    expect(html).toContain(money(900));
+    expect(html).toContain("المبلغ المدفوع");
+    expect(html).toContain(money(100));
+    expect(html).toContain("المتبقي على المريض");
+    expect(html).toContain(money(400));
+    expect(html).toContain("COL-0001");
   });
 
   it("cuts the blank paper above and below the printed lines, keeping 1 mm on top and 2 mm below", () => {

@@ -209,18 +209,22 @@ footer p { margin: 4px 0; } .ornament { font-size: ${px(13)}; letter-spacing: 4p
 </style></head><body>${Array.from({ length: copies }, () => slip).join("")}</body></html>`;
 }
 
-/** Thermal voucher for collecting a patient's remaining balance. */
+/** Thermal receipt for collecting a patient's remaining balance, same slip as a regular receipt. */
 export function thermalPaymentHtml(
   db: Pick<HospitalDB, "settings">,
   info: {
+    number?: string | undefined;
     patientName: string;
     mrn?: string | undefined;
     phone?: string | undefined;
     amount: number;
+    total: number;
     remainingAfter: number;
+    whatFor: string;
     methodName: string;
     boxName: string;
     date: string;
+    createdAt: number;
     by: string;
   },
   opts: ThermalOptions,
@@ -233,6 +237,7 @@ export function thermalPaymentHtml(
   const px = (n: number) => `${Math.round(n * k * 10) / 10}px`;
   const row = (label: string, value: string) =>
     `<div class="row"><span>${esc(label)}</span><b>${value}</b></div>`;
+  const whatFor = info.whatFor ? `سداد متبقي — ${info.whatFor}` : "سداد متبقي";
   const slip = `
   <div class="slip">
     <header>
@@ -241,34 +246,46 @@ export function thermalPaymentHtml(
       ${s.address ? `<p>${esc(s.address)}</p>` : ""}
       ${s.phones ? `<p>ت: <span dir="ltr">${esc(s.phones)}</span></p>` : ""}
     </header>
-    <div class="title">سند سداد المتبقي${opts.reprint ? ' <span class="copy">نسخة مكررة</span>' : ""}</div>
-    <div class="meta">${row("التاريخ", esc(dateLabel(info.date)))}${row("المستلم", esc(info.by || "—"))}</div>
+    <div class="title">إيصال سداد المتبقي${opts.reprint ? ' <span class="copy">نسخة مكررة</span>' : ""}</div>
+    <div class="receipt-meta">
+    ${info.number ? line("رقم الإيصال", `<span dir="ltr">${esc(info.number)}</span>`) : ""}
+    ${line("التاريخ", `${esc(dateLabel(info.date))} — ${esc(timeOf(info.createdAt))}`)}
+    </div>
     <section class="patient">
       ${row("المريض", esc(info.patientName))}
       ${info.mrn ? row("رقم الملف", esc(info.mrn)) : ""}
       ${info.phone ? row("التليفون", esc(info.phone)) : ""}
-      ${row("طريقة الدفع", esc(info.methodName))}
-      ${row("الخزينة", esc(info.boxName))}
     </section>
-    <div class="due"><span>المبلغ المسدد</span><b>${esc(money(info.amount))} ج.م</b></div>
-    <div class="due remaining"><span>المتبقي بعد السداد</span><b>${esc(money(info.remainingAfter))} ج.م</b></div>
-    <p class="note">تم تسجيل المبلغ وإضافته إلى إيرادات اليوم.</p>
+    <table>
+      <thead><tr><th class="d">البيان</th><th>ك</th><th class="v">القيمة</th></tr></thead>
+      <tbody><tr><td class="d">${esc(whatFor)}</td><td>١</td><td class="v">${esc(money(info.amount))}</td></tr></tbody>
+    </table>
+    <section class="totals">
+      ${line("الإجمالي", `${esc(money(info.total))} ج.م`)}
+      <div class="due"><span>المبلغ المدفوع</span><b>${esc(money(info.amount))} ج.م</b></div>
+      <div class="due remaining"><span>المتبقي على المريض</span><b>${esc(money(info.remainingAfter))} ج.م</b></div>
+    </section>
+    ${line("طريقة الدفع", esc(info.methodName))}
+    ${line("الخزينة", esc(info.boxName))}
+    ${line("الكاشير", esc(info.by || "—"))}
     <footer>
-      <p>توقيع المستلم: ........................</p>
-      <p>توقيع المريض: ........................</p>
+      <div class="ornament" aria-hidden="true">— ◆ —</div>
+      <p>تم تسجيل المبلغ وإضافته إلى إيرادات اليوم.</p>
+      <p>شكرًا لثقتكم — مع تمنياتنا بالشفاء العاجل</p>
+      ${info.number ? `<div class="reference" dir="ltr">— ${esc(info.number)} —</div>` : ""}
       ${opts.printedAt ? `<p class="muted">طُبع ${esc(timeOf(opts.printedAt))}</p>` : ""}
     </footer>
   </div>`;
   const copies = Math.min(3, Math.max(1, Math.round(opts.copies || 1)));
   return `<!doctype html>
-<html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>سند سداد المتبقي</title>
+<html lang="ar" dir="rtl" data-paper="${opts.width}" data-printable="${printable}"><head><meta charset="utf-8"><title>إيصال سداد المتبقي</title>
 <style>
 @font-face { font-family: Tajawal; font-style: normal; font-weight: 400; src: url(${tajawal400}) format("woff2"); font-display: swap; }
 @font-face { font-family: Tajawal; font-style: normal; font-weight: 700; src: url(${tajawal700}) format("woff2"); font-display: swap; }
 @page { margin: 0; }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; background: #fff; color: #000; }
-body { width: ${opts.width}mm; font-family: Tajawal, Tahoma, Arial, sans-serif; font-size: ${px(narrow ? 10.5 : 12)}; line-height: 1.5; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { width: ${opts.width}mm; font-family: Tajawal, Tahoma, Arial, sans-serif; font-size: ${px(narrow ? 10.5 : 12)}; line-height: 1.45; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .slip { width: ${printable}mm; margin: 0 0 0 ${left}mm; padding: 0 ${narrow ? 1 : 1.5}mm 2mm; overflow: hidden; break-after: page; break-inside: avoid; }
 .slip:last-child { break-after: auto; }
 header { text-align: center; border-top: 3px solid #000; border-bottom: 1px solid #000; padding: 8px 0; margin-bottom: 9px; }
@@ -280,14 +297,25 @@ header p { margin: 2px 0; font-size: ${px(narrow ? 9 : 10.5)}; overflow-wrap: an
 .row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 2px 0; }
 .row > span { flex-shrink: 0; }
 .row b { min-width: 0; overflow-wrap: anywhere; font-weight: 700; text-align: left; }
-.meta { padding: 4px 0 8px; }
+.receipt-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 6px 0 9px; }
+.receipt-meta .row { display: block; min-width: 0; }
+.receipt-meta .row > span { display: block; font-size: .85em; }
+.receipt-meta .row b { display: block; text-align: right; font-size: .95em; }
 .patient { border: 1px solid #000; border-radius: 6px; padding: 5px 7px; margin-bottom: 10px; }
+.patient .row:first-child { font-size: 1.08em; border-bottom: 1px dotted #000; padding-bottom: 4px; margin-bottom: 3px; }
+table { width: 100%; border-collapse: collapse; margin: 8px 0; table-layout: fixed; }
+th { border-top: 2px solid #000; border-bottom: 1px solid #000; font-weight: 800; padding: 5px 2px; }
+td { padding: 6px 2px; vertical-align: top; border-bottom: 1px dotted #000; text-align: center; overflow-wrap: anywhere; }
+th:nth-child(2) { width: 12%; } th.v { width: 31%; }
+.d { text-align: right; } .v { text-align: left; }
+.totals { border-bottom: 1px solid #000; padding: 3px 0 8px; margin-bottom: 5px; }
 .due { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: #000; color: #fff; border: 2px solid #000; border-radius: 6px; padding: 7px; margin: 7px 0; font-weight: 800; }
 .due span { font-size: ${px(narrow ? 10 : 12)}; } .due b { font-size: ${px(narrow ? 14 : 19)}; white-space: nowrap; }
 .remaining { background: #fff; color: #000; border-style: dashed; }
-.note { margin: 8px 0; text-align: center; font-size: ${px(narrow ? 9 : 10.5)}; }
-footer { text-align: center; margin-top: 10px; font-size: ${px(narrow ? 9 : 10.5)}; }
-footer p { margin: 6px 0; } .muted { font-size: 0.85em; }
+footer { text-align: center; margin-top: 8px; font-size: ${px(narrow ? 9 : 10)}; }
+footer p { margin: 4px 0; } .ornament { font-size: ${px(13)}; letter-spacing: 4px; }
+.reference { font-family: monospace; font-size: ${px(narrow ? 14 : 18)}; font-weight: 700; margin: 10px 0 3px; overflow-wrap: anywhere; }
+.muted { font-size: .85em; }
 </style></head><body>${Array.from({ length: copies }, () => slip).join("")}</body></html>`;
 }
 

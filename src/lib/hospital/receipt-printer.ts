@@ -3,7 +3,15 @@
  * reception PC), so they are kept in this browser, not in the shared hospital data.
  */
 import { useCallback, useEffect, useState } from "react";
-import type { PaperWidth, ReceiptFontScale, ReceiptPageMode } from "./thermal-receipt";
+import { toast } from "sonner";
+import { isNativePrint, printReceiptNative } from "./native-print";
+import {
+  printHtml,
+  printableWidth,
+  type PaperWidth,
+  type ReceiptFontScale,
+  type ReceiptPageMode,
+} from "./thermal-receipt";
 
 export interface ReceiptPrinterPrefs {
   width: PaperWidth;
@@ -67,6 +75,32 @@ export function layoutOf(prefs: ReceiptPrinterPrefs) {
     offsetMm: prefs.offsetMm,
     fontScale: prefs.fontScale,
   };
+}
+
+/** Prints receipt HTML through the device's chosen printer, same path for every receipt. */
+export async function printThermalHtml(
+  html: string,
+  prefs: ReceiptPrinterPrefs,
+): Promise<"direct" | "browser"> {
+  if (prefs.silent && isNativePrint()) {
+    try {
+      await printReceiptNative(html, {
+        widthMm: prefs.width,
+        printableMm: printableWidth(prefs.width, prefs.printableMm),
+        copies: prefs.copies,
+        printer: prefs.printer,
+        cut: true,
+      });
+      return "direct";
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "خطأ غير معروف";
+      toast.error(`تعذّرت الطباعة المباشرة: ${message}`, {
+        description: "سنفتح نافذة الطباعة كبديل.",
+      });
+    }
+  }
+  await printHtml(html, prefs.width, prefs.page);
+  return "browser";
 }
 
 export function useReceiptPrinter() {

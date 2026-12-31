@@ -25,6 +25,7 @@ import {
   type StockItem,
   type StockMove,
   type SupplierPayment,
+  type Transaction,
 } from "./model";
 import { can, canApprove, type PermLevel, type Role, type Section } from "./permissions";
 import {
@@ -1014,8 +1015,21 @@ export const endContract = (a: OpArgs<"endContract">) => dispatch("endContract",
 export const deleteContract = (id: string) => dispatch("deleteContract", { id });
 
 /* ---------------- Patients: remaining amounts and file deletion ---------------- */
-export const collectPatientRemaining = (a: Omit<OpArgs<"collectPatientRemaining">, "id">) =>
-  remote("collectPatientRemaining", { ...a, id: newId() });
+/** Collects from the patient's remainder and returns the treasury entry for its printed receipt. */
+export async function collectPatientRemaining(
+  a: Omit<OpArgs<"collectPatientRemaining">, "id">,
+): Promise<{ transaction: Transaction | null } | null> {
+  const res = await dispatchRemote("collectPatientRemaining", { ...a, id: newId() });
+  if (!res.ok) {
+    toast.error(res.error);
+    return null;
+  }
+  if (res.queued) toast.info("تم الحفظ على هذا الجهاز وسيُرسل عند عودة الاتصال بالسيرفر.");
+  else await syncChanges();
+  return {
+    transaction: (res.data as { transaction?: Transaction | null } | undefined)?.transaction ?? null,
+  };
+}
 export const requestPatientDelete = (a: Omit<OpArgs<"requestPatientDelete">, "id">) =>
   dispatch("requestPatientDelete", { ...a, id: newId() });
 /** Waits for the server: approving also removes the medical file, so callers refresh after it. */

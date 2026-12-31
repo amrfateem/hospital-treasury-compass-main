@@ -52,9 +52,8 @@ import { patientMoney } from "@/lib/hospital/patient-money";
 import { exportedIds } from "@/lib/hospital/invoice-export";
 import { getReceipts } from "@/lib/hospital/receipts.functions";
 
-import { layoutOf, useReceiptPrinter } from "@/lib/hospital/receipt-printer";
-import { isNativePrint, printReceiptNative } from "@/lib/hospital/native-print";
-import { printableWidth, printHtml, thermalReceiptHtml } from "@/lib/hospital/thermal-receipt";
+import { layoutOf, printThermalHtml, useReceiptPrinter } from "@/lib/hospital/receipt-printer";
+import { thermalReceiptHtml } from "@/lib/hospital/thermal-receipt";
 import {
   deletePatientInvoice,
   listLabel,
@@ -184,29 +183,9 @@ function BillingPage() {
       reprint: !!inv.printedAt,
       printedAt: Date.now(),
     });
-    void (async () => {
-      const direct = printer.silent && isNativePrint();
-      if (direct) {
-        try {
-          await printReceiptNative(html, {
-            widthMm: printer.width,
-            printableMm: printableWidth(printer.width, printer.printableMm),
-            copies: printer.copies,
-            printer: printer.printer,
-            cut: true,
-          });
-          if (!inv.printedAt) void markInvoicePrinted(inv.id);
-          return;
-        } catch (e) {
-          const message = e instanceof Error ? e.message : "خطأ غير معروف";
-          toast.error(`تعذّرت الطباعة المباشرة: ${message}`, {
-            description: "سنفتح نافذة الطباعة كبديل.",
-          });
-        }
-      }
-      await printHtml(html, printer.width, printer.page);
+    void printThermalHtml(html, printer).then(() => {
       if (!inv.printedAt) void markInvoicePrinted(inv.id);
-    })();
+    });
   }
 
   function testPrint() {
@@ -222,32 +201,15 @@ function BillingPage() {
       createdAt: Date.now(),
       createdBy: me?.name,
     };
+    const testPrefs = { ...printer, copies: 1 };
     const html = thermalReceiptHtml(db, sample, {
-      ...layoutOf(printer),
+      ...layoutOf(testPrefs),
       copies: 1,
       printedAt: Date.now(),
     });
-    void (async () => {
-      if (printer.silent && isNativePrint()) {
-        try {
-          await printReceiptNative(html, {
-            widthMm: printer.width,
-            printableMm: printableWidth(printer.width, printer.printableMm),
-            copies: 1,
-            printer: printer.printer,
-            cut: true,
-          });
-          toast.success("تم إرسال الطباعة التجريبية للطابعة.");
-          return;
-        } catch (e) {
-          const message = e instanceof Error ? e.message : "خطأ غير معروف";
-          toast.error(`تعذّرت الطباعة المباشرة: ${message}`, {
-            description: "سنفتح نافذة الطباعة كبديل.",
-          });
-        }
-      }
-      await printHtml(html, printer.width, printer.page);
-    })();
+    void printThermalHtml(html, testPrefs).then((mode) => {
+      if (mode === "direct") toast.success("تم إرسال الطباعة التجريبية للطابعة.");
+    });
   }
 
   return (

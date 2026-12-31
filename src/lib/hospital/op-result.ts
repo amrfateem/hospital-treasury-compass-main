@@ -14,7 +14,7 @@ export function opResultData(op: string, args: unknown, db: HospitalDB): OpResul
   if (!id) return undefined;
   if (op === "savePatientInvoice")
     return { invoice: db.patientInvoices.find((i) => i.id === id) ?? null };
-  if (op === "addTransaction")
+  if (op === "addTransaction" || op === "collectPatientRemaining")
     return { transaction: db.transactions.find((t) => t.id === id) ?? null };
   return undefined;
 }

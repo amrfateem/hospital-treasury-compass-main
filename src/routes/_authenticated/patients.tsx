@@ -77,6 +77,7 @@ function PatientsPage() {
     name: string;
     mrn: string | null;
     phone: string | null;
+    total: number;
     remaining: number;
   } | null>(null);
   const query = useDebounced(q);
@@ -274,6 +275,7 @@ function PatientsPage() {
                             name: d.name,
                             mrn: d.mrn,
                             phone: d.phone,
+                            total: d.billed,
                             remaining: d.remaining,
                           })
                         }
@@ -324,6 +326,7 @@ function PatientsPage() {
               }
             : { id: "", fullName: "" }
         }
+        total={collecting?.total ?? 0}
         remaining={collecting?.remaining ?? 0}
         onDone={() => {
           void qc.invalidateQueries({ queryKey: patientMoneyKey });
