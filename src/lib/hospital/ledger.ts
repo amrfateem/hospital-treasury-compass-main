@@ -230,10 +230,16 @@ export function buildJournal(db: DB, asOf: string): JournalEntry[] {
     const lines = e.lines.filter((l) => l.debit > 0 || l.credit > 0);
     if (lines.length && e.date <= asOf) out.push({ ...e, lines });
   };
+  /** Unpaid receipt remainders are deferred (2500) and become revenue when collected. */
+  const deferredByAccount = new Map<string, number>();
 
-  // Patient receipts: patient share into the drawer, insurer share as a receivable.
+  // Patient receipts: collected patient share is revenue now; unpaid remainder stays deferred.
   for (const inv of db.patientInvoices) {
     const a = invoiceAmounts(inv);
+    const deferred = a.credit;
+    const accountId = inv.credit?.accountId ?? "x";
+    if (deferred > 0 && inv.date <= asOf)
+      deferredByAccount.set(accountId, (deferredByAccount.get(accountId) ?? 0) + deferred);
     push({
       id: `je-inv-${inv.id}`,
       date: inv.date,
@@ -246,11 +252,26 @@ export function buildJournal(db: DB, asOf: string): JournalEntry[] {
         // Admission deposits were held as a liability (2500) until this discharge bill.
         dr(cash(inv.boxId), a.paidNow - (inv.depositApplied ?? 0)),
         dr("2500", inv.depositApplied ?? 0),
-        dr(`1350-${inv.credit?.accountId ?? "x"}`, a.credit),
+        dr(`1350-${accountId}`, deferred),
         dr("1300", a.insurerShare),
-        cr("4100", a.total, inv.department),
+        cr("4100", round2(a.total - deferred), inv.department),
+        ...(deferred > 0 ? [cr("2500", deferred)] : []),
       ],
     });
+  }
+
+  // Collections of a receipt's remainder move that part from deferred revenue to revenue.
+  const deferredPart = new Map<string, number>();
+  const deferredLeft = new Map(deferredByAccount);
+  for (const t of [...db.transactions]
+    .filter((x) => x.kind === "in" && x.source === "collection" && x.date <= asOf)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt)) {
+    const left = deferredLeft.get(t.ref ?? "") ?? 0;
+    const part = round2(Math.min(t.amount, left));
+    if (part > 0) {
+      deferredPart.set(t.id, part);
+      deferredLeft.set(t.ref ?? "", round2(left - part));
+    }
   }
 
   // Supplier invoices: expense + input VAT, withholding owed to the tax authority.
@@ -347,7 +368,15 @@ export function buildJournal(db: DB, asOf: string): JournalEntry[] {
                   : t.source === "owner-funding"
                     ? "3300"
                     : "4200";
-      lines = [dr(box, amt), cr(counter, amt, counter.startsWith("4") ? t.department : undefined)];
+      const recognized = t.source === "collection" ? (deferredPart.get(t.id) ?? 0) : 0;
+      lines = recognized > 0
+        ? [
+            dr(box, amt),
+            dr("2500", recognized),
+            cr(counter, amt),
+            cr("4100", recognized, t.department),
+          ]
+        : [dr(box, amt), cr(counter, amt, counter.startsWith("4") ? t.department : undefined)];
     } else {
       let counter: string;
       if (t.source === "supplier-payment") counter = "2100";

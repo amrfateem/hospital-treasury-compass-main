@@ -80,6 +80,19 @@ export function ServerAddress({
   const primary =
     addresses?.urls[0] ??
     (typeof window === "undefined" ? "http://alrahma.local" : window.location.origin);
+  const labelFor = (url: string) => {
+    if (!url.includes(".nip.io")) {
+      try {
+        const host = new URL(url).hostname;
+        if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) return "عنوان الشبكة (للموبايل)";
+      } catch {
+        /* ignore */
+      }
+      if (url.startsWith("https:")) return "HTTPS (شهادة داخلية)";
+      return "الاسم المحلي (mDNS)";
+    }
+    return "اسم DNS يعمل على الموبايل";
+  };
   // Staff type the name alone; port 80/443 never belongs in the address.
   const label = primary
     .replace(/^https?:\/\//, "")
@@ -123,13 +136,11 @@ export function ServerAddress({
           </p>
         </div>
         <ul className="max-h-64 overflow-y-auto p-2">
-          {(addresses?.urls ?? [primary]).map((url, index) => (
+          {(addresses?.urls ?? [primary]).map((url) => (
             <li key={url}>
               <div className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted">
                 <div className="min-w-0 flex-1">
-                  <p className="text-[11px] text-muted-foreground">
-                    {index === 0 ? "الاسم الثابت" : "عنوان الشبكة"}
-                  </p>
+                  <p className="text-[11px] text-muted-foreground">{labelFor(url)}</p>
                   <code dir="ltr" className="block break-words text-xs font-semibold">
                     {url}
                   </code>
@@ -151,8 +162,9 @@ export function ServerAddress({
         <div className="flex items-start gap-2 border-t px-4 py-2.5 text-[11px] leading-relaxed text-muted-foreground">
           <Info className="mt-0.5 size-3.5 shrink-0" />
           <span>
-            لو لم يفتح الاسم على جهاز، استخدم عنوان الشبكة. لا بد أن يكون الجهاز على نفس شبكة
-            السيرفر.
+            على الموبايل استخدم أول رابط (عنوان الشبكة IP) أو رابط DNS. الاسم المحلي
+            (alrahma.local) يعتمد على mDNS وقد لا يعمل على بعض الهواتف. لا بد أن يكون الجهاز على
+            نفس شبكة السيرفر.
           </span>
         </div>
       </PopoverContent>

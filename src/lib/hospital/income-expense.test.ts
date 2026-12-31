@@ -130,6 +130,51 @@ describe("revenues, expenses and petty cash report", () => {
     expect(r.revenue.lines.find((l) => l.amount < 0)?.amount).toBe(-1000);
   });
 
+  it("counts only collected money as revenue; the remainder becomes revenue when collected", () => {
+    let db = emptyDB();
+    db = runOp(
+      db,
+      "savePatientInvoice",
+      {
+        id: "part",
+        input: {
+          date: "2026-11-10",
+          patientName: "مريض متبقي",
+          patientId: "p1",
+          department: "clinics",
+          items: [{ description: "خدمة", qty: 1, unitPrice: 900, kind: "procedure" }],
+          discount: 0,
+          paymentMethod: "cash",
+          remaining: 500,
+        },
+      },
+      ctx(),
+    );
+    const before = incomeStatement(buildJournal(db, "2026-11-30"), "2026-11-01", "2026-11-30");
+    expect(before.totalRevenue).toBe(400);
+    db = runOp(
+      db,
+      "collectPatientRemaining",
+      {
+        id: "rem1",
+        patientId: "p1",
+        date: "2026-11-20",
+        amount: 300,
+        method: "cash",
+      },
+      ctx(),
+    );
+    const after = incomeStatement(buildJournal(db, "2026-11-30"), "2026-11-01", "2026-11-30");
+    expect(after.totalRevenue).toBe(700);
+    const reportAfter = revenueExpenseReport(
+      buildJournal(db, "2026-11-30"),
+      chartOfAccounts(db),
+      "2026-11-01",
+      "2026-11-30",
+    );
+    expect(reportAfter.revenue.total).toBe(700);
+  });
+
   it("always equals the income statement for the same dates", () => {
     const { entries, r } = report(month());
     const is = incomeStatement(entries, "2026-11-01", "2026-11-30");

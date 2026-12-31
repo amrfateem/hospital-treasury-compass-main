@@ -27,8 +27,11 @@ export const Route = createFileRoute("/api/addresses")({
               const httpPort = Number(JSON.parse(readFileSync(marker, "utf8")).port) || 80;
               const httpSuffix = httpPort === 80 ? "" : `:${httpPort}`;
               urls = [
-                `http://${host}${httpSuffix}`,
+                // Direct IP works with no DNS at all; the nip.io name resolves through public DNS
+                // for phones whose .local/mDNS resolution is disabled.
                 ...ips.map((ip) => `http://${ip}${httpSuffix}`),
+                ...ips.map((ip) => `http://alrahma.${ip}.nip.io${httpSuffix}`),
+                `http://${host}${httpSuffix}`,
                 ...https,
               ];
             }
