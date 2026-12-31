@@ -104,6 +104,7 @@ type NavPath =
   | "/services"
   | "/insurance"
   | "/doctors"
+  | "/doctor-reports"
   | "/expenses"
   | "/revenues-expenses"
   | "/petty-cash"
@@ -191,6 +192,12 @@ const NAV: { group: string; icon: LucideIcon; items: NavItem[] }[] = [
     icon: Stethoscope,
     items: [
       { to: "/doctors", label: "الأطباء ومستحقاتهم", icon: Stethoscope, sections: ["doctors"] },
+      {
+        to: "/doctor-reports",
+        label: "تقارير الأطباء",
+        icon: ListChecks,
+        sections: ["doctors"],
+      },
       {
         to: "/services",
         label: "خدمات الأقسام وأسعارها",
@@ -438,8 +445,7 @@ function NavList({
       <div className="flex-1 space-y-1 overflow-y-auto px-3 pb-6">
         {groups.map((g) => {
           const hasActive = g.items.some((i) => isActive(i.to, pathname));
-          const single = g.items.length === 1 && !q;
-          const open = !advanced || !!q || single || openGroup === g.group;
+          const open = !advanced || !!q || openGroup === g.group;
           const badge = g.items.reduce((s, i) => s + (badges?.[i.to] ?? 0), 0);
           const GroupIcon = g.icon;
           const toneIndex = NAV.findIndex((n) => n.group === g.group);
@@ -448,7 +454,7 @@ function NavList({
           } as CSSProperties;
           return (
             <div key={g.group} className={cn(!advanced && "mb-1")} style={tone}>
-              {advanced && !single && (
+              {advanced && (
                 <button
                   type="button"
                   onClick={() => toggle(g.group)}
@@ -467,7 +473,7 @@ function NavList({
                 </button>
               )}
               {open && (
-                <ul className={cn("space-y-0.5", advanced && !single && "mb-2 mt-0.5")}>
+                <ul className={cn("space-y-0.5", advanced && "mb-2 mt-0.5")}>
                   {g.items.map((item) => {
                     const active = isActive(item.to, pathname);
                     const Icon = item.icon;
@@ -479,7 +485,7 @@ function NavList({
                           onClick={onNavigate}
                           className={cn(
                             "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar",
-                            advanced && !single && "ps-5",
+                            advanced && "ps-5",
                             active
                               ? "nav-active font-semibold text-sidebar-accent-foreground"
                               : "text-sidebar-foreground/75 hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SERVICES } from "./catalog";
+import { DEFAULT_DOCTORS, DEFAULT_SERVICES } from "./catalog";
 import { DEFAULT_DEPARTMENTS } from "./constants";
 import { emptyDB, normalizeDB, type HospitalDB, type PatientInvoice } from "./model";
 import { canDeleteDepartment, resetDB, withPatientInvoice, withSupplierInvoice } from "./ops";
@@ -37,6 +37,31 @@ function sampleDB(): HospitalDB {
     },
   ];
   db.payrollPostings = ["2026-10"];
+  db.doctors = [
+    {
+      id: "d1",
+      name: "د. تجربة",
+      specialty: "قلب",
+      department: "cardio",
+      active: true,
+      monthlySalary: 0,
+      consultPercent: 50,
+      surgeryFee: 0,
+      supervisionPerDay: 0,
+    },
+  ];
+  db.stockItems = [
+    {
+      id: "si1",
+      name: "شاش",
+      department: "stores",
+      unit: "علبة",
+      category: "medical",
+      active: true,
+      reorderLevel: 5,
+      salePrice: 20,
+    },
+  ];
   return db;
 }
 
@@ -49,6 +74,8 @@ describe("تصفير النظام", () => {
     expect(r.departments.some((d) => d.id === "plastic")).toBe(true);
     expect(r.lists.services).toHaveLength(1);
     expect(r.settings.address).toBe("المنصورة");
+    expect(r.doctors.map((d) => d.id)).toEqual(["d1"]);
+    expect(r.stockItems.map((i) => i.id)).toEqual(["si1"]);
   });
   it("full reset also restores default departments, lists and settings", () => {
     const r = resetDB(sampleDB(), "everything");
@@ -61,6 +88,31 @@ describe("تصفير النظام", () => {
     expect(
       db.employees.length + db.transactions.length + db.patientInvoices.length + db.assets.length,
     ).toBe(0);
+  });
+  it("normalizing adds the starter clinic doctors once and keeps existing ones", () => {
+    const db = normalizeDB({
+      doctors: [
+        {
+          id: "custom",
+          name: "محمود ايوب",
+          specialty: "قلب",
+          department: "cardio",
+          active: true,
+          monthlySalary: 0,
+          consultPercent: 0,
+          surgeryFee: 0,
+          supervisionPerDay: 0,
+        },
+      ],
+    });
+    expect(db.doctors.some((d) => d.id === "custom")).toBe(true);
+    expect(db.doctors.some((d) => d.id === "doc-cardio-محمود أيوب")).toBe(false);
+    expect(db.doctors.some((d) => d.name === "أحمد رجب")).toBe(true);
+    expect(db.doctors.filter((d) => DEFAULT_DOCTORS.some((x) => x.id === d.id)).length).toBe(
+      DEFAULT_DOCTORS.length - 1,
+    );
+    const again = normalizeDB(db);
+    expect(again.doctors).toHaveLength(db.doctors.length);
   });
 });
 

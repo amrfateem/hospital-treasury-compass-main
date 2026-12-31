@@ -21,6 +21,7 @@ import { Route as AuthenticatedClosingRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedControlRouteImport } from './routes/_authenticated/control'
 import { Route as AuthenticatedCostCentersRouteImport } from './routes/_authenticated/cost-centers'
 import { Route as AuthenticatedDevicesRouteImport } from './routes/_authenticated/devices'
+import { Route as AuthenticatedDoctorReportsRouteImport } from './routes/_authenticated/doctor-reports'
 import { Route as AuthenticatedDoctorsRouteImport } from './routes/_authenticated/doctors'
 import { Route as AuthenticatedEInvoicingRouteImport } from './routes/_authenticated/e-invoicing'
 import { Route as AuthenticatedExpensesRouteImport } from './routes/_authenticated/expenses'
@@ -124,6 +125,12 @@ const AuthenticatedDevicesRoute = AuthenticatedDevicesRouteImport.update({
   path: '/devices',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedDoctorReportsRoute =
+  AuthenticatedDoctorReportsRouteImport.update({
+    id: '/doctor-reports',
+    path: '/doctor-reports',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedDoctorsRoute = AuthenticatedDoctorsRouteImport.update({
   id: '/doctors',
   path: '/doctors',
@@ -353,6 +360,7 @@ export interface FileRoutesByFullPath {
   '/control': typeof AuthenticatedControlRoute
   '/cost-centers': typeof AuthenticatedCostCentersRoute
   '/devices': typeof AuthenticatedDevicesRoute
+  '/doctor-reports': typeof AuthenticatedDoctorReportsRoute
   '/doctors': typeof AuthenticatedDoctorsRoute
   '/e-invoicing': typeof AuthenticatedEInvoicingRoute
   '/expenses': typeof AuthenticatedExpensesRoute
@@ -406,6 +414,7 @@ export interface FileRoutesByTo {
   '/control': typeof AuthenticatedControlRoute
   '/cost-centers': typeof AuthenticatedCostCentersRoute
   '/devices': typeof AuthenticatedDevicesRoute
+  '/doctor-reports': typeof AuthenticatedDoctorReportsRoute
   '/doctors': typeof AuthenticatedDoctorsRoute
   '/e-invoicing': typeof AuthenticatedEInvoicingRoute
   '/expenses': typeof AuthenticatedExpensesRoute
@@ -462,6 +471,7 @@ export interface FileRoutesById {
   '/_authenticated/control': typeof AuthenticatedControlRoute
   '/_authenticated/cost-centers': typeof AuthenticatedCostCentersRoute
   '/_authenticated/devices': typeof AuthenticatedDevicesRoute
+  '/_authenticated/doctor-reports': typeof AuthenticatedDoctorReportsRoute
   '/_authenticated/doctors': typeof AuthenticatedDoctorsRoute
   '/_authenticated/e-invoicing': typeof AuthenticatedEInvoicingRoute
   '/_authenticated/expenses': typeof AuthenticatedExpensesRoute
@@ -519,6 +529,7 @@ export interface FileRouteTypes {
     | '/control'
     | '/cost-centers'
     | '/devices'
+    | '/doctor-reports'
     | '/doctors'
     | '/e-invoicing'
     | '/expenses'
@@ -572,6 +583,7 @@ export interface FileRouteTypes {
     | '/control'
     | '/cost-centers'
     | '/devices'
+    | '/doctor-reports'
     | '/doctors'
     | '/e-invoicing'
     | '/expenses'
@@ -627,6 +639,7 @@ export interface FileRouteTypes {
     | '/_authenticated/control'
     | '/_authenticated/cost-centers'
     | '/_authenticated/devices'
+    | '/_authenticated/doctor-reports'
     | '/_authenticated/doctors'
     | '/_authenticated/e-invoicing'
     | '/_authenticated/expenses'
@@ -770,6 +783,13 @@ declare module '@tanstack/react-router' {
       path: '/devices'
       fullPath: '/devices'
       preLoaderRoute: typeof AuthenticatedDevicesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/doctor-reports': {
+      id: '/_authenticated/doctor-reports'
+      path: '/doctor-reports'
+      fullPath: '/doctor-reports'
+      preLoaderRoute: typeof AuthenticatedDoctorReportsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/doctors': {
@@ -1072,6 +1092,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedControlRoute: typeof AuthenticatedControlRoute
   AuthenticatedCostCentersRoute: typeof AuthenticatedCostCentersRoute
   AuthenticatedDevicesRoute: typeof AuthenticatedDevicesRoute
+  AuthenticatedDoctorReportsRoute: typeof AuthenticatedDoctorReportsRoute
   AuthenticatedDoctorsRoute: typeof AuthenticatedDoctorsRoute
   AuthenticatedEInvoicingRoute: typeof AuthenticatedEInvoicingRoute
   AuthenticatedExpensesRoute: typeof AuthenticatedExpensesRoute
@@ -1116,6 +1137,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedControlRoute: AuthenticatedControlRoute,
   AuthenticatedCostCentersRoute: AuthenticatedCostCentersRoute,
   AuthenticatedDevicesRoute: AuthenticatedDevicesRoute,
+  AuthenticatedDoctorReportsRoute: AuthenticatedDoctorReportsRoute,
   AuthenticatedDoctorsRoute: AuthenticatedDoctorsRoute,
   AuthenticatedEInvoicingRoute: AuthenticatedEInvoicingRoute,
   AuthenticatedExpensesRoute: AuthenticatedExpensesRoute,

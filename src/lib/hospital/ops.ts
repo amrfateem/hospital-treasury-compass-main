@@ -152,8 +152,9 @@ const upsert = <T extends { id: string }>(list: T[], item: T) =>
 export type ResetMode = "data" | "everything";
 
 /**
- * "تصفير النظام": "data" wipes every operational record but keeps departments, lists,
- * cash boxes and hospital settings. "everything" restores all of those to their defaults too.
+ * "تصفير النظام": "data" wipes every operational record but keeps departments, lists (incl.
+ * service prices), doctors, stock items, cash boxes and hospital settings. "everything" restores
+ * all of those to their defaults too.
  */
 export function resetDB(db: HospitalDB, mode: ResetMode): HospitalDB {
   const empty = emptyDB();
@@ -164,6 +165,8 @@ export function resetDB(db: HospitalDB, mode: ResetMode): HospitalDB {
     lists: db.lists,
     settings: db.settings,
     cashboxes: db.cashboxes,
+    doctors: db.doctors,
+    stockItems: db.stockItems,
     medicalDevices: db.medicalDevices,
     calibrationGuides: db.calibrationGuides,
   };

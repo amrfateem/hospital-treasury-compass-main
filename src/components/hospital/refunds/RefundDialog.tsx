@@ -54,7 +54,7 @@ export function RefundDialog({
     e.preventDefault();
     if (!invoice) return;
     const lines = picked.filter((p) => p.q > 0).map((p) => ({ index: p.l.index, qty: p.q }));
-    if (!lines.length) return setError("اختر الخدمة المرتجعة واكتب كميتها.");
+    if (!lines.length) return setError("اختر الخدمات المرتجعة أو اضغط «تحديد كل الخدمات».");
     if (!reason.trim()) return setError("اكتب سبب المرتجع.");
     if (requestRefund({ invoiceId: invoice.id, date, lines, reason: reason.trim() })) {
       toast.success(
@@ -76,6 +76,21 @@ export function RefundDialog({
         </DialogHeader>
         {r && (
           <form onSubmit={submit} className="grid gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-muted-foreground">
+                بعد الاعتماد يُصرف المبلغ نقدًا من الخزينة المختارة في صفحة المرتجعات.
+              </p>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  setQty(Object.fromEntries(r.lines.map((l) => [l.index, String(l.left)])))
+                }
+              >
+                تحديد كل الخدمات (إلغاء الإيصال)
+              </Button>
+            </div>
             <div className="overflow-x-auto rounded-lg border">
               <table className="w-full text-sm">
                 <thead>

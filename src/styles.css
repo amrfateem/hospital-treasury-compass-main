@@ -888,6 +888,9 @@ canvas {
 
 /* Print only the mounted official document when the user asks for a paper report. */
 @media print {
+  html {
+    zoom: 1 !important;
+  }
   html,
   body {
     height: auto !important;

@@ -480,10 +480,10 @@ export function ResetPanel() {
           </p>
           <div className="mt-4 grid gap-4 md:grid-cols-2">
             <div className="rounded-lg border p-4">
-              <p className="font-semibold">تصفير البيانات فقط</p>
+              <p className="font-semibold">تصفير البيانات فقط (مع حفظ الأطباء والأسعار)</p>
               <p className="mt-1 text-xs text-muted-foreground">
-                يحذف الموظفين والخزينة والفواتير والأصول وترحيلات الرواتب. يحتفظ بالأقسام والبنود
-                وبيانات المستشفى ونسب الضرائب.
+                يحذف المرضى والإيصالات والخزينة والمخزون والفواتير والأصول والموظفين وترحيلات
+                الرواتب. يحتفظ بالأقسام والأطباء والخدمات وأسعارها وأصناف المخزن وبيانات المستشفى.
               </p>
               <Button
                 variant="outline"

@@ -513,6 +513,7 @@ export function CollectDialog({
     date: string;
     by: string;
   } | null>(null);
+  const [printFailed, setPrintFailed] = useState(false);
   const desk = isDeskRole(me?.role);
   const boxName = db.cashboxes.find((b) => b.id === boxId)?.name ?? boxId;
   async function submit(e: React.FormEvent) {
@@ -552,7 +553,10 @@ export function CollectDialog({
         .print(
           "تم حفظ السداد بنجاح، لكن تعذّر فتح الطباعة (لا توجد طابعة متاحة). السداد مسجّل ولا يحتاج إعادته.",
         )
-        .finally(() => setReceipt(null));
+        .then((ok) => {
+          if (ok) setReceipt(null);
+          else setPrintFailed(true);
+        });
     }, 150);
   }
   return (
@@ -592,6 +596,52 @@ export function CollectDialog({
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={printFailed}
+        onOpenChange={(o) => {
+          if (!o) {
+            setPrintFailed(false);
+            setReceipt(null);
+          }
+        }}
+      >
+        <DialogContent dir="rtl" className="sm:max-w-sm">
+          <DialogHeader className="text-right sm:text-right">
+            <DialogTitle>تم تسجيل السداد بنجاح</DialogTitle>
+            <DialogDescription>
+              المبلغ {receipt ? egp(receipt.amount) : ""} اتسجل في الخزينة وإيرادات اليوم. لم توجد
+              طابعة متاحة الآن، وممكن تطبع سند السداد لاحقًا من ملف المريض.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:justify-start">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                void pdf
+                  .print("لا توجد طابعة متاحة الآن — السداد مسجّل بالفعل.")
+                  .then((ok) => {
+                    if (ok) {
+                      setPrintFailed(false);
+                      setReceipt(null);
+                    }
+                  });
+              }}
+            >
+              إعادة محاولة الطباعة
+            </Button>
+            <Button
+              type="button"
+              onClick={() => {
+                setPrintFailed(false);
+                setReceipt(null);
+              }}
+            >
+              إغلاق
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
       <OfficialDocument

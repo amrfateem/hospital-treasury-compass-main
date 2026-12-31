@@ -24,15 +24,17 @@
   nsExec::ExecToLog 'certutil -addstore -f Root "$INSTDIR\trust\AlRahmaRoot.cer"'
   nsExec::ExecToLog 'certutil -addstore -f TrustedPublisher "$INSTDIR\trust\AlRahmaRoot.cer"'
 
-  ; LAN firewall rules: HTTPS, HTTP redirect, mDNS and the automatic fallback HTTPS ports.
+  ; LAN firewall rules for all network profiles (Windows often marks home Wi-Fi as Public).
   nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="AlRahma Hospital HTTPS"'
   nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="AlRahma Hospital HTTPS Alt"'
   nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="AlRahma Hospital HTTP"'
+  nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="AlRahma Hospital HTTP Alt"'
   nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="AlRahma Hospital mDNS"'
-  nsExec::ExecToLog 'netsh advfirewall firewall add rule name="AlRahma Hospital HTTPS" dir=in action=allow protocol=TCP localport=443 profile=private,domain'
-  nsExec::ExecToLog 'netsh advfirewall firewall add rule name="AlRahma Hospital HTTPS Alt" dir=in action=allow protocol=TCP localport=8443-8462 profile=private,domain'
-  nsExec::ExecToLog 'netsh advfirewall firewall add rule name="AlRahma Hospital HTTP" dir=in action=allow protocol=TCP localport=80 profile=private,domain'
-  nsExec::ExecToLog 'netsh advfirewall firewall add rule name="AlRahma Hospital mDNS" dir=in action=allow protocol=UDP localport=5353 profile=private,domain'
+  nsExec::ExecToLog 'netsh advfirewall firewall add rule name="AlRahma Hospital HTTPS" dir=in action=allow protocol=TCP localport=443 profile=any'
+  nsExec::ExecToLog 'netsh advfirewall firewall add rule name="AlRahma Hospital HTTPS Alt" dir=in action=allow protocol=TCP localport=8443-8462 profile=any'
+  nsExec::ExecToLog 'netsh advfirewall firewall add rule name="AlRahma Hospital HTTP" dir=in action=allow protocol=TCP localport=80 profile=any'
+  nsExec::ExecToLog 'netsh advfirewall firewall add rule name="AlRahma Hospital HTTP Alt" dir=in action=allow protocol=TCP localport=8080-8099 profile=any'
+  nsExec::ExecToLog 'netsh advfirewall firewall add rule name="AlRahma Hospital mDNS" dir=in action=allow protocol=UDP localport=5353 profile=any'
 
   ; Windows service (WinSW) so the server starts at boot without a signed-in user.
   FileOpen $0 "$INSTDIR\AlRahmaService.xml" w
@@ -72,6 +74,7 @@
   nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="AlRahma Hospital HTTPS"'
   nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="AlRahma Hospital HTTPS Alt"'
   nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="AlRahma Hospital HTTP"'
+  nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="AlRahma Hospital HTTP Alt"'
   nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="AlRahma Hospital mDNS"'
   Delete "$INSTDIR\AlRahmaService.xml"
 !macroend

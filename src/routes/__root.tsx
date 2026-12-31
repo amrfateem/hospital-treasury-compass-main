@@ -9,9 +9,38 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { type ReactNode, useEffect } from "react";
+import { toast } from "sonner";
 
 import appCss from "../styles.css?url";
 import { Toaster } from "../components/ui/sonner";
+
+const ZOOM_KEY = "alrahma:zoom";
+
+/** App-level zoom (Ctrl +/-/0) that persists per device and never scales print/PDF output. */
+function useAppZoom() {
+  useEffect(() => {
+    let level = Number(localStorage.getItem(ZOOM_KEY)) || 1;
+    const apply = (next: number) => {
+      level = Math.min(1.5, Math.max(0.75, Math.round(next * 10) / 10));
+      document.documentElement.style.zoom = String(level);
+      localStorage.setItem(ZOOM_KEY, String(level));
+    };
+    if (level !== 1) apply(level);
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      let next: number | null = null;
+      if (e.key === "+" || e.key === "=") next = level + 0.1;
+      else if (e.key === "-" || e.key === "_") next = level - 0.1;
+      else if (e.key === "0") next = 1;
+      if (next === null) return;
+      e.preventDefault();
+      apply(next);
+      toast.info(`حجم العرض ${Math.round(level * 100)}%`);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+}
 
 function NotFoundComponent() {
   return (
@@ -127,6 +156,7 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  useAppZoom();
 
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;

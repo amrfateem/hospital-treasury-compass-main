@@ -3,7 +3,7 @@
  * Desks point at department ids; names always come from the hospital's own department list.
  * The catalog is configuration (editable from the services page), not demo data.
  */
-import type { ServiceItem, ServiceKind } from "./model";
+import type { Doctor, ServiceItem, ServiceKind } from "./model";
 
 export type ReceiptDeskKey =
   "clinics" | "er" | "lab" | "radiology" | "surgery" | "icu" | "pharmacy" | "other";
@@ -555,6 +555,50 @@ export const DEFAULT_SERVICES: ServiceItem[] = [
     ["platelets", "كيس صفائح", 800],
   ]),
 ];
+
+/** Bump when the starter clinic doctors list changes; existing doctors are never overwritten. */
+export const DOCTOR_SEED_VERSION = 1;
+
+export const DEFAULT_DOCTORS: Doctor[] = (
+  [
+    ["cardio", "محمود أيوب", "قلب"],
+    ["cardio", "أحمد رجب", "قلب"],
+    ["neuro", "عادل المليسي", "مخ وأعصاب"],
+    ["urology", "محمد فتحي", "مسالك بولية"],
+    ["obgyn", "عمار كشكي", "نساء وتوليد"],
+    ["gsurgery", "عبدالمنعم حموده", "جراحة عامة"],
+  ] as const
+).map(([department, name, specialty]) => ({
+  id: `doc-${department}-${name}`,
+  name,
+  specialty,
+  department,
+  active: true,
+  monthlySalary: 0,
+  consultPercent: 0,
+  surgeryFee: 0,
+  supervisionPerDay: 0,
+}));
+
+/** Merges starter doctors once; a doctor already saved with the same name in that clinic is kept. */
+export function withDefaultDoctors(doctors: Doctor[], savedVersion: number): Doctor[] {
+  if (savedVersion >= DOCTOR_SEED_VERSION) return doctors;
+  const norm = (s: string) =>
+    s
+      .replace(/^د\.?\s*/, "")
+      .replace(/[أإآ]/g, "ا")
+      .replace(/ى/g, "ي")
+      .replace(/ة/g, "ه")
+      .replace(/\s+/g, " ")
+      .trim();
+  const have = new Set(doctors.map((d) => `${d.department}|${norm(d.name)}`));
+  return [
+    ...doctors,
+    ...DEFAULT_DOCTORS.filter((d) => !have.has(`${d.department}|${norm(d.name)}`)).map((d) => ({
+      ...d,
+    })),
+  ];
+}
 
 /** Room / supervision daily rates a department defines in its price list (0 when missing). */
 export function stayRates(services: ServiceItem[], department: string) {

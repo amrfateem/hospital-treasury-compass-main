@@ -18,7 +18,13 @@ import {
   type WhtType,
 } from "./finance";
 import type { Permissions, Role, Section, StaffControls } from "./permissions";
-import { DEFAULT_SERVICES, SERVICE_CATALOG_VERSION } from "./catalog";
+import {
+  DEFAULT_DOCTORS,
+  DEFAULT_SERVICES,
+  DOCTOR_SEED_VERSION,
+  SERVICE_CATALOG_VERSION,
+  withDefaultDoctors,
+} from "./catalog";
 import { DEFAULT_STOCK_ITEMS, STOCK_CATALOG_VERSION, STOCK_CATEGORIES } from "./stock-catalog";
 import { DEFAULT_ETA_SETTINGS, type EInvoice, type EtaSettings } from "./eta";
 import type { BankStatement } from "./bank";
@@ -1022,6 +1028,8 @@ export interface HospitalSettings extends PayrollSettings {
   catalogVersion?: number | undefined;
   /** Version of the default store catalog already merged into stockItems / stockCategories. */
   stockCatalogVersion?: number | undefined;
+  /** Version of the starter clinic doctors already merged into doctors. */
+  doctorSeedVersion?: number | undefined;
   /** E-invoicing (Egyptian Tax Authority) issuer details. */
   eta?: EtaSettings | undefined;
   /** Foreign currencies with their current rate to EGP. */
@@ -1242,6 +1250,7 @@ export const DEFAULT_SETTINGS: HospitalSettings = {
   commercialRegister: "",
   catalogVersion: SERVICE_CATALOG_VERSION,
   stockCatalogVersion: STOCK_CATALOG_VERSION,
+  doctorSeedVersion: DOCTOR_SEED_VERSION,
   eta: DEFAULT_ETA_SETTINGS,
   currencies: DEFAULT_CURRENCIES,
 };
@@ -1259,7 +1268,7 @@ export function emptyDB(): HospitalDB {
     supplierInvoices: [],
     supplierPayments: [],
     assets: [],
-    doctors: [],
+    doctors: DEFAULT_DOCTORS.map((d) => ({ ...d })),
     doctorPayouts: [],
     stockItems: DEFAULT_STOCK_ITEMS.map((i) => ({ ...i })),
     stockMoves: [],
@@ -1329,7 +1338,7 @@ export function normalizeDB(parsed: Partial<HospitalDB> | Record<string, unknown
     supplierInvoices: arr("supplierInvoices"),
     supplierPayments: arr("supplierPayments"),
     assets: arr("assets"),
-    doctors: arr("doctors"),
+    doctors: withDefaultDoctors(arr("doctors"), p.settings?.doctorSeedVersion ?? 0),
     doctorPayouts: arr("doctorPayouts"),
     stockItems: withStockItems(
       Array.isArray(p.stockItems) ? p.stockItems : [],
@@ -1378,6 +1387,7 @@ export function normalizeDB(parsed: Partial<HospitalDB> | Record<string, unknown
       currencies: p.settings?.currencies?.length ? p.settings.currencies : DEFAULT_CURRENCIES,
       catalogVersion: SERVICE_CATALOG_VERSION,
       stockCatalogVersion: STOCK_CATALOG_VERSION,
+      doctorSeedVersion: DOCTOR_SEED_VERSION,
     },
   });
 }

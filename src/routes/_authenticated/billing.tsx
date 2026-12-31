@@ -600,7 +600,7 @@ function BillingPage() {
                             </DropdownMenuItem>
                             {canAdd && a.paidNow > 0 && (
                               <DropdownMenuItem onSelect={() => setRefundOf(inv)}>
-                                <Undo2 /> مرتجع للمريض (إلغاء خدمة)
+                                <Undo2 /> إلغاء الإيصال / رد المبلغ للمريض
                               </DropdownMenuItem>
                             )}
                             {fromStay && (

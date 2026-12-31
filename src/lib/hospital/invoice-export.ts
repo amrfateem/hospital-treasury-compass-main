@@ -114,7 +114,10 @@ export function invoiceContext(
     desk,
     section: desk.key === "other" ? dept : desk.label,
     clinic: inv.clinicId ? findDepartment(db.departments, inv.clinicId).name : "",
-    doctor: inv.doctorId ? (db.doctors.find((d) => d.id === inv.doctorId)?.name ?? "") : "",
+    doctor: (() => {
+      const id = inv.doctorId ?? inv.items.find((it) => it.doctorId)?.doctorId;
+      return id ? (db.doctors.find((d) => d.id === id)?.name ?? "") : "";
+    })(),
     referredBy: inv.referredBy ?? "",
   };
 }

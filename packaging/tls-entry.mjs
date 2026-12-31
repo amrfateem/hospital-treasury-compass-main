@@ -3,10 +3,11 @@
  * another running program on 443 never stops the hospital system), writes the chosen port for the
  * desktop shell, starts HTTPS and a tiny HTTP-to-HTTPS redirector when port 80 is free.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "node:http";
+import { request as httpsRequest } from "node:https";
 import { HTTPS_FALLBACKS, pickFreePort } from "./pick-port.mjs";
 
 const serverDir = dirname(fileURLToPath(import.meta.url));
@@ -42,14 +43,55 @@ try {
 }
 
 if (tls) {
-  const targetPort = port === 443 ? "" : `:${port}`;
-  const redirect = createServer((req, res) => {
-    const host = (req.headers.host || "alrahma.local").split(":")[0];
-    res.writeHead(301, { Location: `https://${host}${targetPort}${req.url || "/"}` });
-    res.end();
+  try {
+    rmSync(join(dataDir, "server-http-port.json"), { force: true });
+  } catch {
+    /* ignore stale marker */
+  }
+  // Phones and other LAN devices usually reject the internal root certificate, so plain HTTP on
+  // port 80 serves the app through this proxy instead of redirecting to HTTPS.
+  const lanCookie = (cookie) =>
+    cookie
+      .replace(/;\s*Secure\b/gi, "")
+      .replace(/;\s*SameSite=None\b/gi, "; SameSite=Lax")
+      .replace(/;\s*Partitioned\b/gi, "");
+  const proxy = createServer((req, res) => {
+    const upstream = httpsRequest(
+      {
+        host: "127.0.0.1",
+        port,
+        method: req.method,
+        path: req.url || "/",
+        rejectUnauthorized: false,
+        headers: { ...req.headers, host: req.headers.host || "alrahma.local" },
+      },
+      (ures) => {
+        const headers = { ...ures.headers };
+        if (headers["set-cookie"])
+          headers["set-cookie"] = headers["set-cookie"].map(lanCookie);
+        res.writeHead(ures.statusCode || 502, headers);
+        ures.pipe(res);
+      },
+    );
+    upstream.on("error", () => {
+      if (!res.headersSent) res.writeHead(502, { "content-type": "text/plain; charset=utf-8" });
+      res.end("تعذّر الوصول للسيرفر الداخلي.");
+    });
+    req.pipe(upstream);
   });
-  redirect.on("error", () => {});
-  redirect.listen(80);
+  proxy.on("error", () => {});
+  const httpFallbacks = Array.from({ length: 20 }, (_, i) => 8080 + i);
+  const httpPort = await pickFreePort(80, httpFallbacks);
+  proxy.listen(httpPort, "0.0.0.0", () => {
+    try {
+      writeFileSync(
+        join(dataDir, "server-http-port.json"),
+        JSON.stringify({ port: httpPort, at: Date.now() }),
+      );
+    } catch {
+      /* addresses endpoint falls back to HTTPS */
+    }
+  });
 }
 
 await import("./index.mjs");

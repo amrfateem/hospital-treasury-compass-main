@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   Banknote,
   CalendarClock,
@@ -154,6 +154,11 @@ function DoctorsPage() {
                 <UserPlus /> طبيب جديد
               </Button>
             )}
+            <Button asChild variant="outline">
+              <Link to="/doctor-reports">
+                <ListChecks /> تقارير الأطباء
+              </Link>
+            </Button>
             <Button
               variant="outline"
               disabled={pdf.busy}

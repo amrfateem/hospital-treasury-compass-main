@@ -8,21 +8,35 @@ export const Route = createFileRoute("/api/addresses")({
   server: {
     handlers: {
       GET: async () => {
-        const os = await import("node:os");
+        const { existsSync, readFileSync } = await import("node:fs");
+        const { join } = await import("node:path");
+        const { lanAddresses } = await import("@/lib/local/mdns.server");
         const host = process.env["ALRAHMA_HOST"] || "alrahma.local";
         const tls = !!process.env["NITRO_SSL_CERT"];
         const port = Number(process.env["PORT"] || (tls ? 443 : 80));
         const suffix = port === 80 || port === 443 ? "" : `:${port}`;
         const scheme = tls ? "https" : "http";
-        const ips = Object.values(os.networkInterfaces())
-          .flat()
-          .filter((iface) => iface?.family === "IPv4" && !iface.internal)
-          .map((iface) => iface!.address);
-        return Response.json({
-          host,
-          port,
-          urls: [`${scheme}://${host}${suffix}`, ...ips.map((ip) => `${scheme}://${ip}${suffix}`)],
-        });
+        const ips = lanAddresses();
+        const https = [`${scheme}://${host}${suffix}`, ...ips.map((ip) => `${scheme}://${ip}${suffix}`)];
+        let urls = https;
+        const dataDir = process.env["ALRAHMA_DATA_DIR"];
+        if (dataDir) {
+          try {
+            const marker = join(dataDir, "server-http-port.json");
+            if (existsSync(marker)) {
+              const httpPort = Number(JSON.parse(readFileSync(marker, "utf8")).port) || 80;
+              const httpSuffix = httpPort === 80 ? "" : `:${httpPort}`;
+              urls = [
+                `http://${host}${httpSuffix}`,
+                ...ips.map((ip) => `http://${ip}${httpSuffix}`),
+                ...https,
+              ];
+            }
+          } catch {
+            /* keep HTTPS list */
+          }
+        }
+        return Response.json({ host, port, urls });
       },
     },
   },
