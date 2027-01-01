@@ -369,7 +369,7 @@ function BillingPage() {
             <Th>رقم الإيصال</Th>
             <Th>المريض والخدمات</Th>
             <Th>القسم</Th>
-            <Th num>الصافي</Th>
+            <Th num>قيمة الإيصال</Th>
             <Th num>المدفوع</Th>
             <Th num>المتبقي</Th>
             <Th className="text-left">إجراءات</Th>

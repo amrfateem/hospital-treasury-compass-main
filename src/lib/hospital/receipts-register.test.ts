@@ -43,7 +43,7 @@ describe("receipts register", () => {
     expect(r.days.map((d) => d.date)).toEqual(["2026-11-07", "2026-11-06", "2026-11-05"]);
     expect(r.days[2]!.items.length).toBe(2);
     expect(r.days[2]!.total).toBe(200);
-    expect(r.totals.total).toBe(400);
+    expect(r.totals.total).toBe(300);
     expect(r.totals.collected).toBe(300);
     // a day page never splits a day, so each header keeps its own count and total
     expect(dayPages(r.days, 2).map((p) => p.length)).toEqual([2, 1]);
@@ -74,7 +74,7 @@ describe("receipts register", () => {
       { period: "2026-11", desk: "all", show: "all", query: "" },
       "2026-11-07",
     );
-    expect(r.totals.total).toBe(260);
+    expect(r.totals.total).toBe(160);
     expect(r.totals.collected).toBe(160);
     expect(r.deskStats["lab"]).toEqual({ count: 2, total: 160, today: 100 });
     expect(r.deskStats["er"]).toEqual({ count: 1, total: 100, today: 0 });

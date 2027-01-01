@@ -123,10 +123,12 @@ export interface ReceiptRow {
   inv: PatientInvoice;
   a: ReturnType<typeof invoiceAmounts>;
   c: ReturnType<typeof invoiceContext>;
-  /** Net of paid refunds; zero for a cancelled receipt. */
+  /** Receipt value net of paid refunds; zero for a cancelled receipt. */
   netTotal: number;
-  /** Cash kept in the treasury after paid refunds; zero for a cancelled receipt. */
+  /** Cash kept in the treasury after collections and refunds; zero for a cancelled receipt. */
   netPaid: number;
+  /** Cash-basis revenue recognised (paid at desk + collected remainder + insurer share − refunds). */
+  netRevenue: number;
   /** Unpaid remainder kept on the patient's own account when the receipt was written. */
   rest: number;
   /** What is still unpaid on the receipt after later collections. */
@@ -158,16 +160,22 @@ export function receiptsRegister(
     if (r.status !== "paid") continue;
     refundByInvoice.set(r.invoiceId, (refundByInvoice.get(r.invoiceId) ?? 0) + r.amount);
   }
+  const remainingByInvoice = invoiceRemainingMap(db);
   const round2 = (n: number) => Math.round(n * 100) / 100;
   const netAmounts = (i: PatientInvoice) => {
     const a = invoiceAmounts(i);
     const refunded = round2(refundByInvoice.get(i.id) ?? 0);
+    const left = a.credit > 0 ? Math.min(a.credit, remainingByInvoice.get(i.id) ?? a.credit) : 0;
+    const collected = round2(Math.max(0, a.credit - left));
     return i.cancelledAt
-      ? { a, netTotal: 0, netPaid: 0 }
+      ? { a, netTotal: 0, netPaid: 0, netRevenue: 0 }
       : {
           a,
           netTotal: round2(Math.max(0, a.total - refunded)),
-          netPaid: round2(Math.max(0, a.paidNow - refunded)),
+          netPaid: round2(Math.max(0, a.paidNow + collected - refunded)),
+          netRevenue: round2(
+            Math.max(0, a.paidNow + a.insurerShare + collected - refunded),
+          ),
         };
   };
   const deskStats: ReceiptsRegister["deskStats"] = {};
@@ -195,15 +203,23 @@ export function receiptsRegister(
         ),
     )
     .map((i) => {
-      const { a, netTotal, netPaid } = netAmounts(i);
+      const { a, netTotal, netPaid, netRevenue } = netAmounts(i);
       // Unpaid part kept on the patient's own account (not a company / installment account).
       const rest = i.credit?.accountId.startsWith("pt-") ? a.credit : 0;
-      return { inv: i, a, c: invoiceContext(db, i), netTotal, netPaid, rest, remaining: 0 };
+      return {
+        inv: i,
+        a,
+        c: invoiceContext(db, i),
+        netTotal,
+        netPaid,
+        netRevenue,
+        rest,
+        remaining: 0,
+      };
     })
     .filter((r) => f.show !== "rest" || r.rest > 0)
     .sort((a, b) => b.inv.date.localeCompare(a.inv.date) || b.inv.createdAt - a.inv.createdAt);
   // Collections settle the oldest debt first, so a receipt's unpaid part shrinks over time.
-  const remainingByInvoice = invoiceRemainingMap(db);
   for (const r of rows)
     r.remaining =
       r.rest > 0
@@ -222,13 +238,13 @@ export function receiptsRegister(
     const last = days[days.length - 1];
     if (last && last.date === r.inv.date) {
       last.items.push(r);
-      last.total += r.netTotal;
-    } else days.push({ date: r.inv.date, items: [r], total: r.netTotal });
+      last.total += r.netRevenue;
+    } else days.push({ date: r.inv.date, items: [r], total: r.netRevenue });
   }
   return {
     days,
     totals: {
-      total: visibleRows.reduce((s, r) => s + r.netTotal, 0),
+      total: visibleRows.reduce((s, r) => s + r.netRevenue, 0),
       collected: visibleRows.reduce((s, r) => s + r.netPaid, 0),
       discounts: visibleRows.reduce((s, r) => s + r.a.discount, 0),
       rest: visibleRows.reduce((s, r) => s + r.remaining, 0),
