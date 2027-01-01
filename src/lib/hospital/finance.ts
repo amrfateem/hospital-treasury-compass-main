@@ -341,7 +341,9 @@ export interface DoctorShareLine {
 }
 
 const isRevisit = (description: string, service?: ShareService | undefined) =>
-  /إعادة|revisit/i.test(`${description} ${service?.name ?? ""} ${service?.id ?? ""}`);
+  /إعادة|اعاده|متابعة|revisit/i.test(
+    `${description} ${service?.name ?? ""} ${service?.id ?? ""}`,
+  );
 
 /** One receipt's contribution to a doctor's dues, line by line. */
 export function doctorReceiptShare(

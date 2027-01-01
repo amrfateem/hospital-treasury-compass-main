@@ -131,9 +131,19 @@ function DoctorsPage() {
   });
   const rows = (data?.rows ?? []).flatMap((r) => {
     const doctor = db.doctors.find((d) => d.id === r.id);
-    return doctor ? [{ doctor, dues: r.dues, account: r.account }] : [];
+    return doctor ? [{ doctor, dues: r.dues, account: r.account, activity: r.activity }] : [];
   });
   const totals = data?.totals ?? { total: 0, paid: 0, remaining: 0, arrears: 0, balance: 0 };
+  const workTotals = rows.reduce(
+    (s, r) => ({
+      exams: s.exams + r.activity.exams,
+      revisits: s.revisits + r.activity.revisits,
+      extras: s.extras + r.activity.extras,
+      surgeries: s.surgeries + r.activity.surgeries,
+      invoices: s.invoices + r.dues.invoices,
+    }),
+    { exams: 0, revisits: 0, extras: 0, surgeries: 0, invoices: 0 },
+  );
   /** Every line of the month that earned a doctor money, across all doctors. */
   const shareLog = data?.shareLog ?? [];
   const payouts = db.doctorPayouts
@@ -177,6 +187,14 @@ function DoctorsPage() {
           label="أطباء نشطون"
           value={int(db.doctors.filter((d) => d.active).length)}
           icon={Stethoscope}
+        />
+        <StatCard
+          label="أعمال الأطباء بالشهر"
+          value={int(
+            workTotals.exams + workTotals.revisits + workTotals.extras + workTotals.surgeries,
+          )}
+          icon={ListChecks}
+          hint={`${int(workTotals.invoices)} إيصال • ${int(workTotals.exams)} كشف • ${int(workTotals.revisits)} إعادة • ${int(workTotals.extras)} خدمات`}
         />
         <StatCard
           label={`مستحقات ${monthLabel(period)}`}
@@ -243,7 +261,7 @@ function DoctorsPage() {
           </HeadRow>
         </thead>
         <tbody>
-          {rows.map(({ doctor: d, dues, account }) => (
+          {rows.map(({ doctor: d, dues, account, activity }) => (
             <tr key={d.id} className="border-b last:border-0 hover:bg-muted/50">
               <Td>
                 <p className="font-semibold">
@@ -254,6 +272,13 @@ function DoctorsPage() {
                 </p>
                 <p className="mb-1 text-[11px] text-muted-foreground">{d.specialty}</p>
                 <DeptBadge id={d.department} />
+                {activity.invoices > 0 && (
+                  <p className="mt-1.5 text-[11px] leading-5 text-muted-foreground">
+                    {int(activity.exams)} كشف • {int(activity.revisits)} إعادة •{" "}
+                    {int(activity.extras)} خدمات
+                    {activity.surgeries > 0 ? ` • ${int(activity.surgeries)} عمليات` : ""}
+                  </p>
+                )}
               </Td>
               <Td num>{int(dues.invoices)}</Td>
               <Td className="text-xs">
@@ -538,7 +563,7 @@ function DailyShares() {
   });
   const rows = dayRows.flatMap((r) => {
     const doctor = db.doctors.find((d) => d.id === r.id);
-    return doctor ? [{ doctor, day: r.day }] : [];
+    return doctor ? [{ doctor, day: r.day, activity: r.activity }] : [];
   });
   const total = rows.reduce((s, r) => s + r.day.due, 0);
   return (
@@ -582,9 +607,23 @@ function DailyShares() {
           </HeadRow>
         </thead>
         <tbody>
-          {rows.map(({ doctor: d, day: x }) => (
+          {rows.map(({ doctor: d, day: x, activity }) => (
             <tr key={d.id} className="border-b last:border-0 hover:bg-muted/50">
-              <Td className="font-semibold">د. {d.name}</Td>
+              <Td>
+                <p className="font-semibold">د. {d.name}</p>
+                {x.receipts > 0 && (
+                  <p className="mt-1 text-[11px] font-normal text-muted-foreground">
+                    {int(activity.exams)} كشف • {int(activity.revisits)} إعادة •{" "}
+                    {int(activity.extras)} خدمات
+                    {activity.surgeries > 0 ? ` • ${int(activity.surgeries)} عمليات` : ""}
+                  </p>
+                )}
+                {x.receipts > 0 && x.today <= 0.004 && x.paidToday <= 0.004 && (
+                  <p className="mt-0.5 text-[11px] font-normal text-copper">
+                    نسبة مستحقات الطبيب غير محددة
+                  </p>
+                )}
+              </Td>
               <Td num>{int(x.receipts)}</Td>
               <Td num>{money(x.today)}</Td>
               <Td
@@ -610,6 +649,8 @@ function DailyShares() {
                   >
                     <HandCoins /> صرف حق اليوم
                   </Button>
+                ) : x.due <= 0.004 && x.receipts > 0 && x.today <= 0.004 ? (
+                  <span className="text-[11px] text-copper">حدد نسبة الطبيب</span>
                 ) : x.due <= 0.004 ? (
                   <span className="text-xs font-semibold text-income">اتصرف بالكامل</span>
                 ) : null}

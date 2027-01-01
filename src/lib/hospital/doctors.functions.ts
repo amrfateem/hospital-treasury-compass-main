@@ -36,6 +36,7 @@ type DoctorPeriod = {
     departmentName: string;
     dues: Awaited<ReturnType<(typeof import("./finance"))["doctorDues"]>>;
     account: Awaited<ReturnType<(typeof import("./finance"))["doctorAccount"]>>;
+    activity: Awaited<ReturnType<(typeof import("./finance"))["doctorActivity"]>>;
   }[];
   totals: { total: number; paid: number; remaining: number; arrears: number; balance: number };
   shareLog: {
@@ -74,7 +75,7 @@ export const getDoctorDues = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await requireLevel(context, "doctors", "view");
-    const [{ doctorDues, doctorAccount, doctorStatement }, { matches }, { findDepartment }] =
+    const [{ doctorDues, doctorAccount, doctorStatement, doctorActivity }, { matches }, { findDepartment }] =
       await Promise.all([import("./finance"), import("./search"), import("./constants")]);
     const { db, version } = await board(context.me);
     const key = `${context.me.id}|${version}|${data.period}`;
@@ -82,6 +83,8 @@ export const getDoctorDues = createServerFn({ method: "POST" })
     if (!periodData) {
       const invoices = await nets(db);
       const services = db.lists.services;
+      const from = data.period.length === 4 ? `${data.period}-01-01` : `${data.period}-01`;
+      const to = data.period.length === 4 ? `${data.period}-12-31` : `${data.period}-31`;
       const rows = db.doctors
         .map((d) => ({
           id: d.id,
@@ -91,6 +94,7 @@ export const getDoctorDues = createServerFn({ method: "POST" })
           departmentName: findDepartment(db.departments, d.department).name,
           dues: doctorDues(d, invoices, db.doctorPayouts, data.period, services),
           account: doctorAccount(d, invoices, db.doctorPayouts, data.period, services),
+          activity: doctorActivity(d, invoices, from, to, services),
         }))
         .filter(
           (r) => r.active || r.dues.total || r.dues.paid || Math.abs(r.account.balance) > 0.004,
@@ -158,7 +162,13 @@ export const getDoctorDues = createServerFn({ method: "POST" })
     return {
       rows: periodData.rows
         .filter((r) => matches(data.query, r.name, r.specialty, r.departmentName))
-        .map(({ id, active, dues, account }) => ({ id, active, dues, account })),
+        .map(({ id, active, dues, account, activity }) => ({
+          id,
+          active,
+          dues,
+          account,
+          activity,
+        })),
       totals: periodData.totals,
       shareLog: periodData.shareLog.filter((l) =>
         matches(data.logQuery, l.doctor, l.patient, l.service, l.number),
@@ -172,15 +182,22 @@ export const getDoctorDay = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ day: period }).parse(d))
   .handler(async ({ data, context }) => {
     await requireLevel(context, "doctors", "view");
-    const { doctorDay } = await import("./finance");
+    const { doctorDay, doctorActivity } = await import("./finance");
     const { db } = await board(context.me);
     const invoices = await nets(db);
     return db.doctors
       .map((d) => ({
         id: d.id,
         day: doctorDay(d, invoices, db.doctorPayouts, data.day, db.lists.services),
+        activity: doctorActivity(d, invoices, data.day, data.day, db.lists.services),
       }))
-      .filter((r) => r.day.today > 0.004 || r.day.due > 0.004 || r.day.paidToday > 0.004)
+      .filter(
+        (r) =>
+          r.day.today > 0.004 ||
+          r.day.due > 0.004 ||
+          r.day.paidToday > 0.004 ||
+          r.day.receipts > 0,
+      )
       .sort((a, b) => b.day.due - a.day.due);
   });
 
