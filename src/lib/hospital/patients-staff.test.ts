@@ -69,6 +69,20 @@ describe("remaining amount on a patient receipt", () => {
     ).toThrow(OpError);
   });
 
+  it("refuses cancelling a receipt after part of its remainder was collected", () => {
+    let db = withReceipt(300);
+    db = runOp(
+      db,
+      "collectPatientRemaining",
+      { id: "c1", patientId: PID, date: "2026-11-15", amount: 100, method: "cash" },
+      ctx(owner, 2_000),
+    );
+    expect(() => runOp(db, "deletePatientInvoice", { id: "inv1" }, ctx(owner, 3_000))).toThrow(
+      /تحصيل/,
+    );
+    expect(patientMoney(db, [PID])[PID]!.remaining).toBe(200);
+  });
+
   it("targeted invoice collection settles only that receipt", () => {
     let db = withReceipt(300);
     db = runOp(

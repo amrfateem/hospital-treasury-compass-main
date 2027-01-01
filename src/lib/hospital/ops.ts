@@ -1414,6 +1414,12 @@ export const OPS = {
       if (inv.admissionId) fail("فاتورة الخروج تُلغى بإعادة فتح حساب المريض المقيم.");
       if (db.refunds.some((r) => r.invoiceId === id && r.status !== "rejected"))
         fail("عليه مرتجع مسجّل — المبلغ مسترد بالفعل ولا يجوز إلغاء الإيصال مرة أخرى.");
+      const invAmounts = invoiceAmounts(inv);
+      if (invAmounts.credit > 0) {
+        const left = invoiceRemainingMap(db).get(id) ?? invAmounts.credit;
+        if (invAmounts.credit - left > 0.001)
+          fail("تم تحصيل جزء من متبقي هذا الإيصال — لا يمكن إلغاؤه بعد التحصيل.");
+      }
       return {
         ...db,
         patientInvoices: db.patientInvoices.map((i) =>

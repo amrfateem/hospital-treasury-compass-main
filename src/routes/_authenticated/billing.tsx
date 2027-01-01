@@ -384,7 +384,8 @@ function BillingPage() {
               count={day.items.filter((r) => !r.inv.cancelledAt).length}
               total={day.total}
             >
-              {day.items.map(({ inv, a, c, netTotal, netPaid, rest, remaining }) => {
+              {day.items.map(
+                ({ inv, a, c, netTotal, netPaid, hasCollections, rest, remaining }) => {
                 const fromStay = !!inv.admissionId;
                 const cancelled = !!inv.cancelledAt;
                 const partial = remaining > 0.001 && remaining < rest - 0.005;
@@ -551,7 +552,11 @@ function BillingPage() {
                                 </Link>
                               </DropdownMenuItem>
                             )}
-                            {canEdit && !fromStay && !cancelled && !refunded.has(inv.id) && (
+                            {canEdit &&
+                              !fromStay &&
+                              !cancelled &&
+                              !refunded.has(inv.id) &&
+                              !hasCollections && (
                               <>
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem

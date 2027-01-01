@@ -129,6 +129,8 @@ export interface ReceiptRow {
   netPaid: number;
   /** Cash-basis revenue recognised (paid at desk + collected remainder + insurer share − refunds). */
   netRevenue: number;
+  /** Some of the remainder was collected later, so the receipt cannot be cancelled. */
+  hasCollections: boolean;
   /** Unpaid remainder kept on the patient's own account when the receipt was written. */
   rest: number;
   /** What is still unpaid on the receipt after later collections. */
@@ -168,9 +170,10 @@ export function receiptsRegister(
     const left = a.credit > 0 ? Math.min(a.credit, remainingByInvoice.get(i.id) ?? a.credit) : 0;
     const collected = round2(Math.max(0, a.credit - left));
     return i.cancelledAt
-      ? { a, netTotal: 0, netPaid: 0, netRevenue: 0 }
+      ? { a, collected, netTotal: 0, netPaid: 0, netRevenue: 0 }
       : {
           a,
+          collected,
           netTotal: round2(Math.max(0, a.total - refunded)),
           netPaid: round2(Math.max(0, a.paidNow + collected - refunded)),
           netRevenue: round2(
@@ -203,7 +206,7 @@ export function receiptsRegister(
         ),
     )
     .map((i) => {
-      const { a, netTotal, netPaid, netRevenue } = netAmounts(i);
+      const { a, collected, netTotal, netPaid, netRevenue } = netAmounts(i);
       // Unpaid part kept on the patient's own account (not a company / installment account).
       const rest = i.credit?.accountId.startsWith("pt-") ? a.credit : 0;
       return {
@@ -213,6 +216,7 @@ export function receiptsRegister(
         netTotal,
         netPaid,
         netRevenue,
+        hasCollections: collected > 0.001,
         rest,
         remaining: 0,
       };
