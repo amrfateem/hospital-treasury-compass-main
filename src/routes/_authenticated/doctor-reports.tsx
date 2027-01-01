@@ -140,14 +140,14 @@ function DoctorReportsPage() {
         <thead>
           <HeadRow>
             <Th>الطبيب</Th>
-            <Th num>الإيصالات</Th>
-            <Th num>الكشوفات</Th>
-            <Th num>الإعادات</Th>
+            <Th num>إيصالات</Th>
+            <Th num>كشوفات</Th>
+            <Th num>إعادات</Th>
             <Th num>خدمات إضافية</Th>
             <Th num>عمليات</Th>
             <Th num>إشراف (أيام)</Th>
             <Th num>نسبة الكشف</Th>
-            <Th num>التدخلات</Th>
+            <Th num>تدخلات</Th>
             <Th num>العمليات والإشراف</Th>
             <Th num>إجمالي الأعمال</Th>
             <Th num>المصروف خلال الفترة</Th>

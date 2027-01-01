@@ -318,7 +318,7 @@ export function Th({
   return (
     <th
       className={cn(
-        "px-2.5 py-2.5 align-bottom break-words font-semibold sm:px-3",
+        "px-2.5 py-2.5 align-bottom break-normal font-semibold sm:px-3",
         num ? "text-left" : "text-right",
         className,
       )}
