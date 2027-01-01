@@ -10,7 +10,7 @@ import { HOSPITAL } from "./constants";
 import { invoiceAmounts } from "./finance";
 import { dateLabel, int, money } from "./format";
 import { invoiceContext } from "./invoice-export";
-import { listLabel, type HospitalDB, type PatientInvoice } from "./model";
+import { listLabel, type HospitalDB, type PatientInvoice, type Refund } from "./model";
 
 export type PaperWidth = 80 | 58;
 /**
@@ -76,8 +76,16 @@ export function thermalReceiptHtml(
   db: Pick<HospitalDB, "settings" | "departments" | "doctors" | "lists">,
   inv: PatientInvoice,
   opts: ThermalOptions,
+  refunds: Refund[] = [],
 ) {
   const a = invoiceAmounts(inv);
+  const paidRefunds = refunds.filter(
+    (r) => r.invoiceId === inv.id && r.status === "paid",
+  );
+  const refunded = Math.round(paidRefunds.reduce((s, r) => s + r.amount, 0) * 100) / 100;
+  const netAfterRefund = Math.round(Math.max(0, a.total - refunded) * 100) / 100;
+  const fullyRefunded = refunded > 0 && netAfterRefund <= 0.005;
+  const refundRefs = paidRefunds.map((r) => r.number).filter(Boolean).join("، ");
   const c = invoiceContext(db, inv);
   const payer = inv.payer ? listLabel(db.lists.payers, inv.payer.payerId) : "";
   const method = listLabel(db.lists.paymentMethods, inv.paymentMethod);
@@ -124,6 +132,7 @@ export function thermalReceiptHtml(
       ${s.phones ? `<p>ت: <span dir="ltr">${esc(s.phones)}</span></p>` : ""}
     </header>
     <div class="title">إيصال ${esc(c.section)}${opts.reprint ? ' <span class="copy">نسخة مكررة</span>' : ""}</div>
+    ${refunded > 0 ? `<div class="refund-banner">${fullyRefunded ? "مرتجع بالكامل" : "عليه مرتجع"} — ${esc(money(refunded))} ج.م${refundRefs ? ` (${esc(refundRefs)})` : ""}</div>` : ""}
     <div class="receipt-meta">
     ${line("رقم الإيصال", `<span dir="ltr">${esc(inv.number)}</span>`)}
     ${line("التاريخ", `${esc(dateLabel(inv.date))} — ${esc(timeOf(inv.createdAt))}`)}
@@ -143,6 +152,7 @@ export function thermalReceiptHtml(
     ${a.credit > 0 && !ownRest ? line("آجل على الحساب", `${esc(money(a.credit))} ج.م`) : ""}
     <div class="due"><span>${payer ? "المدفوع من المريض" : "المبلغ المدفوع"}</span><b>${esc(money(a.paidNow))} ج.م</b></div>
     ${deposit > 0 ? line("منها تأمين مقدم", `(${esc(money(deposit))})`) + line("المدفوع عند الخروج", `${esc(money(a.paidNow - deposit))} ج.م`) : ""}
+    ${refunded > 0 ? line("المرتجع", `(${esc(money(refunded))} ج.م)`) + line("الصافي بعد المرتجع", `${esc(money(netAfterRefund))} ج.م`) : ""}
     ${ownRest ? `<div class="due remaining"><span>المتبقي على المريض</span><b>${esc(money(a.credit))} ج.م</b></div>` : ""}
     </section>
     ${line("طريقة الدفع", esc(method))}
@@ -180,6 +190,7 @@ header p { margin: 2px 0; font-size: ${px(narrow ? 9 : 10.5)}; overflow-wrap: an
 .owner { font-weight: 700; }
 .title { width: fit-content; max-width: 100%; margin: 9px auto; padding: 4px 10px; background: #000; color: #fff; border-radius: 5px; text-align: center; font-weight: 800; font-size: ${px(narrow ? 11 : 13)}; }
 .copy { display: block; font-size: 0.8em; }
+.refund-banner { margin: 0 0 8px; padding: 6px 8px; border: 2px dashed #000; border-radius: 6px; text-align: center; font-weight: 800; }
 .row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 2px 0; }
 .row > span { flex-shrink: 0; }
 .row b { min-width: 0; overflow-wrap: anywhere; font-weight: 700; text-align: left; }
@@ -293,6 +304,7 @@ header p { margin: 2px 0; font-size: ${px(narrow ? 9 : 10.5)}; overflow-wrap: an
 .owner { font-weight: 700; }
 .title { width: fit-content; max-width: 100%; margin: 9px auto; padding: 4px 10px; background: #000; color: #fff; border-radius: 5px; text-align: center; font-weight: 800; font-size: ${px(narrow ? 11 : 13)}; }
 .copy { display: block; font-size: 0.8em; }
+.refund-banner { margin: 0 0 8px; padding: 6px 8px; border: 2px dashed #000; border-radius: 6px; text-align: center; font-weight: 800; }
 .row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 2px 0; }
 .row > span { flex-shrink: 0; }
 .row b { min-width: 0; overflow-wrap: anywhere; font-weight: 700; text-align: left; }

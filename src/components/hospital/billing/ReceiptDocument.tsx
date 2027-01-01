@@ -12,6 +12,13 @@ export const ReceiptDocument = forwardRef<
 >(function ReceiptDocument({ db, invoice, format }, ref) {
   const { settings } = db;
   const a = invoiceAmounts(invoice);
+  const paidRefunds = (db.refunds ?? []).filter(
+    (r) => r.invoiceId === invoice.id && r.status === "paid",
+  );
+  const refunded = Math.round(paidRefunds.reduce((s, r) => s + r.amount, 0) * 100) / 100;
+  const netAfterRefund = Math.round(Math.max(0, a.total - refunded) * 100) / 100;
+  const fullyRefunded = refunded > 0 && netAfterRefund <= 0.005;
+  const refundNumbers = paidRefunds.map((r) => r.number).filter(Boolean).join("، ");
   const ownRest = a.credit > 0 && !!invoice.credit?.accountId.startsWith("pt-");
   const c = invoiceContext(db, invoice);
   const payer = invoice.payer ? listLabel(db.lists.payers, invoice.payer.payerId) : "";
@@ -71,6 +78,24 @@ export const ReceiptDocument = forwardRef<
       >
         <DocInfoGrid items={[["رقم الإيصال", invoice.number], ...info]} />
       </section>
+      {refunded > 0 && (
+        <div
+          data-pdf-break
+          style={{
+            border: "2px dashed var(--doc-copper)",
+            borderRadius: 10,
+            padding: "8px 12px",
+            marginBottom: 14,
+            color: "var(--doc-copper)",
+            fontWeight: 800,
+            textAlign: "center",
+            fontSize: 14,
+          }}
+        >
+          {fullyRefunded ? "مرتجع بالكامل" : "عليه مرتجع"} — {money(refunded)} ج.م
+          {refundNumbers ? ` (${refundNumbers})` : ""}
+        </div>
+      )}
       <table
         className="doc-table"
         style={{ borderCollapse: "separate", borderSpacing: 0, border: "none", marginBottom: 16 }}
@@ -391,6 +416,58 @@ export const ReceiptDocument = forwardRef<
                 </tr>
               </>
             )}
+            {refunded > 0 && (
+              <>
+                <tr className="doc-subtotal" data-pdf-break>
+                  <td
+                    colSpan={2}
+                    className="text-start"
+                    style={{
+                      border: "none",
+                      borderBottom: "1px solid var(--doc-line)",
+                      padding: "10px 8px",
+                    }}
+                  >
+                    المرتجع{refundNumbers ? ` (${refundNumbers})` : ""}
+                  </td>
+                  <td
+                    style={{
+                      border: "none",
+                      borderBottom: "1px solid var(--doc-line)",
+                      padding: "10px 8px",
+                    }}
+                  >
+                    ({money(refunded)})
+                  </td>
+                </tr>
+                <tr
+                  className="doc-total"
+                  data-pdf-break
+                  style={{ color: "var(--doc-copper)", fontSize: 16, fontWeight: 800 }}
+                >
+                  <td
+                    colSpan={2}
+                    className="text-start"
+                    style={{
+                      border: "none",
+                      borderBottom: "1px solid var(--doc-line)",
+                      padding: "10px 8px",
+                    }}
+                  >
+                    الصافي بعد المرتجع (جنيه مصري)
+                  </td>
+                  <td
+                    style={{
+                      border: "none",
+                      borderBottom: "1px solid var(--doc-line)",
+                      padding: "10px 8px",
+                    }}
+                  >
+                    {money(netAfterRefund)}
+                  </td>
+                </tr>
+              </>
+            )}
             {ownRest && (
               <tr
                 className="doc-total"
@@ -428,16 +505,20 @@ export const ReceiptDocument = forwardRef<
           style={{
             width: "fit-content",
             margin: "12px 0",
-            border: "2px solid var(--doc-teal)",
+            border: `2px solid ${refunded > 0 ? "var(--doc-copper)" : "var(--doc-teal)"}`,
             borderRadius: 8,
             padding: "5px 18px",
-            color: "var(--doc-teal)",
+            color: refunded > 0 ? "var(--doc-copper)" : "var(--doc-teal)",
             fontSize: 17,
             fontWeight: 800,
             letterSpacing: 1,
           }}
         >
-          PAID / مدفوع
+          {fullyRefunded
+            ? "REFUNDED / مرتجع بالكامل"
+            : refunded > 0
+              ? "PARTIALLY REFUNDED / عليه مرتجع"
+              : "PAID / مدفوع"}
         </div>
       )}
       {invoice.notes && (

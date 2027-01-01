@@ -83,6 +83,28 @@ describe("thermal receipt", () => {
     expect(html).not.toContain("<علي>");
   });
 
+  it("marks a receipt on reprint with the paid refund and net after refund", () => {
+    const partial = thermalReceiptHtml(
+      db(),
+      inv,
+      { width: 80, copies: 1 },
+      [{ id: "r1", number: "RFD-1", invoiceId: "i1", status: "paid", amount: 150 } as never],
+    );
+    expect(partial).toContain("عليه مرتجع");
+    expect(partial).toContain("RFD-1");
+    expect(partial).toContain("المرتجع");
+    expect(partial).toContain(money(150));
+    expect(partial).toContain("الصافي بعد المرتجع");
+    const full = thermalReceiptHtml(
+      db(),
+      inv,
+      { width: 80, copies: 1 },
+      [{ id: "r2", number: "RFD-2", invoiceId: "i1", status: "paid", amount: 300 } as never],
+    );
+    expect(full).toContain("مرتجع بالكامل");
+    expect(full).not.toContain("عليه مرتجع");
+  });
+
   it("prints a remainder collection as a receipt with total, paid, left and what for", () => {
     const html = thermalPaymentHtml(
       db(),

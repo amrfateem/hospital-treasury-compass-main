@@ -178,12 +178,17 @@ function BillingPage() {
 
   /** Prints on the receipt (thermal) printer; the first print locks the receipt like A4/A5. */
   function printReceipt(inv: PatientInvoice) {
-    const html = thermalReceiptHtml(db, inv, {
-      ...layoutOf(printer),
-      copies: printer.copies,
-      reprint: !!inv.printedAt,
-      printedAt: Date.now(),
-    });
+    const html = thermalReceiptHtml(
+      db,
+      inv,
+      {
+        ...layoutOf(printer),
+        copies: printer.copies,
+        reprint: !!inv.printedAt,
+        printedAt: Date.now(),
+      },
+      db.refunds,
+    );
     void printThermalHtml(html, printer).then(() => {
       if (!inv.printedAt) void markInvoicePrinted(inv.id);
     });
