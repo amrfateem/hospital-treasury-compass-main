@@ -132,6 +132,44 @@ describe("تصفير النظام", () => {
     const again = normalizeDB(db);
     expect(again.doctors).toHaveLength(db.doctors.length);
   });
+  it("relinks old receipts to a re-added doctor by name and keeps unknown ids", () => {
+    const db = normalizeDB({
+      doctors: [
+        {
+          id: "custom-cardio",
+          name: "محمود ايوب",
+          specialty: "قلب",
+          department: "cardio",
+          active: true,
+          monthlySalary: 0,
+          consultPercent: 0,
+          surgeryFee: 0,
+          supervisionPerDay: 0,
+        },
+      ],
+      patientInvoices: [
+        {
+          id: "old-1",
+          number: "INV-OLD",
+          date: "2026-12-31",
+          patientName: "مريض",
+          department: "clinics",
+          doctorId: "doc-cardio-محمود أيوب",
+          items: [
+            { description: "إيكو", qty: 1, unitPrice: 600, doctorId: "doc-cardio-محمود أيوب" },
+            { description: "أشعة", qty: 1, unitPrice: 100, doctorId: "missing-doctor" },
+          ],
+          discount: 0,
+          paymentMethod: "cash",
+          createdAt: 1,
+        },
+      ],
+    });
+    const inv = db.patientInvoices[0]!;
+    expect(inv.doctorId).toBe("custom-cardio");
+    expect(inv.items[0]!.doctorId).toBe("custom-cardio");
+    expect(inv.items[1]!.doctorId).toBe("missing-doctor");
+  });
 });
 
 describe("departments", () => {

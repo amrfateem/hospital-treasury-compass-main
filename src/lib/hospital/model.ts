@@ -1327,6 +1327,54 @@ export function normalizeDB(parsed: Partial<HospitalDB> | Record<string, unknown
     cashboxes.push({ ...DEFAULT_CASHBOXES.find((b) => b.id === ICU_BOX_ID)! });
   const arr = <K extends keyof HospitalDB>(k: K) =>
     (Array.isArray(p[k]) ? p[k] : base[k]) as HospitalDB[K];
+  const doctors = withDefaultDoctors(arr("doctors"), p.settings?.doctorSeedVersion ?? 0);
+  const doctorIds = new Set(doctors.map((d) => d.id));
+  const normDoctorName = (s: string) =>
+    s
+      .replace(/^د\.?\s*/, "")
+      .replace(/[أإآ]/g, "ا")
+      .replace(/ى/g, "ي")
+      .replace(/ة/g, "ه")
+      .replace(/\s+/g, " ")
+      .trim();
+  const doctorByName = new Map<string, typeof doctors>();
+  for (const d of doctors) {
+    const key = normDoctorName(d.name);
+    doctorByName.set(key, [...(doctorByName.get(key) ?? []), d]);
+  }
+  const resolveDoctorId = (id: string | undefined): string | undefined => {
+    if (!id || doctorIds.has(id)) return id;
+    if (!id.startsWith("doc-")) return id;
+    const rest = id.slice(4);
+    const candidates = [rest, rest.replace(/^[^-]+-/, "")];
+    for (const c of candidates) {
+      const matches = doctorByName.get(normDoctorName(c));
+      if (!matches?.length) continue;
+      const dept = rest.slice(0, rest.length - c.length - 1);
+      const chosen =
+        matches.find((d) => dept && d.department === dept) ??
+        matches.find((d) => d.active) ??
+        matches[0]!;
+      return chosen.id;
+    }
+    return id;
+  };
+  const patientInvoices = arr("patientInvoices").map((inv) => {
+    const doctorId = resolveDoctorId(inv.doctorId);
+    const anesthetistId = resolveDoctorId(inv.anesthetistId);
+    let changed = doctorId !== inv.doctorId || anesthetistId !== inv.anesthetistId;
+    const items = inv.items.map((it) => {
+      const mapped = resolveDoctorId(it.doctorId);
+      if (mapped === it.doctorId) return it;
+      changed = true;
+      return { ...it, doctorId: mapped };
+    });
+    return changed ? { ...inv, doctorId, anesthetistId, items } : inv;
+  });
+  const doctorPayouts = arr("doctorPayouts").map((p) => {
+    const doctorId = resolveDoctorId(p.doctorId) ?? p.doctorId;
+    return doctorId === p.doctorId ? p : { ...p, doctorId };
+  });
   return foldDrawers({
     version: 3,
     departments,
@@ -1340,12 +1388,12 @@ export function normalizeDB(parsed: Partial<HospitalDB> | Record<string, unknown
     contracts: arr("contracts"),
     transactions: arr("transactions"),
     payrollPostings: arr("payrollPostings"),
-    patientInvoices: arr("patientInvoices"),
+    patientInvoices,
     supplierInvoices: arr("supplierInvoices"),
     supplierPayments: arr("supplierPayments"),
     assets: arr("assets"),
-    doctors: withDefaultDoctors(arr("doctors"), p.settings?.doctorSeedVersion ?? 0),
-    doctorPayouts: arr("doctorPayouts"),
+    doctors,
+    doctorPayouts,
     stockItems: withStockItems(
       Array.isArray(p.stockItems) ? p.stockItems : [],
       p.settings?.stockCatalogVersion ?? 0,
