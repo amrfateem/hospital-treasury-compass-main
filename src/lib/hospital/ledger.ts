@@ -6,15 +6,7 @@
  * balance sheet, account ledger, daily cash flow) are computed from these entries, so every
  * number can be opened down to the entry that produced it.
  */
-import {
-  assetValuation,
-  doctorFirstPeriod,
-  doctorReceiptShare,
-  invoiceAmounts,
-  lineDoctor,
-  supplierInvoiceTotals,
-} from "./finance";
-import { netOfRefunds } from "./refunds";
+import { assetValuation, invoiceAmounts, supplierInvoiceTotals } from "./finance";
 import { eInvoiceTotals } from "./eta";
 import type { HospitalDB } from "./model";
 
@@ -295,58 +287,6 @@ export function buildJournal(db: DB, asOf: string): JournalEntry[] {
     });
   }
 
-  // Doctors' dues are owed from the day they are earned (receipt day; salary on the 1st of the
-  // month): expense 5300 against the doctor's own payable 2450, which the payout then clears.
-  const doctors = db.doctors ?? [];
-  const known = new Set(doctors.map((d) => d.id));
-  const payoutDoctor = new Map<string, string>();
-  for (const p of db.doctorPayouts ?? [])
-    if (known.has(p.doctorId)) payoutDoctor.set(p.id, p.doctorId);
-  if (doctors.length) {
-    const invs = db.patientInvoices.map((i) => netOfRefunds(i, db.refunds ?? []));
-    for (const inv of invs) {
-      if (inv.cancelledAt) continue;
-      const ids = new Set<string>();
-      if (inv.doctorId) ids.add(inv.doctorId);
-      if (inv.anesthetistId) ids.add(inv.anesthetistId);
-      for (const it of inv.items) {
-        const who = lineDoctor(it, inv);
-        if (who) ids.add(who);
-      }
-      for (const id of ids) {
-        const doc = doctors.find((d) => d.id === id);
-        if (!doc) continue;
-        const share = doctorReceiptShare(doc, inv, db.lists.services).total;
-        push({
-          id: `je-drx-${inv.id}-${id}`,
-          date: inv.date,
-          number: inv.number,
-          description: `مستحق د. ${doc.name} من إيصال ${inv.patientName}`,
-          source: "doctor-dues",
-          sourceId: inv.id,
-          createdAt: inv.createdAt + 1,
-          lines: [dr("5300", share, inv.department), cr(`2450-${id}`, share)],
-        });
-      }
-    }
-    const asOfPeriod = asOf.slice(0, 7);
-    for (const doc of doctors) {
-      const salary = round2(Math.max(0, doc.monthlySalary || 0));
-      const first = salary > 0 ? doctorFirstPeriod(doc, invs, db.doctorPayouts ?? []) : null;
-      if (!first) continue;
-      for (let p = first, i = 0; p <= asOfPeriod && i < 600; p = nextMonthStart(p).slice(0, 7), i++)
-        push({
-          id: `je-drs-${doc.id}-${p}`,
-          date: `${p}-01`,
-          number: `DRS-${p.replace("-", "")}`,
-          description: `راتب د. ${doc.name} الثابت — شهر ${p}`,
-          source: "doctor-dues",
-          sourceId: doc.id,
-          createdAt: 0,
-          lines: [dr("5300", salary, doc.department), cr(`2450-${doc.id}`, salary)],
-        });
-    }
-  }
 
   // Treasury entries (invoice / supplier entries are already covered above).
   for (const t of db.transactions) {
@@ -382,9 +322,7 @@ export function buildJournal(db: DB, asOf: string): JournalEntry[] {
       let counter: string;
       if (t.source === "supplier-payment") counter = "2100";
       else if (t.source === "payroll") counter = "5200";
-      // Paying a doctor settles what was accrued to them (2450); unknown doctors stay an expense.
-      else if (t.source === "doctor")
-        counter = payoutDoctor.get(t.ref ?? "") ? `2450-${payoutDoctor.get(t.ref ?? "")}` : "5300";
+      else if (t.source === "doctor") counter = "5300";
       else if (t.source === "opening") counter = "3100";
       // Refunds reverse revenue, advances are owed back by the employee, deposits go back to the patient.
       else if (t.source === "refund") counter = "4100";

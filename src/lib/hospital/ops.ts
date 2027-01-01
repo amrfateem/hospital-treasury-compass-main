@@ -16,9 +16,6 @@ import {
   doctorDay,
   doctorDues,
   invoiceAmounts,
-  lineDoctor,
-  serviceOfLine,
-  shareRuleFor,
   shiftDifferences,
   shiftExpected,
   stockStatus,
@@ -468,40 +465,6 @@ function normalizeInvoiceItems(
       : { ...base, serviceId: svc.id };
     return svc.variablePrice ? withSvc : { ...withSvc, unitPrice: round2(svc.price) };
   });
-}
-
-/** Freezes each intervention's doctor share on its line, so changing a rate later never rewrites old receipts. */
-function freezeDoctorRules(
-  db: HospitalDB,
-  inv: Pick<PatientInvoice, "items" | "doctorId" | "department" | "clinicId">,
-): InvoiceItem[] {
-  return inv.items.map((raw) => {
-    const { doctorRule: _r, ...it } = raw;
-    const who = lineDoctor(it, inv);
-    const doc = who ? db.doctors.find((d) => d.id === who) : undefined;
-    if (!doc) return it;
-    const found = shareRuleFor(
-      doc,
-      it,
-      serviceOfLine(db.lists.services, it, inv.department, inv.clinicId),
-    );
-    return found && found.source !== "general" ? { ...it, doctorRule: found.rule } : it;
-  });
-}
-
-/** A service that carries a doctor's share must say which doctor asked for / did it. */
-function requireShareDoctors(
-  db: HospitalDB,
-  inv: Pick<PatientInvoice, "items" | "doctorId" | "department" | "clinicId">,
-) {
-  for (const it of inv.items) {
-    if (it.stockItemId || it.kind === "surgery" || lineDoctor(it, inv)) continue;
-    const svc = serviceOfLine(db.lists.services, it, inv.department, inv.clinicId);
-    if (svc?.doctorShare && svc.doctorShare.value > 0)
-      fail(
-        `«${it.description}» ليها نسبة للطبيب — اختر الطبيب اللي طلبها أو عملها عشان حقه ما يضيعش.`,
-      );
-  }
 }
 
 function enoughCash(db: HospitalDB, boxId: string, amount: number) {
@@ -1124,8 +1087,7 @@ export const OPS = {
         ctx,
         input.doctorId,
       );
-      requireShareDoctors(db, { ...input, items });
-      const normalized = { ...input, items: freezeDoctorRules(db, { ...input, items }) };
+      const normalized = { ...input, items };
       const shift = existing ? existing.shiftId : openShiftOf(db, ctx.actor.id)?.id;
       const inv: PatientInvoice = existing
         ? {

@@ -60,7 +60,6 @@ type DoctorReportRow = {
   departmentName: string;
   active: boolean;
   activity: ReturnType<(typeof import("./finance"))["doctorActivity"]>;
-  paid: number;
 };
 let reportCache: {
   key: string;
@@ -252,14 +251,8 @@ export const getDoctorReport = createServerFn({ method: "POST" })
           departmentName: findDepartment(db.departments, d.department).name,
           active: d.active,
           activity: doctorActivity(d, invoices, data.from, data.to, services),
-          paid:
-            Math.round(
-              db.doctorPayouts
-                .filter((p) => p.doctorId === d.id && p.date >= data.from && p.date <= data.to)
-                .reduce((s, p) => s + p.amount, 0) * 100,
-            ) / 100,
         }))
-        .filter((r) => r.active || r.activity.invoices > 0 || r.activity.total > 0 || r.paid > 0);
+        .filter((r) => r.active || r.activity.invoices > 0);
       report = {
         key,
         rows,
@@ -281,10 +274,8 @@ export const getDoctorReport = createServerFn({ method: "POST" })
         revisits: s.revisits + r.activity.revisits,
         extras: s.extras + r.activity.extras,
         surgeries: s.surgeries + r.activity.surgeries,
-        total: s.total + r.activity.total,
-        paid: s.paid + r.paid,
       }),
-      { doctors: 0, exams: 0, revisits: 0, extras: 0, surgeries: 0, total: 0, paid: 0 },
+      { doctors: 0, exams: 0, revisits: 0, extras: 0, surgeries: 0 },
     );
     return { rows, totals, specialties: report.specialties };
   });
@@ -297,13 +288,13 @@ export const getDoctorRangeStatement = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await requireLevel(context, "doctors", "view");
-    const { doctorActivity, doctorStatementRange } = await import("./finance");
+    const { doctorActivity, doctorWorkDetails } = await import("./finance");
     const { db } = await board(context.me);
     const doctor = db.doctors.find((d) => d.id === data.id);
-    if (!doctor) return { rows: [], activity: null };
+    if (!doctor) return { lines: [], activity: null };
     const invoices = await nets(db);
     return {
-      rows: doctorStatementRange(doctor, invoices, data.from, data.to, db.lists.services),
+      lines: doctorWorkDetails(doctor, invoices, data.from, data.to, db.lists.services),
       activity: doctorActivity(doctor, invoices, data.from, data.to, db.lists.services),
     };
   });

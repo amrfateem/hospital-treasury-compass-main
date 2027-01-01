@@ -410,12 +410,7 @@ export function InvoiceDialog({
   );
   const catalogFor = (it: ItemDraft) =>
     findDeskService(it.description, sectionServices, sharedServices) as CatalogEntry | undefined;
-  /** The line is an intervention that earns the requesting / performing doctor a share. */
-  const lineHasShare = (it: ItemDraft) => {
-    if (it.stockItemId) return false;
-    const svc = catalogFor(it);
-    return !!svc && !svc.stockItemId && (svc.doctorShare?.value ?? 0) > 0;
-  };
+  const canPickLineDoctor = (it: ItemDraft) => !it.stockItemId && doctors.length > 0;
   const allGroups = useMemo(() => {
     const groups = new Map<string, CatalogEntry[]>();
     for (const s of sectionServices) {
@@ -510,15 +505,7 @@ export function InvoiceDialog({
     if (!patientName.trim()) return setError("اكتب اسم المريض.");
     if (!department) return setError("اختر القسم أولًا.");
     if (desk.clinic && clinicId === NONE) return setError("اختر العيادة التخصصية.");
-    if (clinicDoctors.length && doctorId === NONE)
-      return setError("اختر طبيب العيادة — نسبته في آخر الشهر بتتحسب من الإيصالات المسجلة باسمه.");
-    const noDoctor = items.find(
-      (it) => it.description.trim() && lineHasShare(it) && !it.doctorId && doctorId === NONE,
-    );
-    if (noDoctor)
-      return setError(
-        `«${noDoctor.description.trim()}» ليها حق للطبيب — اختر الطبيب اللي طلبها أو عملها عشان حقه ما يضيعش.`,
-      );
+    if (clinicDoctors.length && doctorId === NONE) return setError("اختر طبيب العيادة.");
     if (desk.stay) {
       if (!stay.admitDate) return setError("اكتب تاريخ الدخول.");
       if (stay.dischargeDate && stay.dischargeDate < stay.admitDate)
@@ -1012,11 +999,13 @@ export function InvoiceDialog({
                         />
                       );
                     })()}
-                    {lineHasShare(it) && (
+                    {canPickLineDoctor(it) && (
                       <div className="col-span-2 order-last flex flex-wrap items-center gap-2 rounded-md bg-primary/5 px-2 py-1.5 text-xs sm:col-span-3">
                         <Stethoscope className="size-3.5 text-primary" />
-                        <span className="font-semibold text-primary">ليها حق للطبيب —</span>
-                        <span className="text-muted-foreground">الطبيب اللي طلبها / عملها:</span>
+                        <span className="font-semibold text-primary">الطبيب:</span>
+                        <span className="text-muted-foreground">
+                          اللي طلبها / عملها (اختياري):
+                        </span>
                         <Select
                           value={it.doctorId ?? NONE}
                           onValueChange={(v) =>

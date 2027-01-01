@@ -513,6 +513,63 @@ export function doctorActivity(
   };
 }
 
+export type DoctorWorkKind = "exam" | "revisit" | "service" | "surgery";
+export const DOCTOR_WORK_LABELS: Record<DoctorWorkKind, string> = {
+  exam: "كشف",
+  revisit: "إعادة",
+  service: "خدمة / إجراء",
+  surgery: "عملية",
+};
+
+export interface DoctorWorkDetail {
+  invoice: DoctorInvoiceInput;
+  description: string;
+  kind: DoctorWorkKind;
+  qty: number;
+  amount: number;
+}
+
+/** Every service line attributed to a doctor in a range, independent of any percentage setting. */
+export function doctorWorkDetails<T extends DoctorInvoiceInput>(
+  doctor: Pick<DoctorTerms, "id">,
+  invoices: T[],
+  from: string,
+  to: string,
+  services: ShareService[] = [],
+) {
+  const rows = invoices
+    .filter((i) => i.date >= from && i.date <= to && doctorOnInvoice(doctor.id, i))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const out: (DoctorWorkDetail & { invoice: T })[] = [];
+  for (const inv of rows) {
+    for (const it of inv.items as DuesItem[]) {
+      const qty = Math.max(0, it.qty || 0);
+      if (!qty || it.stockItemId) continue;
+      const svc = serviceOfLine(services, it, inv.department, inv.clinicId);
+      const rawKind = it.kind ?? svc?.kind;
+      const who = lineDoctor(it, inv);
+      const anesthetistSurgery = rawKind === "surgery" && inv.anesthetistId === doctor.id;
+      if (who !== doctor.id && !anesthetistSurgery) continue;
+      const kind: DoctorWorkKind =
+        rawKind === "surgery"
+          ? "surgery"
+          : rawKind === "consult"
+            ? isRevisit(it.description, svc)
+              ? "revisit"
+              : "exam"
+            : "service";
+      out.push({
+        invoice: inv,
+        description: it.description,
+        kind,
+        qty,
+        amount: round2(qty * Math.max(0, it.unitPrice || 0)),
+      });
+    }
+  }
+  return out;
+}
+
 /**
  * A doctor's dues for a period ("YYYY-MM"): fixed salary + % of consultation (or all service) lines +
  * each intervention's own share + a flat fee per surgery + supervision per inpatient day, minus what
