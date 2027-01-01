@@ -157,6 +157,60 @@ describe("two cash treasuries", () => {
     expect(boxBalance(ICU_BOX_ID, ok.transactions, ok.transfers)).toBe(50);
   });
 
+  it("edits an expense amount and treasury without overdrawing the box", () => {
+    let db = funded(500, MAIN_BOX_ID);
+    db = runOp(
+      db,
+      "addTransaction",
+      {
+        id: "open-icu",
+        input: {
+          date: "2026-11-01",
+          department: "general",
+          kind: "in",
+          description: "رصيد افتتاحي",
+          amount: 200,
+          source: "opening",
+          boxId: ICU_BOX_ID,
+        },
+      },
+      ctx(admin),
+    );
+    const base = {
+      date: "2026-11-12",
+      department: "icu",
+      category: "operational",
+      description: "مستلزمات",
+      amount: 150,
+      boxId: ICU_BOX_ID,
+      method: "cash",
+    };
+    db = runOp(db, "addExpense", { id: "e1", input: base }, ctx(finance));
+    db = runOp(
+      db,
+      "updateExpense",
+      { id: "e1", input: { ...base, amount: 120, description: "مستلزمات معدلة" } },
+      ctx(finance),
+    );
+    expect(boxBalance(ICU_BOX_ID, db.transactions, db.transfers)).toBe(80);
+    expect(db.transactions.find((t) => t.id === "e1")).toMatchObject({
+      amount: 120,
+      description: "مستلزمات معدلة",
+      receiptId: "EXP-20261112-001",
+    });
+    expect(() =>
+      runOp(db, "updateExpense", { id: "e1", input: { ...base, amount: 250 } }, ctx(finance)),
+    ).toThrow(/رصيد/);
+    db = runOp(
+      db,
+      "updateExpense",
+      { id: "e1", input: { ...base, amount: 100, boxId: MAIN_BOX_ID } },
+      ctx(finance),
+    );
+    expect(boxBalance(ICU_BOX_ID, db.transactions, db.transfers)).toBe(200);
+    expect(boxBalance(MAIN_BOX_ID, db.transactions, db.transfers)).toBe(400);
+  });
+
   it("locks a closed day only in its own treasury", () => {
     let db = emptyDB();
     for (const boxId of [MAIN_BOX_ID, ICU_BOX_ID])

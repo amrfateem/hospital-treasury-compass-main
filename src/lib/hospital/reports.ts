@@ -4,8 +4,9 @@
  * treasury entry, petty cash from petty spends + petty requests. Pure (reports.test.ts).
  */
 import { findDepartment } from "./constants";
-import { invoiceAmounts } from "./finance";
+import { doctorActivity, invoiceAmounts, lineDoctor } from "./finance";
 import { invoiceContext } from "./invoice-export";
+import { netOfRefunds } from "./refunds";
 import {
   findBox,
   listLabel,
@@ -96,6 +97,27 @@ export interface ServiceRow {
   total: number;
 }
 
+export interface DoctorWorkRow {
+  id: string;
+  name: string;
+  specialty: string;
+  invoices: number;
+  exams: number;
+  revisits: number;
+  extras: number;
+  surgeries: number;
+  supervisionDays: number;
+  revenue: number;
+}
+
+export interface DoctorServiceRow {
+  doctorId: string;
+  doctor: string;
+  service: string;
+  count: number;
+  amount: number;
+}
+
 export function revenueReport(db: HospitalDB, f: ReportFilters) {
   const dept = (id: string) => findDepartment(db.departments, id).name;
   const invoices = db.patientInvoices.filter(
@@ -161,6 +183,55 @@ export function revenueReport(db: HospitalDB, f: ReportFilters) {
     return rows;
   });
 
+  const netInvoices = invoices.map((inv) => netOfRefunds(inv, db.refunds));
+  const revenueByDoctor = new Map<string, number>();
+  for (const l of lines) {
+    if (!l.doctor) continue;
+    revenueByDoctor.set(l.doctor, r2((revenueByDoctor.get(l.doctor) ?? 0) + l.total));
+  }
+  const doctorWork: DoctorWorkRow[] = db.doctors
+    .map((d) => {
+      const act = doctorActivity(d, netInvoices, f.from, f.to, db.lists.services);
+      return {
+        id: d.id,
+        name: d.name,
+        specialty: d.specialty,
+        invoices: act.invoices,
+        exams: act.exams,
+        revisits: act.revisits,
+        extras: act.extras,
+        surgeries: act.surgeries,
+        supervisionDays: act.supervisionDays,
+        revenue: r2(revenueByDoctor.get(d.name) ?? 0),
+      };
+    })
+    .filter((d) => d.invoices > 0 || d.revenue > 0)
+    .sort((a, b) => b.revenue - a.revenue || a.name.localeCompare(b.name, "ar"));
+  const doctorNames = new Map(db.doctors.map((d) => [d.id, d.name]));
+  const serviceMap = new Map<string, DoctorServiceRow>();
+  for (const inv of netInvoices) {
+    for (const it of inv.items) {
+      const count = Math.max(0, it.qty || 0);
+      if (!count || it.stockItemId) continue;
+      const doctorId = lineDoctor(it, inv);
+      const doctor = doctorId ? doctorNames.get(doctorId) : undefined;
+      const service = it.description.trim();
+      if (!doctorId || !doctor || !service) continue;
+      const key = `${doctorId}|${service}`;
+      const row =
+        serviceMap.get(key) ?? { doctorId, doctor, service, count: 0, amount: 0 };
+      row.count += count;
+      row.amount = r2(row.amount + count * Math.max(0, it.unitPrice || 0));
+      serviceMap.set(key, row);
+    }
+  }
+  const doctorServices = [...serviceMap.values()].sort(
+    (a, b) =>
+      a.doctor.localeCompare(b.doctor, "ar") ||
+      b.count - a.count ||
+      a.service.localeCompare(b.service, "ar"),
+  );
+
   const refunds = db.refunds.filter(
     (r) =>
       r.status === "paid" &&
@@ -184,6 +255,8 @@ export function revenueReport(db: HospitalDB, f: ReportFilters) {
     lines,
     refunds,
     collections,
+    doctorWork,
+    doctorServices,
     totals: {
       count: lines.length,
       gross: sum("subtotal"),

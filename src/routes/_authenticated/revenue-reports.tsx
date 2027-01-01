@@ -23,7 +23,12 @@ import {
 } from "@/components/hospital/reports/ReportKit";
 import { findDepartment } from "@/lib/hospital/constants";
 import { dateLabel, int, money } from "@/lib/hospital/format";
-import { revenueReport, type RevenueLine } from "@/lib/hospital/reports";
+import {
+  revenueReport,
+  type DoctorServiceRow,
+  type DoctorWorkRow,
+  type RevenueLine,
+} from "@/lib/hospital/reports";
 
 type reportShape = ReturnType<typeof revenueReport>;
 import { getRevenueReport } from "@/lib/hospital/reports.functions";
@@ -64,6 +69,8 @@ function RevenueReportsPage() {
     lines: [],
     refunds: [],
     collections: [],
+    doctorWork: [],
+    doctorServices: [],
     totals: {
       count: 0,
       gross: 0,
@@ -92,6 +99,33 @@ function RevenueReportsPage() {
       amount: "القيمة قبل الخصم",
     }),
     groupView("doctor", "حسب الطبيب", r.byDoctor, "الطبيب", { amount: "صافي الإيراد" }),
+    detailView<DoctorWorkRow>(
+      "doctor-work",
+      "عدد أعمال الأطباء",
+      r.doctorWork,
+      [
+        { label: "الطبيب", get: (d) => `د. ${d.name}` },
+        { label: "التخصص", get: (d) => d.specialty || "—" },
+        { label: "الإيصالات", get: (d) => d.invoices },
+        { label: "الكشوفات", get: (d) => d.exams },
+        { label: "الإعادات", get: (d) => d.revisits },
+        { label: "الخدمات والإيكو", get: (d) => d.extras },
+        { label: "العمليات", get: (d) => d.surgeries },
+        { label: "الإشراف (يوم)", get: (d) => d.supervisionDays },
+        { label: "إيراد الإيصالات", get: (d) => d.revenue, money: true },
+      ],
+    ),
+    detailView<DoctorServiceRow>(
+      "doctor-services",
+      "خدمات الأطباء بالتفصيل",
+      r.doctorServices,
+      [
+        { label: "الطبيب", get: (s) => `د. ${s.doctor}` },
+        { label: "الخدمة", get: (s) => s.service, wide: true },
+        { label: "العدد", get: (s) => s.count },
+        { label: "القيمة", get: (s) => s.amount, money: true },
+      ],
+    ),
     groupView("method", "حسب طريقة الدفع", r.byMethod, "طريقة الدفع", { amount: "المدفوع" }),
     groupView("cashier", "حسب الموظف المحصِّل", r.byCashier, "الموظف", { amount: "المحصَّل" }),
     groupView("day", "يومي", r.byDay, "اليوم", { amount: "صافي الإيراد", dates: true }),

@@ -88,6 +88,92 @@ describe("revenue report", () => {
     expect(revenueReport(d, NOV).totals.netAfterRefunds).toBe(550);
   });
 
+  it("counts a doctor's exams, revisits and services including per-line doctors and refunds", () => {
+    const d = db();
+    d.doctors = [
+      {
+        id: "d1",
+        name: "أحمد",
+        specialty: "باطنة",
+        department: "lab",
+        active: true,
+        monthlySalary: 0,
+        consultPercent: 0,
+        surgeryFee: 0,
+        supervisionPerDay: 0,
+      },
+      {
+        id: "d2",
+        name: "سارة",
+        specialty: "قلب",
+        department: "radiology",
+        active: true,
+        monthlySalary: 0,
+        consultPercent: 0,
+        surgeryFee: 0,
+        supervisionPerDay: 0,
+      },
+    ];
+    d.lists.services = [
+      { id: "s1", name: "كشف أخصائي", price: 100, department: "lab", kind: "consult" },
+      { id: "s2", name: "إعادة كشف", price: 100, department: "lab", kind: "consult" },
+      { id: "s3", name: "إيكو", price: 500, department: "radiology", kind: "procedure" },
+    ];
+    d.patientInvoices = [
+      inv({
+        id: "doc1",
+        date: "2026-11-10",
+        doctorId: "d1",
+        items: [
+          { description: "كشف أخصائي", qty: 1, unitPrice: 100, kind: "consult" },
+          { description: "إعادة كشف", qty: 1, unitPrice: 100, kind: "consult" },
+          {
+            description: "إيكو",
+            qty: 1,
+            unitPrice: 500,
+            kind: "procedure",
+            doctorId: "d2",
+          },
+        ],
+      }),
+    ];
+    d.refunds = [
+      {
+        id: "rf-doc",
+        number: "RF-9",
+        date: "2026-11-11",
+        invoiceId: "doc1",
+        invoiceNumber: "INV-1",
+        patientName: "مريض",
+        department: "lab",
+        lines: [
+          {
+            index: 1,
+            description: "إعادة كشف",
+            qty: 1,
+            amount: 100,
+            unitPrice: 100,
+          },
+        ],
+        amount: 100,
+        reason: "إلغاء",
+        status: "paid",
+        requestedBy: "س",
+        requestedById: "u",
+        createdAt: 1,
+        paidOn: "2026-11-11",
+      },
+    ];
+    const r = revenueReport(d, NOV);
+    const d1 = r.doctorWork.find((x) => x.id === "d1")!;
+    const d2 = r.doctorWork.find((x) => x.id === "d2")!;
+    expect([d1.exams, d1.revisits, d1.extras]).toEqual([1, 0, 0]);
+    expect([d2.exams, d2.revisits, d2.extras]).toEqual([0, 0, 1]);
+    const echo = r.doctorServices.find((s) => s.doctorId === "d2" && s.service === "إيكو")!;
+    expect(echo.count).toBe(1);
+    expect(echo.amount).toBe(500);
+  });
+
   it("groups services by total and includes both range ends", () => {
     const r = revenueReport(db(), { from: "2026-11-10", to: "2026-12-01" });
     expect(r.totals.count).toBe(3);

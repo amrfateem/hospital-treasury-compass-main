@@ -2070,6 +2070,42 @@ export const OPS = {
     };
     return { ...db, transactions: [...db.transactions, tx] };
   }),
+  updateExpense: op<{ id: string; input: ExpenseInput }>("expenses", (db, { id, input }, ctx) => {
+    const old = db.transactions.find((t) => t.id === id && t.source === "expense");
+    if (!old) fail("المصروف غير موجود.");
+    positive(input.amount);
+    requireDirectSpender(ctx);
+    if (!input.description.trim()) fail("اكتب بيان المصروف.");
+    if (!input.category) fail("اختر بند المصروف.");
+    const boxId = input.boxId || MAIN_BOX_ID;
+    requireBox(db, boxId);
+    const oldBox = old!.boxId || MAIN_BOX_ID;
+    const oldAmount = round2(old!.amount);
+    const amount = round2(input.amount);
+    if (boxId === oldBox) {
+      if (amount > oldAmount) enoughCash(db, boxId, round2(amount - oldAmount));
+    } else {
+      enoughCash(db, boxId, amount);
+    }
+    return {
+      ...db,
+      transactions: db.transactions.map((t) =>
+        t.id === id && t.source === "expense"
+          ? {
+              ...t,
+              date: input.date,
+              department: input.department || GENERAL_DEPT_ID,
+              description: input.description.trim(),
+              amount,
+              boxId,
+              method: input.method || "cash",
+              category: input.category,
+              paidTo: input.paidTo?.trim() || undefined,
+            }
+          : t,
+      ),
+    };
+  }),
   deleteExpense: op<{ id: string }>("expenses", (db, { id }) => ({
     ...db,
     transactions: db.transactions.filter((t) => !(t.id === id && t.source === "expense")),
@@ -4351,6 +4387,7 @@ export const OP_LABELS: Record<OpName, string> = {
   addStockMove: "حركة مخزن",
   deleteStockMove: "حذف حركة مخزن",
   addExpense: "تسجيل مصروف",
+  updateExpense: "تعديل مصروف",
   deleteExpense: "حذف مصروف",
   addPettyExpense: "مصروف نثري",
   deletePettyExpense: "حذف مصروف نثري",

@@ -1,5 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { FileDown, Layers, Plus, Printer, Receipt, Trash2, TrendingDown } from "lucide-react";
+import {
+  FileDown,
+  Layers,
+  Pencil,
+  Plus,
+  Printer,
+  Receipt,
+  Trash2,
+  TrendingDown,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -48,6 +57,7 @@ import type { ExpenseRow } from "@/lib/hospital/expenses.server";
 import {
   addExpense,
   deleteExpense,
+  updateExpense,
   findBox,
   MAIN_BOX_ID,
   TX_SOURCE_LABELS,
@@ -79,6 +89,7 @@ function ExpensesPage() {
   const canEdit = useCan("expenses");
   const { me, version } = useHospitalSession();
   const canAdd = useCan("expenses", "add") && !!me && canSpendDirectly(me);
+  const canUpdate = canEdit && !!me && canSpendDirectly(me);
   const [period, setPeriod] = useState(() => periodOf(new Date()));
   const [dept, setDept] = useState("all");
   const [cat, setCat] = useState("all");
@@ -86,6 +97,7 @@ function ExpensesPage() {
   const [method, setMethod] = useState("all");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<ExpenseRow | null>(null);
   const [pageIndex, setPageIndex] = useState(0);
   const [pdfRows, setPdfRows] = useState<ExpenseRow[] | null>(null);
   useEffect(() => setPageIndex(0), [period, dept, cat, box, method, query]);
@@ -139,7 +151,12 @@ function ExpensesPage() {
         actions={
           <>
             {canAdd ? (
-              <Button onClick={() => setOpen(true)}>
+              <Button
+                onClick={() => {
+                  setEditing(null);
+                  setOpen(true);
+                }}
+              >
                 <Plus /> تسجيل مصروف
               </Button>
             ) : (
@@ -259,20 +276,36 @@ function ExpensesPage() {
               </Td>
               <Td>
                 {t.source === "expense" && canEdit ? (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label="حذف المصروف"
-                    className="text-muted-foreground hover:text-destructive"
-                    onClick={() => {
-                      if (!window.confirm(`حذف المصروف ${t.receiptId}؟`)) return;
-                      void deleteExpense(t.id).then((ok) => {
-                        if (ok) toast.success("تم حذف المصروف.");
-                      });
-                    }}
-                  >
-                    <Trash2 />
-                  </Button>
+                  <div className="flex items-center justify-end gap-1">
+                    {canUpdate && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label="تعديل المصروف"
+                        className="text-muted-foreground hover:text-primary"
+                        onClick={() => {
+                          setEditing(t);
+                          setOpen(true);
+                        }}
+                      >
+                        <Pencil />
+                      </Button>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="حذف المصروف"
+                      className="text-muted-foreground hover:text-destructive"
+                      onClick={() => {
+                        if (!window.confirm(`حذف المصروف ${t.receiptId}؟`)) return;
+                        void deleteExpense(t.id).then((ok) => {
+                          if (ok) toast.success("تم حذف المصروف.");
+                        });
+                      }}
+                    >
+                      <Trash2 />
+                    </Button>
+                  </div>
                 ) : (
                   <span className="block text-left text-[10px] text-muted-foreground">
                     من {TX_SOURCE_LABELS[t.source]}
@@ -286,7 +319,14 @@ function ExpensesPage() {
       </TableCard>
       <Pager page={data?.page ?? 0} pages={data?.pages ?? 1} total={count} setPage={setPageIndex} />
 
-      <ExpenseDialog open={open} onOpenChange={setOpen} />
+      <ExpenseDialog
+        open={open}
+        onOpenChange={(o) => {
+          setOpen(o);
+          if (!o) setEditing(null);
+        }}
+        expense={editing}
+      />
 
       <OfficialDocument
         ref={pdf.ref}
@@ -377,9 +417,11 @@ function Breakdown({
 function ExpenseDialog({
   open,
   onOpenChange,
+  expense,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
+  expense: ExpenseRow | null;
 }) {
   const db = useHospitalDB();
   const [f, setF] = useState({
@@ -396,29 +438,48 @@ function ExpenseDialog({
   useEffect(() => {
     if (!open) return;
     setError("");
-    setF({
-      date: isoDate(new Date()),
-      department: GENERAL_DEPT_ID,
-      category:
-        (
-          db.lists.expenseCategories.find((c) => c.id === "operational") ??
-          db.lists.expenseCategories[0]
-        )?.id ?? "",
-      description: "",
-      paidTo: "",
-      amount: "",
-      boxId: MAIN_BOX_ID,
-      method: "cash",
-    });
-  }, [open, db.lists.expenseCategories]);
+    const defaultCategory =
+      (
+        db.lists.expenseCategories.find((c) => c.id === "operational") ??
+        db.lists.expenseCategories[0]
+      )?.id ?? "";
+    setF(
+      expense
+        ? {
+            date: expense.date,
+            department: expense.department || GENERAL_DEPT_ID,
+            category: expense.category || defaultCategory,
+            description: expense.description,
+            paidTo: expense.paidTo ?? "",
+            amount: String(expense.amount),
+            boxId: expense.boxId ?? MAIN_BOX_ID,
+            method: expense.method ?? "cash",
+          }
+        : {
+            date: isoDate(new Date()),
+            department: GENERAL_DEPT_ID,
+            category: defaultCategory,
+            description: "",
+            paidTo: "",
+            amount: "",
+            boxId: MAIN_BOX_ID,
+            method: "cash",
+          },
+    );
+  }, [open, expense, db.lists.expenseCategories]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     const amount = Number(f.amount);
     if (!f.description.trim()) return setError("اكتب بيان المصروف.");
     if (!(amount > 0)) return setError("المبلغ يجب أن يكون أكبر من صفر.");
-    if (await addExpense({ ...f, amount })) {
-      toast.success(`تم تسجيل مصروف بقيمة ${egp(amount)}.`);
+    const ok = expense
+      ? await updateExpense(expense.id, { ...f, amount })
+      : await addExpense({ ...f, amount });
+    if (ok) {
+      toast.success(
+        expense ? `تم تعديل المصروف — ${egp(amount)}.` : `تم تسجيل مصروف بقيمة ${egp(amount)}.`,
+      );
       onOpenChange(false);
     }
   }
@@ -427,9 +488,13 @@ function ExpenseDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent dir="rtl" className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader className="text-right sm:text-right">
-          <DialogTitle className="font-display text-2xl">تسجيل مصروف</DialogTitle>
+          <DialogTitle className="font-display text-2xl">
+            {expense ? "تعديل مصروف" : "تسجيل مصروف"}
+          </DialogTitle>
           <DialogDescription>
-            يُخصم من الخزينة المختارة ويظهر في سجل المصروفات والخزينة.
+            {expense
+              ? "يُحدَّث المبلغ والخزينة والبيان في سجل المصروفات والخزينة والتقارير."
+              : "يُخصم من الخزينة المختارة ويظهر في سجل المصروفات والخزينة."}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-4">
@@ -497,7 +562,7 @@ function ExpenseDialog({
           </div>
           {error && <p className="text-sm text-destructive">{error}</p>}
           <DialogFooter className="gap-2 sm:justify-start">
-            <Button type="submit">حفظ المصروف</Button>
+            <Button type="submit">{expense ? "حفظ التعديل" : "حفظ المصروف"}</Button>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
               إلغاء
             </Button>

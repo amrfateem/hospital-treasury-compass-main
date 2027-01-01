@@ -913,6 +913,8 @@ export function forgetLegacyDeviceData() {
 
 /* ---------------- Expenses, petty cash, review, orders ---------------- */
 export const addExpense = (input: ExpenseInput) => remote("addExpense", { id: newId(), input });
+export const updateExpense = (id: string, input: ExpenseInput) =>
+  remote("updateExpense", { id, input });
 export const deleteExpense = (id: string) => remote("deleteExpense", { id });
 export const addPettyExpense = (input: PettyInput) =>
   remote("addPettyExpense", { id: newId(), input });
