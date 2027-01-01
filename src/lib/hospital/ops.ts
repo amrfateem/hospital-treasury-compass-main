@@ -1412,6 +1412,8 @@ export const OPS = {
       const inv = db.patientInvoices.find((x) => x.id === id);
       if (!inv || inv.cancelledAt) return db;
       if (inv.admissionId) fail("فاتورة الخروج تُلغى بإعادة فتح حساب المريض المقيم.");
+      if (db.refunds.some((r) => r.invoiceId === id && r.status !== "rejected"))
+        fail("عليه مرتجع مسجّل — المبلغ مسترد بالفعل ولا يجوز إلغاء الإيصال مرة أخرى.");
       return {
         ...db,
         patientInvoices: db.patientInvoices.map((i) =>

@@ -388,6 +388,33 @@ describe("patient refunds", () => {
     expect(r.cashLeft).toBe(450);
   });
 
+  it("refuses cancelling the receipt again after a refund was paid", () => {
+    let db = paidReceipt();
+    db = run(
+      db,
+      "requestRefund",
+      {
+        id: "rf1",
+        input: {
+          invoiceId: "lab1",
+          date: "2026-11-16",
+          lines: [
+            { index: 0, qty: 1 },
+            { index: 1, qty: 1 },
+          ],
+          reason: "إلغاء الإيصال",
+          boxId: "main",
+          method: "cash",
+        },
+      },
+      desk,
+    );
+    const before = boxBalance("main", db.transactions, db.transfers);
+    expect(() => run(db, "deletePatientInvoice", { id: "lab1" }, owner)).toThrow(/مرتجع/);
+    expect(boxBalance("main", db.transactions, db.transfers)).toBe(before);
+    expect(db.patientInvoices[0]!.cancelledAt).toBeUndefined();
+  });
+
   it("pays back only after the finance manager approves, from the main treasury on the desk person's shift", () => {
     let db = paidReceipt();
     db = run(

@@ -48,6 +48,7 @@ import { RefundDialog } from "@/components/hospital/refunds/RefundDialog";
 import { RECEIPT_DESKS, type ReceiptDeskKey } from "@/lib/hospital/catalog";
 import { dateLabel, int, isoDate, money, periodOf } from "@/lib/hospital/format";
 import { invoiceAmounts } from "@/lib/hospital/finance";
+import { refundable } from "@/lib/hospital/refunds";
 import { patientMoney } from "@/lib/hospital/patient-money";
 import { exportedIds } from "@/lib/hospital/invoice-export";
 import { getReceipts } from "@/lib/hospital/receipts.functions";
@@ -387,6 +388,11 @@ function BillingPage() {
                 const fromStay = !!inv.admissionId;
                 const cancelled = !!inv.cancelledAt;
                 const partial = remaining > 0.001 && remaining < rest - 0.005;
+                const refundNow = refundable(inv, db.refunds);
+                const canRefund =
+                  a.paidNow > 0 &&
+                  refundNow.cashLeft > 0.001 &&
+                  refundNow.lines.some((l) => l.left > 0);
                 return (
                   <tr
                     key={inv.id}
@@ -533,7 +539,7 @@ function BillingPage() {
                             >
                               <Printer /> طباعة A5
                             </DropdownMenuItem>
-                            {canAdd && a.paidNow > 0 && !cancelled && (
+                            {canAdd && !cancelled && canRefund && (
                               <DropdownMenuItem onSelect={() => setRefundOf(inv)}>
                                 <Undo2 /> إلغاء الإيصال / رد المبلغ للمريض
                               </DropdownMenuItem>
@@ -545,7 +551,7 @@ function BillingPage() {
                                 </Link>
                               </DropdownMenuItem>
                             )}
-                            {canEdit && !fromStay && !cancelled && (
+                            {canEdit && !fromStay && !cancelled && !refunded.has(inv.id) && (
                               <>
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem
