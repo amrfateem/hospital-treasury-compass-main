@@ -60,6 +60,30 @@ describe("receipts register", () => {
     expect(r.deskStats["er"]).toEqual({ count: 1, total: 100, today: 0 });
   });
 
+  it("excludes cancelled receipts and paid refunds from totals and desk counts", () => {
+    const db = fixture();
+    db.patientInvoices.find((i) => i.id === "a")!.cancelledAt = 1_000;
+    db.refunds.push({
+      id: "r1",
+      invoiceId: "b",
+      amount: 40,
+      status: "paid",
+    } as never);
+    const r = receiptsRegister(
+      db,
+      { period: "2026-11", desk: "all", show: "all", query: "" },
+      "2026-11-07",
+    );
+    expect(r.totals.total).toBe(260);
+    expect(r.totals.collected).toBe(160);
+    expect(r.deskStats["lab"]).toEqual({ count: 2, total: 160, today: 100 });
+    expect(r.deskStats["er"]).toEqual({ count: 1, total: 100, today: 0 });
+    const rows = r.days.flatMap((d) => d.items);
+    expect(rows.find((x) => x.inv.id === "a")!.netTotal).toBe(0);
+    expect(rows.find((x) => x.inv.id === "b")!.netTotal).toBe(60);
+    expect(r.days.find((d) => d.date === "2026-11-05")!.total).toBe(60);
+  });
+
   it("filters the unpaid remainder and searches the service lines", () => {
     const db = fixture();
     const rest = receiptsRegister(

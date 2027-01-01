@@ -381,10 +381,10 @@ function BillingPage() {
               key={day.date}
               date={day.date}
               today={today}
-              count={day.items.length}
+              count={day.items.filter((r) => !r.inv.cancelledAt).length}
               total={day.total}
             >
-              {day.items.map(({ inv, a, c, rest, remaining }) => {
+              {day.items.map(({ inv, a, c, netTotal, netPaid, rest, remaining }) => {
                 const fromStay = !!inv.admissionId;
                 const cancelled = !!inv.cancelledAt;
                 const partial = remaining > 0.001 && remaining < rest - 0.005;
@@ -464,9 +464,9 @@ function BillingPage() {
                         </p>
                       )}
                     </Td>
-                    <Td num>{money(a.total)}</Td>
+                    <Td num>{money(netTotal)}</Td>
                     <Td num>
-                      <p className="font-bold text-income">{money(a.paidNow)}</p>
+                      <p className="font-bold text-income">{money(netPaid)}</p>
                       <p className="text-[11px] font-normal text-muted-foreground">
                         {listLabel(db.lists.paymentMethods, inv.paymentMethod)}
                         {inv.payer

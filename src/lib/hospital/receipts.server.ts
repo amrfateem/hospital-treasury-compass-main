@@ -123,6 +123,10 @@ export interface ReceiptRow {
   inv: PatientInvoice;
   a: ReturnType<typeof invoiceAmounts>;
   c: ReturnType<typeof invoiceContext>;
+  /** Net of paid refunds; zero for a cancelled receipt. */
+  netTotal: number;
+  /** Cash kept in the treasury after paid refunds; zero for a cancelled receipt. */
+  netPaid: number;
   /** Unpaid remainder kept on the patient's own account when the receipt was written. */
   rest: number;
   /** What is still unpaid on the receipt after later collections. */
@@ -149,14 +153,32 @@ export function receiptsRegister(
   const inPeriod =
     scopedInvoices ??
     db.patientInvoices.filter((i) => f.period === "all" || i.date.startsWith(f.period));
+  const refundByInvoice = new Map<string, number>();
+  for (const r of db.refunds) {
+    if (r.status !== "paid") continue;
+    refundByInvoice.set(r.invoiceId, (refundByInvoice.get(r.invoiceId) ?? 0) + r.amount);
+  }
+  const round2 = (n: number) => Math.round(n * 100) / 100;
+  const netAmounts = (i: PatientInvoice) => {
+    const a = invoiceAmounts(i);
+    const refunded = round2(refundByInvoice.get(i.id) ?? 0);
+    return i.cancelledAt
+      ? { a, netTotal: 0, netPaid: 0 }
+      : {
+          a,
+          netTotal: round2(Math.max(0, a.total - refunded)),
+          netPaid: round2(Math.max(0, a.paidNow - refunded)),
+        };
+  };
   const deskStats: ReceiptsRegister["deskStats"] = {};
   for (const i of inPeriod) {
+    if (i.cancelledAt) continue;
     const k = deskOf(i.department).key;
     const s = (deskStats[k] ??= { count: 0, total: 0, today: 0 });
-    const t = invoiceAmounts(i).total;
+    const { netTotal } = netAmounts(i);
     s.count += 1;
-    s.total += t;
-    if (i.date === today) s.today += t;
+    s.total += netTotal;
+    if (i.date === today) s.today += netTotal;
   }
   const rows = inPeriod
     .filter(
@@ -173,10 +195,10 @@ export function receiptsRegister(
         ),
     )
     .map((i) => {
-      const a = invoiceAmounts(i);
+      const { a, netTotal, netPaid } = netAmounts(i);
       // Unpaid part kept on the patient's own account (not a company / installment account).
       const rest = i.credit?.accountId.startsWith("pt-") ? a.credit : 0;
-      return { inv: i, a, c: invoiceContext(db, i), rest, remaining: 0 };
+      return { inv: i, a, c: invoiceContext(db, i), netTotal, netPaid, rest, remaining: 0 };
     })
     .filter((r) => f.show !== "rest" || r.rest > 0)
     .sort((a, b) => b.inv.date.localeCompare(a.inv.date) || b.inv.createdAt - a.inv.createdAt);
@@ -200,14 +222,14 @@ export function receiptsRegister(
     const last = days[days.length - 1];
     if (last && last.date === r.inv.date) {
       last.items.push(r);
-      last.total += r.a.total;
-    } else days.push({ date: r.inv.date, items: [r], total: r.a.total });
+      last.total += r.netTotal;
+    } else days.push({ date: r.inv.date, items: [r], total: r.netTotal });
   }
   return {
     days,
     totals: {
-      total: visibleRows.reduce((s, r) => s + r.a.total, 0),
-      collected: visibleRows.reduce((s, r) => s + r.a.paidNow, 0),
+      total: visibleRows.reduce((s, r) => s + r.netTotal, 0),
+      collected: visibleRows.reduce((s, r) => s + r.netPaid, 0),
       discounts: visibleRows.reduce((s, r) => s + r.a.discount, 0),
       rest: visibleRows.reduce((s, r) => s + r.remaining, 0),
       insurer: visibleRows.reduce((s, r) => s + r.a.insurerShare, 0),

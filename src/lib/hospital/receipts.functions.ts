@@ -93,7 +93,10 @@ export const getReceipts = createServerFn({ method: "POST" })
       totals: register.totals,
       deskStats: register.deskStats,
       owedNow: register.owedNow,
-      total: register.days.reduce((s, d) => s + d.items.length, 0),
+      total: register.days.reduce(
+        (s, d) => s + d.items.filter((r) => !r.inv.cancelledAt).length,
+        0,
+      ),
       pages: pagesArr.length,
       page,
     };
