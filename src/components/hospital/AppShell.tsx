@@ -371,7 +371,7 @@ function Brand() {
         <p className="font-display text-lg leading-tight font-bold text-sidebar-accent-foreground">
           {HOSPITAL.name}
         </p>
-        <p className="break-words text-[11px] text-sidebar-foreground/70">{HOSPITAL.owner}</p>
+        <p className="break-normal text-[11px] text-sidebar-foreground/70">{HOSPITAL.owner}</p>
       </div>
     </div>
   );
@@ -563,10 +563,10 @@ function SidebarBody({
             {me.name.slice(0, 1)}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="break-words text-sm font-semibold text-sidebar-accent-foreground">
+            <p className="break-normal text-sm font-semibold text-sidebar-accent-foreground">
               {me.name}
             </p>
-            <p className="break-words text-[11px] text-sidebar-foreground/60">
+            <p className="break-normal text-[11px] text-sidebar-foreground/60">
               {ROLE_LABELS[me.role]}
               {me.boxId ? ` • ${findBox(db, me.boxId).name}` : ""}
             </p>
@@ -865,7 +865,7 @@ export function AppShell({ children, onSignOut }: { children: ReactNode; onSignO
             <Menu />
           </Button>
           <HeartPulse className="size-5 shrink-0 text-sidebar-primary" />
-          <span className="min-w-0 flex-1 break-words font-display font-bold leading-tight text-sidebar-accent-foreground">
+          <span className="min-w-0 flex-1 break-normal font-display font-bold leading-tight text-sidebar-accent-foreground">
             {HOSPITAL.name}
           </span>
           <ServerAddress
@@ -882,7 +882,7 @@ export function AppShell({ children, onSignOut }: { children: ReactNode; onSignO
           <span className="stat-icon size-8 shrink-0 text-primary">
             <current.icon className="size-4" />
           </span>
-          <span className="min-w-0 flex-1 break-words text-sm font-semibold text-foreground">
+          <span className="min-w-0 flex-1 break-normal text-sm font-semibold text-foreground">
             {current.label}
           </span>
           <ServerAddress />

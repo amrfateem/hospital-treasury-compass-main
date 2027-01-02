@@ -385,7 +385,7 @@ function GroupCard({
           {rows.map((g) => (
             <li key={g.id} className="flex items-center justify-between gap-2 px-4 py-2.5">
               <span className="min-w-0">
-                <span className="block break-words">{g.label}</span>
+                <span className="block break-normal">{g.label}</span>
                 <span className="text-[11px] text-muted-foreground">
                   {g.count} قيد • {Math.round(g.share * 100)}٪
                 </span>

@@ -350,7 +350,7 @@ function IdCardPanel({
                   href={f.url ?? "#"}
                   target="_blank"
                   rel="noreferrer"
-                  className="break-words text-primary hover:underline"
+                  className="break-normal text-primary hover:underline"
                 >
                   {f.fileName || "مستند"}
                 </a>

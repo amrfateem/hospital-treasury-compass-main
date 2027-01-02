@@ -134,7 +134,7 @@ function DetailTable({ view }: { view: Extract<ReportView, { kind: "detail" }> }
                 <Td
                   key={c.label}
                   num={!!c.money}
-                  className={cn("break-words", c.money && "font-semibold")}
+                  className={cn("break-normal", c.money && "font-semibold")}
                 >
                   {cellText(c, row)}
                 </Td>
@@ -438,7 +438,7 @@ export function TopCard({
           {rows.slice(0, 8).map((g) => (
             <li key={g.key} className="flex items-center justify-between gap-2 px-4 py-2.5">
               <span className="min-w-0">
-                <span className="block break-words">{dates ? dateLabel(g.key) : g.label}</span>
+                <span className="block break-normal">{dates ? dateLabel(g.key) : g.label}</span>
                 <span className="text-[11px] text-muted-foreground">
                   {int(g.count)} • {Math.round(g.share * 100)}٪
                 </span>

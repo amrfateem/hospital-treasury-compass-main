@@ -764,7 +764,7 @@ function DraftsPanel({ onReview }: { onReview: (d: InvoiceDraft) => void }) {
                   {d.supplierInvoiceNo && ` • رقم ${d.supplierInvoiceNo}`}
                   {d.category && ` • ${listLabel(lists.expenseCategories, d.category)}`}
                 </p>
-                <p className="break-words text-xs">{d.description}</p>
+                <p className="break-normal text-xs">{d.description}</p>
               </div>
               <span className={cn("text-xs font-semibold", tone[d.confidence])}>
                 {label[d.confidence]}

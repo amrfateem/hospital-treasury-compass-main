@@ -1378,7 +1378,7 @@ export function InvoiceDialog({
                             aria-label={`إضافة ${s.name} — ${money(s.price)} ج.م`}
                             className="flex min-w-0 flex-1 items-center justify-between gap-2 px-2.5 py-1.5 text-right"
                           >
-                            <span className="break-words">{s.name}</span>
+                            <span className="break-normal">{s.name}</span>
                             <span className="num shrink-0 text-xs text-muted-foreground">
                               {s.stockItemId && (
                                 <span

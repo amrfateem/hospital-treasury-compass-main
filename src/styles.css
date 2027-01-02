@@ -258,7 +258,6 @@
 
 @utility num {
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
 }
 
 @utility ledger-card {
@@ -858,8 +857,9 @@ table {
 
 th,
 td {
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
   word-break: normal;
+  hyphens: none;
 }
 
 @media (max-width: 900px) {

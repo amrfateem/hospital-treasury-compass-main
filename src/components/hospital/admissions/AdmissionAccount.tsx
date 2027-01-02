@@ -467,7 +467,7 @@ function Deposits({
         {deposits.map((t) => (
           <li key={t.id} className="flex items-center gap-2 rounded-md bg-muted/50 px-2 py-1">
             <span className="text-xs text-muted-foreground">{dateLabel(t.date)}</span>
-            <span className="flex-1 break-words text-xs">
+            <span className="flex-1 break-normal text-xs">
               {t.kind === "out"
                 ? "رد باقي التأمين"
                 : listLabel(db.lists.paymentMethods, t.method ?? "cash")}
@@ -706,7 +706,7 @@ function AddCharge({ adm, today }: { adm: Admission; today: string }) {
             className="flex items-center justify-between gap-2 rounded-md border bg-card px-2.5 py-1.5 text-right text-sm hover:border-primary"
           >
             <span className="min-w-0">
-              <span className="block break-words">{e.name}</span>
+              <span className="block break-normal">{e.name}</span>
               <span className="block text-[10px] text-muted-foreground">
                 {e.group}
                 {e.stockItemId && (

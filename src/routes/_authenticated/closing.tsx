@@ -441,7 +441,7 @@ function LineList({
         {items.map((t) => (
           <li key={t.id} className="flex justify-between gap-2 py-1.5">
             <span className="min-w-0">
-              <span className="block break-words">{t.description}</span>
+              <span className="block break-normal">{t.description}</span>
               <span className="num text-[11px] text-muted-foreground">{dateLabel(t.date)}</span>
             </span>
             <span className="num shrink-0">{money(t.amount)}</span>

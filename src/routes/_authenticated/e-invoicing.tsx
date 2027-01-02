@@ -324,7 +324,7 @@ function EInvoicingPage() {
                   {e.etaUuid && (
                     <p
                       dir="ltr"
-                      className="max-w-40 break-words text-right text-[10px] text-primary"
+                      className="max-w-40 break-normal text-right text-[10px] text-primary"
                       title={e.etaUuid}
                     >
                       {e.etaUuid}

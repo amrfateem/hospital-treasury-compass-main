@@ -178,7 +178,7 @@ function AccountSheet({
                         {ENTRY_SOURCE_LABELS[x.entry.source]}
                       </p>
                     </Td>
-                    <Td className="max-w-64 break-words">{x.entry.description}</Td>
+                    <Td className="max-w-64 break-normal">{x.entry.description}</Td>
                     <Td num>{x.line.debit ? money(x.line.debit) : ""}</Td>
                     <Td num>{x.line.credit ? money(x.line.credit) : ""}</Td>
                     <Td num className="font-semibold">

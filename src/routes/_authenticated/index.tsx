@@ -248,11 +248,11 @@ function WorkCard({
         <span className="stat-icon shrink-0 text-primary">
           <Icon className="size-5" />
         </span>
-        <span className="break-words text-sm font-semibold text-foreground">{label}</span>
+        <span className="break-normal text-sm font-semibold text-foreground">{label}</span>
       </div>
       <div className="min-w-0">
-        <p className="break-words font-display text-xl font-bold leading-snug">{value}</p>
-        <p className="mt-1 break-words text-xs leading-relaxed text-muted-foreground">{hint}</p>
+        <p className="break-normal font-display text-xl font-bold leading-snug">{value}</p>
+        <p className="mt-1 break-normal text-xs leading-relaxed text-muted-foreground">{hint}</p>
       </div>
       <span className="mt-auto inline-flex items-center gap-1 text-xs font-semibold text-primary">
         فتح
@@ -461,7 +461,7 @@ function Dashboard() {
                   {data.recent.slice(0, 7).map((t) => (
                     <li key={t.id} className="flex items-center justify-between gap-3 py-2.5">
                       <div className="min-w-0">
-                        <p className="break-words text-sm font-medium">{t.description}</p>
+                        <p className="break-normal text-sm font-medium">{t.description}</p>
                         <p className="num text-[11px] text-muted-foreground">{dateLabel(t.date)}</p>
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-1">

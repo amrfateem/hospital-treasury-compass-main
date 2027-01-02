@@ -604,7 +604,7 @@ function ExportsPage() {
                     </Td>
                     <Td>
                       <p className="font-semibold">{inv.patientName}</p>
-                      <p className="break-words text-xs text-muted-foreground">
+                      <p className="break-normal text-xs text-muted-foreground">
                         {[
                           c.clinic && `عيادة ${c.clinic}`,
                           c.referredBy,

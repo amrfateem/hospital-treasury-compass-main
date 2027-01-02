@@ -160,7 +160,7 @@ export function ServerAddress({
               <div className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-muted">
                 <div className="min-w-0 flex-1">
                   <p className="text-[11px] text-muted-foreground">{labelFor(url)}</p>
-                  <code dir="ltr" className="block break-words text-xs font-semibold">
+                  <code dir="ltr" className="block break-normal text-xs font-semibold">
                     {url}
                   </code>
                 </div>

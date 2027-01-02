@@ -155,7 +155,7 @@ function SupplierAccountsPage() {
                   )}
                 >
                   <span className="min-w-0">
-                    <span className="block break-words font-semibold">{b.name}</span>
+                    <span className="block break-normal font-semibold">{b.name}</span>
                     {b.lastDate && (
                       <span className="text-[11px] text-muted-foreground">
                         آخر حركة {dateLabel(b.lastDate)}

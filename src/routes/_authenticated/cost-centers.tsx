@@ -413,7 +413,7 @@ function CostCenterSheet({
                   </Td>
                   <Td className="font-mono text-xs">
                     <span dir="ltr">{x.entry.number}</span>
-                    <p className="max-w-52 break-words font-sans text-[11px] text-muted-foreground">
+                    <p className="max-w-52 break-normal font-sans text-[11px] text-muted-foreground">
                       {ENTRY_SOURCE_LABELS[x.entry.source]} — {x.entry.description}
                     </p>
                   </Td>

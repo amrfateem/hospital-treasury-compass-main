@@ -156,7 +156,7 @@ function ServicesPage() {
       )}
     >
       {dot && <span className={cn("size-2.5 shrink-0 rounded-full", dot)} />}
-      <span className="min-w-0 flex-1 break-words">{label}</span>
+      <span className="min-w-0 flex-1 break-normal">{label}</span>
       <span className={cn("num text-xs", scope === key ? "opacity-90" : "text-muted-foreground")}>
         {int(key === "all" ? services.length : (counts.get(key) ?? 0))}
       </span>

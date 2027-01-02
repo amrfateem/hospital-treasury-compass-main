@@ -379,7 +379,7 @@ function PayrollPage() {
                     <DeptBadge id={r.employee.department} />
                   </td>
                   <td className="px-3 py-3 text-xs text-muted-foreground">
-                    <p className="break-words text-foreground">{r.duration}</p>
+                    <p className="break-normal text-foreground">{r.duration}</p>
                     <p className="num">منذ {dateLabel(r.employee.hireDate)}</p>
                   </td>
                   {annual && <Td>{int(r.months)}</Td>}

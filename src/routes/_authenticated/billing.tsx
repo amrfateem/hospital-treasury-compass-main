@@ -449,7 +449,7 @@ function BillingPage() {
                           </span>
                         )}
                       </p>
-                      <p className="break-words text-xs text-muted-foreground">
+                      <p className="break-normal text-xs text-muted-foreground">
                         {[
                           ...(a.days ? [`إقامة ${int(a.days)} يوم`] : []),
                           ...inv.items.map((i) => i.description),

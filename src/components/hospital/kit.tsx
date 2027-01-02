@@ -174,10 +174,10 @@ export function DeptSelect({
             {current ? (
               <>
                 <span className={cn("size-2 shrink-0 rounded-full", current.dot)} />
-                <span className="break-words">{current.name}</span>
+                <span className="break-normal">{current.name}</span>
               </>
             ) : (
-              <span className="break-words text-muted-foreground">
+              <span className="break-normal text-muted-foreground">
                 {value === "" ? placeholder : allLabel}
               </span>
             )}
@@ -655,7 +655,7 @@ export function StockItemSelect({
       }}
     >
       <Check className={cn("size-4", value === i.id ? "opacity-100" : "opacity-0")} />
-      <span className="flex-1 break-words">{i.name}</span>
+      <span className="flex-1 break-normal">{i.name}</span>
       <span
         className={cn(
           "num text-[10px]",
@@ -679,7 +679,7 @@ export function StockItemSelect({
             className,
           )}
         >
-          <span className={cn("break-words", !current && "text-muted-foreground")}>
+          <span className={cn("break-normal", !current && "text-muted-foreground")}>
             {current
               ? `${current.name} — المتاح ${int(balances[current.id] ?? 0)} ${current.unit}`
               : "اختر الصنف"}

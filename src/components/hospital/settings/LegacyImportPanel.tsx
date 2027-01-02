@@ -212,7 +212,7 @@ export function LegacyImportPanel() {
             {rows.map((r) => (
               <li key={r.id} className="flex items-start justify-between gap-3 py-3">
                 <div className="min-w-0">
-                  <span className="break-words font-medium">{r.title || "—"}</span>
+                  <span className="break-normal font-medium">{r.title || "—"}</span>
                   <span className="block text-xs text-muted-foreground">
                     #{r.sourceId}
                     {r.at ? ` — ${r.at}` : " — التاريخ غير موجود بالمصدر"}
@@ -262,7 +262,7 @@ export function LegacyImportPanel() {
               {fields.map((f) => (
                 <div key={f.index} className="grid grid-cols-[5rem_minmax(0,1fr)] gap-4 py-2">
                   <dt className="text-muted-foreground">خانة {f.index}</dt>
-                  <dd className="whitespace-pre-wrap break-words">{f.value}</dd>
+                  <dd className="whitespace-pre-wrap break-normal">{f.value}</dd>
                 </div>
               ))}
             </dl>

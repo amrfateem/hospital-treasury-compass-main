@@ -725,7 +725,7 @@ function JournalList({
                   {ENTRY_SOURCE_LABELS[e.source]}
                 </p>
               </Td>
-              <Td className="max-w-72 break-words">{e.description}</Td>
+              <Td className="max-w-72 break-normal">{e.description}</Td>
               <Td className="text-xs text-muted-foreground">
                 {e.lines.map((l) => `${l.debit ? "من" : "إلى"} ${name(l.account)}`).join(" • ")}
               </Td>

@@ -19,7 +19,7 @@ export function PageHeader({
     <div className="mb-8 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
       <div className="min-w-0">
         {eyebrow && <p className="eyebrow-pill mb-2">{eyebrow}</p>}
-        <h1 className="break-words text-[clamp(1.65rem,3vw,2.15rem)] font-bold leading-tight tracking-tight text-foreground">
+        <h1 className="break-normal text-[clamp(1.65rem,3vw,2.15rem)] font-bold leading-tight tracking-tight text-foreground">
           {title}
         </h1>
         <span className="mt-2 block h-1 w-14 rounded-full bg-gradient-to-l from-primary to-primary-glow" />
@@ -58,7 +58,7 @@ export function StatCard({
     <div className="ledger-card lift relative min-w-0 overflow-hidden p-[var(--card-pad)]">
       <span className={cn("absolute inset-x-0 top-0 h-0.5 bg-current opacity-60", toneCls)} />
       <div className="flex items-start justify-between gap-3">
-        <p className="min-w-0 break-words pt-1 text-xs font-medium leading-snug text-muted-foreground">
+        <p className="min-w-0 break-normal pt-1 text-xs font-medium leading-snug text-muted-foreground">
           {label}
         </p>
         {Icon && (
@@ -69,14 +69,14 @@ export function StatCard({
       </div>
       <p
         className={cn(
-          "num mt-2 break-words font-display text-[clamp(1.2rem,2.1vw,1.55rem)] font-bold leading-tight tracking-tight",
+          "num mt-2 break-normal font-display text-[clamp(1.2rem,2.1vw,1.55rem)] font-bold leading-tight tracking-tight",
           toneCls,
         )}
       >
         {value}
       </p>
       {hint && (
-        <p className="mt-1.5 break-words text-[11px] leading-snug text-muted-foreground">{hint}</p>
+        <p className="mt-1.5 break-normal text-[11px] leading-snug text-muted-foreground">{hint}</p>
       )}
     </div>
   );
@@ -88,7 +88,7 @@ export function DeptBadge({ id, className }: { id: string; className?: string })
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 whitespace-normal break-words rounded-full px-2.5 py-0.5 text-xs font-medium",
+        "inline-flex items-center gap-1.5 whitespace-normal break-normal rounded-full px-2.5 py-0.5 text-xs font-medium",
         d.soft,
         d.text,
         className,

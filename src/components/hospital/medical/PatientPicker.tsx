@@ -38,7 +38,7 @@ export function PatientPicker({
   if (value)
     return (
       <div className="flex h-9 items-center justify-between gap-2 rounded-md border bg-secondary/50 px-3 text-sm">
-        <span className="break-words font-semibold">
+        <span className="break-normal font-semibold">
           {value.fullName} <span className="num text-xs text-muted-foreground">{value.mrn}</span>
         </span>
         <button

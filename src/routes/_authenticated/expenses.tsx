@@ -395,7 +395,7 @@ function Breakdown({
           {groups.slice(0, 8).map((g) => (
             <li key={g.id}>
               <div className="mb-1 flex items-center justify-between gap-2 text-sm">
-                <span className="break-words">{g.label}</span>
+                <span className="break-normal">{g.label}</span>
                 <span className="num shrink-0 font-semibold">{money(g.total)}</span>
               </div>
               <div className="h-1.5 overflow-hidden rounded-full bg-muted">

@@ -111,7 +111,7 @@ export function DepartmentsManager() {
                         className={cn("size-3 shrink-0 rounded-full", deptColor(d.color).dot)}
                       />
                       <div className="min-w-0 flex-1">
-                        <p className="break-words text-sm font-semibold">{d.name}</p>
+                        <p className="break-normal text-sm font-semibold">{d.name}</p>
                         <p className="text-[11px] text-muted-foreground">
                           <span className="font-mono" dir="ltr">
                             {d.code}
