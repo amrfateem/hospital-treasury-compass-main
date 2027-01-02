@@ -82,7 +82,7 @@ export function DoctorWorkDialog({
             </tr>
           ) : (
             <tr key={`${l.invoice.id}-${i}`} className="border-b last:border-0 hover:bg-muted/50">
-              <Td num className="text-right">
+              <Td num>
                 {dateLabel(l.invoice.date)}
               </Td>
               <Td className="font-mono text-xs">

@@ -203,7 +203,7 @@ function PettyCashPage() {
           <tbody>
             {rows.map((r) => (
               <tr key={r.id} className="border-b last:border-0 hover:bg-muted/50">
-                <Td num className="text-right">
+                <Td num>
                   {dateLabel(r.date)}
                 </Td>
                 <Td className="font-mono text-xs">

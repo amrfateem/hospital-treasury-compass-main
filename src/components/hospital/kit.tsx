@@ -342,7 +342,7 @@ export function Td({
   return (
     <td
       colSpan={colSpan}
-      className={cn("px-2.5 py-3 align-top break-words sm:px-3", num && "num text-left", className)}
+      className={cn("px-2.5 py-3 align-top break-normal sm:px-3", num && "num text-left", className)}
     >
       {children}
     </td>

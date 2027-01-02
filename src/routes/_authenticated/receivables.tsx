@@ -801,7 +801,7 @@ function AccountSheet({
                   <tbody>
                     {sched.map((r, i) => (
                       <tr key={`${r.debtId}-${i}`} className="border-b last:border-0">
-                        <Td num className="text-right">
+                        <Td num>
                           {dateLabel(r.due)}
                         </Td>
                         <Td className="text-xs">
@@ -855,7 +855,7 @@ function AccountSheet({
                       const chg = charges.find((c) => `chg-${c.id}` === r.id);
                       return (
                         <tr key={r.id} className="border-b last:border-0">
-                          <Td num className="text-right">
+                          <Td num>
                             {dateLabel(r.date)}
                           </Td>
                           <Td className="font-mono text-xs">

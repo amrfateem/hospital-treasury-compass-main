@@ -210,7 +210,7 @@ function SupplierAccountsPage() {
                 const pay = paymentOf(l.ref);
                 return (
                   <tr key={`${l.ref}-${i}`} className="border-b last:border-0 hover:bg-muted/50">
-                    <Td num className="text-right">
+                    <Td num>
                       {dateLabel(l.date)}
                     </Td>
                     <Td className="font-mono text-xs">

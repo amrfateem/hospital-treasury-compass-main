@@ -148,7 +148,7 @@ export function IssueOrders() {
                 <Td className="font-mono text-xs">
                   <span dir="ltr">{o.number}</span>
                 </Td>
-                <Td num className="text-right">
+                <Td num>
                   {dateLabel(o.date)}
                 </Td>
                 <Td>

@@ -236,7 +236,7 @@ function SuppliersPage() {
                   فاتورة المورد: {r.inv.supplierInvoiceNo || "—"}
                 </p>
               </Td>
-              <Td num className="text-right">
+              <Td num>
                 {dateLabel(r.inv.date)}
               </Td>
               <Td>

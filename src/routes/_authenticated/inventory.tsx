@@ -237,7 +237,7 @@ function InventoryPage() {
               <Td>
                 <DeptBadge id={r.a.department} />
               </Td>
-              <Td num className="text-right">
+              <Td num>
                 {dateLabel(r.a.purchaseDate)}
               </Td>
               <Td num>{int(r.a.quantity)}</Td>

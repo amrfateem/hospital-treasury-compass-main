@@ -331,7 +331,7 @@ function EInvoicingPage() {
                     </p>
                   )}
                 </Td>
-                <Td num className="text-right">
+                <Td num>
                   {dateLabel(e.date)}
                 </Td>
                 <Td>

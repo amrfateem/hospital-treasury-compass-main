@@ -161,7 +161,7 @@ function JournalPage() {
                   <Td className="font-mono text-xs">
                     <span dir="ltr">{e.number}</span>
                   </Td>
-                  <Td num className="text-right">
+                  <Td num>
                     {dateLabel(e.date)}
                   </Td>
                   <Td>

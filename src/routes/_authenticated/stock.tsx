@@ -564,7 +564,7 @@ function StockPage() {
             <tbody>
               {moves.map((m) => (
                 <tr key={m.id} className="border-b last:border-0 hover:bg-muted/50">
-                  <Td num className="text-right">
+                  <Td num>
                     {dateLabel(m.date)}
                   </Td>
                   <Td>{db.stockItems.find((i) => i.id === m.itemId)?.name ?? "—"}</Td>

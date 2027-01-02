@@ -422,7 +422,7 @@ function FinancialReportsPage() {
               <tbody>
                 {cash.rows.map((r) => (
                   <tr key={r.date} className="border-b last:border-0">
-                    <Td num className="text-right">
+                    <Td num>
                       {dateLabel(r.date)}
                     </Td>
                     <Td num className="text-income">
@@ -716,7 +716,7 @@ function JournalList({
               className="cursor-pointer border-b last:border-0 hover:bg-muted/50"
               onClick={() => openEntry(e)}
             >
-              <Td num className="text-right">
+              <Td num>
                 {dateLabel(e.date)}
               </Td>
               <Td className="font-mono text-xs">

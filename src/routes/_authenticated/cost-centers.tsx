@@ -408,7 +408,7 @@ function CostCenterSheet({
                   className="cursor-pointer border-b last:border-0 hover:bg-muted/50"
                   onClick={() => openEntry(x.entry)}
                 >
-                  <Td num className="text-right">
+                  <Td num>
                     {dateLabel(x.entry.date)}
                   </Td>
                   <Td className="font-mono text-xs">

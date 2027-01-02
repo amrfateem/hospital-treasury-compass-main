@@ -216,7 +216,7 @@ function TxReview({ canEdit }: { canEdit: boolean }) {
             const r = db.reviews[t.id];
             return (
               <tr key={t.id} className="border-b align-top last:border-0 hover:bg-muted/50">
-                <Td num className="text-right">
+                <Td num>
                   {dateLabel(t.date)}
                 </Td>
                 <Td className="font-mono text-xs">
@@ -459,7 +459,7 @@ function AuditLog() {
         <tbody>
           {rows.map((e) => (
             <tr key={e.id} className="border-b last:border-0 hover:bg-muted/50">
-              <Td num className="text-right text-xs">
+              <Td num className="text-xs">
                 {timeFmt.format(new Date(e.at))}
               </Td>
               <Td>
