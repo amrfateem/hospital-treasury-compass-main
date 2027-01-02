@@ -174,6 +174,31 @@ describe("revenue report", () => {
     expect(echo.amount).toBe(500);
   });
 
+  it("uses the doctor's department instead of the patient receipt department", () => {
+    const d = db();
+    d.doctors = [
+      {
+        id: "d-cardio",
+        name: "محمود",
+        specialty: "قلب",
+        department: "cardio",
+        active: true,
+        monthlySalary: 0,
+        consultPercent: 0,
+        surgeryFee: 0,
+        supervisionPerDay: 0,
+      },
+    ];
+    d.patientInvoices = [
+      inv({ id: "dc", department: "clinics", doctorId: "d-cardio", items: [{ description: "إيكو", qty: 1, unitPrice: 500 }] }),
+    ];
+    const r = revenueReport(d, NOV);
+    expect(r.lines[0]!.department).toBe("cardio");
+    expect(r.byDepartment[0]!.key).toBe("cardio");
+    expect(revenueReport(d, { ...NOV, department: "cardio" }).totals.count).toBe(1);
+    expect(revenueReport(d, { ...NOV, department: "clinics" }).totals.count).toBe(0);
+  });
+
   it("groups services by total and includes both range ends", () => {
     const r = revenueReport(db(), { from: "2026-11-10", to: "2026-12-01" });
     expect(r.totals.count).toBe(3);

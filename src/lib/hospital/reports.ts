@@ -120,18 +120,25 @@ export interface DoctorServiceRow {
 
 export function revenueReport(db: HospitalDB, f: ReportFilters) {
   const dept = (id: string) => findDepartment(db.departments, id).name;
+  const doctorDepartment = (doctorId: string | undefined) =>
+    doctorId ? db.doctors.find((d) => d.id === doctorId)?.department : undefined;
+  const lineDoctorId = (inv: HospitalDB["patientInvoices"][number]) =>
+    inv.doctorId ?? inv.anesthetistId ?? inv.items.find((it) => it.doctorId)?.doctorId;
+  const reportDepartment = (inv: HospitalDB["patientInvoices"][number]) =>
+    doctorDepartment(lineDoctorId(inv)) || inv.department;
   const invoices = db.patientInvoices.filter(
     (i) =>
       !i.cancelledAt &&
       i.date >= f.from &&
       i.date <= f.to &&
-      pass(f.department, i.department) &&
+      pass(f.department, reportDepartment(i)) &&
       pass(f.method, i.paymentMethod),
   );
   const lines: RevenueLine[] = invoices
     .map((inv) => {
       const a = invoiceAmounts(inv);
       const c = invoiceContext(db, inv);
+      const department = reportDepartment(inv);
       const services = [
         ...(a.room > 0 ? [`إقامة ${a.days} يوم`] : []),
         ...(a.supervision > 0 ? [`إشراف طبي ${a.days} يوم`] : []),
@@ -142,8 +149,8 @@ export function revenueReport(db: HospitalDB, f: ReportFilters) {
         date: inv.date,
         number: inv.number,
         patient: inv.patientName,
-        department: inv.department,
-        departmentName: dept(inv.department),
+        department,
+        departmentName: dept(department),
         section: c.section,
         clinic: c.clinic,
         doctor: c.doctor,
@@ -163,21 +170,22 @@ export function revenueReport(db: HospitalDB, f: ReportFilters) {
   // Every service line (before the receipt's discount), with stay days as their own services.
   const serviceRows: ServiceRow[] = invoices.flatMap((inv) => {
     const a = invoiceAmounts(inv);
+    const invDept = reportDepartment(inv);
     const rows: ServiceRow[] = inv.items.map((it) => ({
       description: it.description.trim(),
-      department: inv.department,
+      department: doctorDepartment(it.doctorId ?? lineDoctorId(inv)) || invDept,
       total: r2(it.qty * it.unitPrice),
     }));
     if (a.room > 0)
       rows.push({
         description: "إقامة",
-        department: inv.department,
+        department: invDept,
         total: a.room,
       });
     if (a.supervision > 0)
       rows.push({
         description: "إشراف طبي",
-        department: inv.department,
+        department: invDept,
         total: a.supervision,
       });
     return rows;
